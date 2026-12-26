@@ -57,8 +57,57 @@ class TransactionIn(BaseModel):
         return self
 
 
+class TransferIn(BaseModel):
+    """Teilbetrag als Umbuchung mit einem eigenen Konto führen (B-U-02 bis B-U-04)."""
+
+    model_config = ConfigDict(extra="forbid")
+    account_id: uuid.UUID
+    # Gegenbuchung anlegen, falls noch keine vorhanden ist
+    create: bool = False
+
+
 class TransactionCreate(TransactionIn):
     account_id: uuid.UUID
+    category_id: uuid.UUID | None = None
+    transfer: TransferIn | None = None
+
+
+class PartIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Vorhandener Teilbetrag; fehlt bei einem neuen
+    id: uuid.UUID | None = None
+    amount: Money
+    category_id: uuid.UUID | None = None
+    note: str | None = Field(default=None, max_length=500)
+    transfer: TransferIn | None = None
+    _clean_note = field_validator("note", mode="before")(_squeeze)
+
+    @field_validator("amount")
+    @classmethod
+    def _amount(cls, v: Decimal) -> Decimal:
+        if v == 0:
+            raise ValueError("Bitte einen Betrag ungleich 0 angeben")
+        return v
+
+
+class PartsUpdate(BaseModel):
+    """Vollständige Aufteilung einer Buchung; ein einziger Teilbetrag bedeutet: nicht aufgeteilt (B-C-04)."""
+
+    model_config = ConfigDict(extra="forbid")
+    version: int
+    parts: list[PartIn] = Field(min_length=1, max_length=50)
+
+
+class CategorizeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    category_id: uuid.UUID | None
+
+
+class CategorizeOut(BaseModel):
+    changed: int
+    # Aufgeteilte Buchungen haben mehrere Kategorien und bleiben unverändert
+    skipped: int
 
 
 class TransactionUpdate(TransactionIn):
@@ -67,6 +116,36 @@ class TransactionUpdate(TransactionIn):
 
 class OwnDataUpdate(OwnData):
     version: int
+
+
+class PartRule(BaseModel):
+    # Name nur, wenn die Person die Regel sehen darf (B-C-08)
+    id: uuid.UUID | None
+    name: str | None
+
+
+class PartTransfer(BaseModel):
+    """Umbuchung, nur wenn beide Konten sichtbar sind (B-U-07)."""
+
+    id: uuid.UUID
+    # Das jeweils andere Konto
+    account_id: uuid.UUID
+    account_name: str
+    status: Literal["linked", "expected"]
+    source: Literal["auto", "manual", "rule"]
+    counter_transaction_id: uuid.UUID | None
+    # Die Gegenbuchung hat die Anwendung angelegt; sie verschwindet beim Aufheben
+    counter_created: bool
+
+
+class PartOut(BaseModel):
+    id: uuid.UUID
+    amount: Decimal
+    category_id: uuid.UUID | None
+    category_source: Literal["manual", "rule"] | None
+    rule: PartRule | None
+    note: str | None
+    transfer: PartTransfer | None
 
 
 class TransactionOut(BaseModel):
@@ -86,20 +165,24 @@ class TransactionOut(BaseModel):
     bank_reference: str | None
     end_to_end_id: str | None
     mandate_reference: str | None
+    creditor_id: str | None
     original_amount: str | None
     card_last4: str | None
     display_name: str | None
     note: str | None
     manual_data: dict[str, Any] | None
+    parts: list[PartOut]
     version: int
 
 
 class TransactionPage(BaseModel):
     items: list[TransactionOut]
     total: int
-    # Summen über alle gefundenen Buchungen, nicht nur über diese Seite
+    # Summen über alle gefundenen Buchungen, nicht nur über diese Seite. Umbuchungen zwischen den betrachteten Konten
+    # zählen weder als Eingang noch als Ausgang (B-U-05)
     sum_in: Decimal
     sum_out: Decimal
+    neutral: int
 
 
 class Suggestion(BaseModel):

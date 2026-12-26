@@ -148,6 +148,19 @@ function SettingsForm({
         }}
       />
       <fieldset>
+        <legend>Umbuchungen</legend>
+        <Field
+          label="Höchster Abstand zwischen beiden Buchungen (Tage)"
+          type="number"
+          min={1}
+          max={14}
+          value={f.transfer_days}
+          onChange={num("transfer_days")}
+          error={err("transfer_days")}
+          hint="1 bis 14. So weit dürfen Abgang und Eingang für die automatische Erkennung auseinanderliegen."
+        />
+      </fieldset>
+      <fieldset>
         <legend>Aufbewahrung</legend>
         <div className="grid grid-2">
           <Field

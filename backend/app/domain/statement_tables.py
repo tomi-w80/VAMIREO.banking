@@ -25,6 +25,7 @@ from app.domain.bank_statements import (
     StatementFormatError,
     bic_or_none,
     clean,
+    creditor_or_none,
     decode,
     iban_or_none,
     money,
@@ -51,6 +52,7 @@ FIELDS = {
     "reference": "Bankreferenz (eindeutig je Umsatz)",
     "end_to_end_id": "Ende-zu-Ende-Referenz",
     "mandate_reference": "Mandatsreferenz",
+    "creditor_id": "Gläubiger-ID",
     "status": "Status (gebucht/vorgemerkt)",
     "own_iban": "IBAN des eigenen Kontos",
     "original_amount": "Originalbetrag (Fremdwährung)",
@@ -77,6 +79,7 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "reference": ("referenznummer",),
     "end_to_end_id": ("kundenreferenzendtoend", "endtoendreferenz", "endezuendereferenz", "kundenreferenz"),
     "mandate_reference": ("mandatsreferenz",),
+    "creditor_id": ("glaeubigerid", "glaeubigeridentifikationsnummer"),
     "status": ("status", "buchungsstatus", "info"),
     "dc_indicator": ("sollhaben",),
     "own_iban": ("auftragskonto", "ibanauftragskonto"),
@@ -460,6 +463,7 @@ def _read_rows(result: TableResult, rows: list[list[Cell]], index: dict[str, int
         e2e = value(row, "end_to_end_id")
         e.end_to_end_id = e2e if e2e and e2e.upper() != "NOTPROVIDED" else None
         e.mandate_reference = value(row, "mandate_reference")
+        e.creditor_id = creditor_or_none(value(row, "creditor_id"))
         e.original_amount = value(row, "original_amount", 40)
         if amount is not None and parse_amount(e.original_amount or "", dec) == amount:
             e.original_amount = None  # derselbe Betrag in Euro

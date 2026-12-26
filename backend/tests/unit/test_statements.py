@@ -214,3 +214,20 @@ def test_pdf_reader_is_limited_in_time_and_sees_no_secrets(monkeypatch, tmp_path
     script.write_text("while True: pass")
     monkeypatch.setattr(pdf_tables, "TIMEOUT_SECONDS", 1)
     assert pdf_tables.extract(b"") is None
+
+
+def test_creditor_id_is_read_from_every_format() -> None:
+    """Gläubiger-ID der Lastschrift, Grundlage für Regeln (B-C-05)."""
+    creditor = "DE98ZZZ09999999999"
+    ident = f"<Id><PrvtId><Othr><Id>{creditor}</Id></Othr></PrvtId></Id>"
+    camt = camt053([("2026-01-05", "-10.00", "Verein", "Beitrag", "R1")]).decode()
+    for data in (
+        camt.replace("</Cdtr>", f"{ident}</Cdtr>").encode(),
+        # ab Fassung 08 steht die Partei eine Ebene tiefer
+        camt.replace("<Cdtr>", "<Cdtr><Pty>").replace("</Cdtr>", f"{ident}</Pty></Cdtr>").encode(),
+        MT940.replace(b"?20SVWZ+Einkauf Beispiel?21markt", f"?20CRED+{creditor}?21SVWZ+Einkauf".encode()),
+        f"Buchungstag;Gläubiger ID;Name;Betrag\n05.01.2026;{creditor};Verein;-10,00\n".encode(),
+    ):
+        assert read(data).entries[0].creditor_id == creditor
+    assert read(MT940).entries[0].creditor_id is None
+    assert bs.creditor_or_none("de98 zzz 0999 9999 999") == creditor and bs.creditor_or_none("nichts") is None

@@ -1,6 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { AccountList, HouseholdAccess, Option, Permission, Role, StatementImport } from "./types";
+import type {
+  AccountList,
+  CategoryList,
+  HouseholdAccess,
+  Option,
+  Permission,
+  Role,
+  Rule,
+  StatementImport,
+  Tasks,
+  TransferOverview,
+} from "./types";
 
 export const useRoles = (enabled = true) =>
   useQuery({ queryKey: ["roles"], queryFn: () => api.get<Role[]>("/admin/roles"), enabled });
@@ -15,7 +26,21 @@ export const useHousehold = () =>
   useQuery({ queryKey: ["household"], queryFn: () => api.get<HouseholdAccess>("/household/access") });
 
 /** Alles, was sich durch Buchungen und Importe ändert. */
-export const BOOKING_DATA = [["accounts"], ["transactions"], ["imports"]];
+export const BOOKING_DATA = [
+  ["accounts"],
+  ["transactions"],
+  ["imports"],
+  ["categories"],
+  ["transfers"],
+  ["tasks"],
+];
+export const useCategories = () =>
+  useQuery({ queryKey: ["categories"], queryFn: () => api.get<CategoryList>("/categories") });
+export const useRules = () => useQuery({ queryKey: ["rules"], queryFn: () => api.get<Rule[]>("/rules") });
+export const useTransfers = () =>
+  useQuery({ queryKey: ["transfers"], queryFn: () => api.get<TransferOverview>("/transfers") });
+export const useTasks = (enabled: boolean) =>
+  useQuery({ queryKey: ["tasks"], queryFn: () => api.get<Tasks>("/tasks"), enabled });
 export const useImports = (accountId?: string) =>
   useQuery({
     queryKey: ["imports", "list", accountId ?? "all"],

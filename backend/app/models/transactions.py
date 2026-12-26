@@ -7,10 +7,11 @@ from typing import Any
 
 from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models._types import check_in, created_at, updated_at, uuid_pk
+from app.models.assignment import TransactionPart
 
 IMPORT_FORMATS = ("csv", "xlsx", "camt.052", "camt.053", "camt.054", "mt940", "pdf")
 #: preview = Vorschau, nichts gebucht; applied = übernommen; filed = PDF ohne Leseprofil, nur abgelegt (B-I-24)
@@ -55,6 +56,7 @@ class Transaction(Base):
     bank_reference: Mapped[str | None] = mapped_column(String(140))
     end_to_end_id: Mapped[str | None] = mapped_column(String(140))
     mandate_reference: Mapped[str | None] = mapped_column(String(140))
+    creditor_id: Mapped[str | None] = mapped_column(String(35))
     original_amount: Mapped[str | None] = mapped_column(String(40))
     card_last4: Mapped[str | None] = mapped_column(String(4))
     # Eigene Angaben, immer änderbar
@@ -66,7 +68,16 @@ class Transaction(Base):
     created_at: Mapped[datetime] = created_at()
     updated_at: Mapped[datetime] = updated_at()
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    parts: Mapped[list[TransactionPart]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by=TransactionPart.position
+    )
     __mapper_args__ = {"version_id_col": version}
+
+    def __init__(self, **values: Any) -> None:
+        super().__init__(**values)
+        if not self.parts:
+            # Jede Buchung hat mindestens einen Teilbetrag (B-C-04)
+            self.parts = [TransactionPart(position=1, amount=self.amount)]
 
 
 class StatementImport(Base):

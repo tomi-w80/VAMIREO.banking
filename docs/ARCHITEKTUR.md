@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.2.0 |
+| Stand | 26.12.2026, Version 0.3.0 |
 | Verbindliche Vorgabe | [VAMIREO.sys – Technische Anforderungen](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md), Fassung 1.3 |
 | Entscheidungen | `docs/adr/` (0001 Bankanbindung – vorgeschlagen, 0002 Herkunft der Grundausstattung) |
 
@@ -13,7 +13,7 @@ Was dort steht, wird hier nicht wiederholt.
 
 - Ein Haushalt je Installation (B-R-01).
 - Fachlogik im Backend; die Oberfläche zeigt nur an, was der Server erlaubt (TA-R03).
-- Originaldaten (Importzeilen, Bankumsätze) bleiben unverändert; eigene Angaben, später auch Kategorien und Umbuchungen, liegen getrennt daneben.
+- Originaldaten (Importzeilen, Bankumsätze) bleiben unverändert; eigene Angaben, Kategorien und Umbuchungen liegen getrennt daneben.
 - Geldbeträge als `Decimal`/`numeric(14,2)`, in der Schnittstelle als Text, nie als Gleitkommazahl (B-K-06).
 - Zeitpunkte in UTC (`timestamptz`), Fachdaten (Buchungstag, Datum des Anfangssaldos) als `date` in Europe/Berlin (TA-G06).
 - Wiederholbare Hintergrundaufträge sind idempotent: Eindeutigkeitsschlüssel in der Datenbank statt Prüfung im Code.
@@ -73,13 +73,14 @@ Testergänzungen (`compose.test.yaml`): `mailpit` (SMTP-Simulation), `test-ad` (
 
 ```text
 backend/app/
-├── api/internal/        Router (dünn): auth, accounts, transactions (mit Import), notifications, admin/*
+├── api/internal/        Router (dünn): auth, accounts, transactions (mit Import), assignment (Kategorien, Regeln,
+│                        Umbuchungen), notifications, admin/*
 ├── authn/               Anmeldung, Sitzungen, CSRF
 ├── authz/               Rechtekatalog, Principal, Sichtbarkeit der Konten (accounts.py)
 ├── domain/              reine Fachfunktionen ohne Datenbank: iban.py, statement_files.py (Dateityp),
 │                        bank_statements.py (CAMT, MT940), statement_tables.py (CSV, Excel, easybank-PDF),
 │                        pdf_tables.py (PDF-Tabellen, eigener Prozess)
-├── services/            Anwendungslogik: accounts, transactions, imports, files (Ablage), outbox (queue_mail), organization, settings, ldap …
+├── services/            Anwendungslogik: accounts, transactions, imports, categories, rules, transfers, files (Ablage), outbox (queue_mail), organization, settings, ldap …
 ├── models/              SQLAlchemy-Modelle (siehe DATENMODELL.md)
 ├── workers/             Celery-Aufgaben und Zeitplan
 └── cli.py               banking-cli (create-admin, Bereinigung)
@@ -88,6 +89,8 @@ backend/app/
 - **Rechteprüfung:** Jeder interne Endpunkt hängt an `require(...)` aus `app/authz`; `tests/api/test_policy_coverage.py` schlägt fehl, wenn ein Endpunkt ohne Prüfung hinzukommt.
 - **Sichtbarkeit der Konten:** Alle Zugriffe laufen über `visible_accounts` und `account_or_404` in `app/authz/accounts.py`. Dort werden Rolle und Freigabe zusammengeführt; nicht sichtbare Konten liefern dieselbe Antwort wie nicht vorhandene (B-R-06). Umsätze und Importe bauen auf derselben Abfrage auf, spätere Auswertungen und Exporte ebenso.
 - **Dateiimport:** Typ nach Inhalt erkennen → Virenprüfung im Arbeitsspeicher → lesen → Vorschau in der Datenbank, Datei verschlüsselt ablegen. Eine Datei mit Virenfund wird **abgewiesen und nicht aufbewahrt**; eine Quarantäne entfällt deshalb. XML ohne DTD und Entitäten (`defusedxml`), Excel nur Werte, ZIP und Tabellen mit Größengrenzen. PDF liest ein eigener Prozess ohne Umgebungsvariablen, mit höchstens 40 Sekunden, 512 MB und 200 Seiten.
+- **Umbuchungen:** `services/transfers.py` erkennt Paare über alle Konten des Haushalts, in dieser Reihenfolge: erwartete Gegenbuchung, IBAN eines eigenen Kontos, Regel mit Gegenkonto. Änderungen laufen über eine Sperre nacheinander. Was eine Person davon erfährt, entscheidet allein die Ausgabe (`to_out` in `services/transactions.py`): Ist eines der Konten für sie nicht sichtbar, fehlt jeder Hinweis (B-U-07).
+- **Regeln:** `services/rules.py` wendet Regeln beim Erfassen und nach einem Import an. Die erste passende entscheidet; Zuordnungen von Hand und aufgeteilte Buchungen bleiben unberührt (B-C-06).
 - **Anmeldung:** Eine Sitzung durchläuft Stufen (Code eingeben → Passwort ändern → Zwei-Faktor einrichten → vollständig). Vor der letzten Stufe liefert der Server keine Rechte und keine Daten (B-X-02).
 - **E-Mail:** transaktionale Outbox (`email_messages`); fachliche Module rufen nur `queue_mail(template_key, recipient, context, related, idempotency_key)` auf (TA-M04).
 
@@ -99,6 +102,7 @@ frontend/src/
 ├── pages/               Übersicht, Benutzereinstellungen, Benachrichtigungen
 ├── pages/accounts/      Kontenliste, Kontoformular, Freigaben
 ├── pages/transactions/  Umsatzliste, Buchung erfassen und ansehen
+├── pages/assignment/    Kategorien, Regeln, Umbuchungen
 ├── pages/imports/       Dateien, Vorschau, Spaltenzuordnung
 ├── pages/admin/         sys-Seiten
 ├── pages/info/          Software-Info, Handbuch (aus docs/ beim Build)
@@ -107,7 +111,7 @@ frontend/src/
 
 - Navigation aus `nav.ts`; `nav.test.ts` prüft die Reihenfolge der Sys-Gruppen, das Recht jedes Punktes und dass jede Route dasselbe Recht verlangt (TA-N06).
 - Weitere Menügruppen (Auswertungen, Bankzugänge) kommen erst mit ihrer Phase hinzu.
-- Beträge bleiben im Browser Text (`components/money.ts`); gerechnet wird nur auf dem Server.
+- Beträge bleiben im Browser Text (`components/money.ts`); verbindlich rechnet nur der Server. Beim Aufteilen zeigt die Oberfläche den offenen Rest, gerechnet in ganzen Cent.
 
 ## 6. Navigationsfarbe (TA-F01–F04)
 

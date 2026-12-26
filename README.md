@@ -3,9 +3,9 @@
 Selbst gehostete Finanzverwaltung für Haushalt und Familie. Eigenständige Anwendung der VAMIREO-Familie, Betrieb mit
 Docker Compose auf dem eigenen Server.
 
-> **Status:** Version 0.2.0, **nicht produktionsbereit**. Konten mit Freigaben je Person, Buchungen und der Import von
-> Kontoauszügen (CSV, Excel, CAMT, MT940, PDF der easybank-Kreditkarte) sind umgesetzt. Es folgen Kategorien und
-> Umbuchungen (0.3) und der Bankabruf per FinTS (0.4).
+> **Status:** Version 0.3.0, **nicht produktionsbereit**. Konten mit Freigaben je Person, Buchungen, der Import von
+> Kontoauszügen (CSV, Excel, CAMT, MT940, PDF der easybank-Kreditkarte), Kategorien, Regeln und Umbuchungen sind
+> umgesetzt. Es folgt der Bankabruf per FinTS (0.4).
 
 ## Starten
 

@@ -58,6 +58,8 @@ class SystemSettings(BaseModel):
         ],
         max_length=20,
     )
+    # So viele Tage dürfen die beiden Seiten einer Umbuchung auseinanderliegen (B-U-02)
+    transfer_days: int = Field(default=5, ge=1, le=14)
     # Aufbewahrung des Audit-Protokolls (TA-X04)
     audit_retention_months: int = Field(default=24, ge=6, le=120)
     # Gelesene Benachrichtigungen werden nach dieser Frist gelöscht (TA-BN03)

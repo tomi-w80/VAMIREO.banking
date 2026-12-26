@@ -1,4 +1,4 @@
-import { useAccounts } from "../api/hooks";
+import { useAccounts, useTasks } from "../api/hooks";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ADMIN_NAV } from "../components/shell/nav";
@@ -30,6 +30,7 @@ export function HomePage() {
         </Alert>
       )}
 
+      {can("accounts.write") && <OpenTasks />}
       {can("accounts.read") && <AccountsOverview />}
 
       <div className="grid grid-2">
@@ -62,6 +63,43 @@ export function HomePage() {
         )}
       </div>
     </>
+  );
+}
+
+/** Offene Aufgaben (B-UI-03); ohne Aufgaben entfällt der Abschnitt. */
+function OpenTasks() {
+  const t = useTasks(true).data;
+  if (!t) return null;
+  const n = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
+  const items = [
+    {
+      to: "/nicht-zugeordnet",
+      count: t.unassigned,
+      text: n(t.unassigned, "Buchung", "Buchungen") + " ohne Kategorie",
+    },
+    {
+      to: "/umbuchungen",
+      count: t.proposals,
+      text: n(t.proposals, "mögliche Umbuchung", "mögliche Umbuchungen") + " prüfen",
+    },
+    {
+      to: "/umbuchungen",
+      count: t.waiting,
+      text: n(t.waiting, "Umbuchung wartet", "Umbuchungen warten") + " auf die Gegenbuchung",
+    },
+  ].filter((i) => i.count > 0);
+  if (items.length === 0) return null;
+  return (
+    <section className="card" aria-labelledby="aufgaben">
+      <h2 id="aufgaben">Offene Aufgaben</h2>
+      <ul>
+        {items.map((i) => (
+          <li key={i.text}>
+            <Link to={i.to}>{i.text}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

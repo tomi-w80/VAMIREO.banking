@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.2.0 |
+| Version | 0.3.0 |
 | Stand | 26.12.2026 |
 | Status | Installation für Test- und Abnahmeumgebungen. **Nicht für den Produktivbetrieb freigegeben.** Skripte für Installation, Update, Sicherung, Wiederherstellung und Deinstallation: `scripts/` (TA-B05). |
 
@@ -52,14 +52,14 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
 ### 3.1 Repository und Konfiguration
 
 Installiert wird immer eine **freigegebene Version**: Jede Version steht auf `main` und trägt einen Tag `vX.Y.Z`
-(z. B. `v0.2.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
+(z. B. `v0.3.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
 
 ```bash
 git clone https://github.com/tomi-w80/VAMIREO.banking.git vamireo-banking
 ```
 
 ```bash
-cd vamireo-banking && git checkout v0.2.0
+cd vamireo-banking && git checkout v0.3.0
 ```
 
 ```bash
@@ -112,11 +112,11 @@ Beim Bauen werden die Systempakete der Basis-Images aktualisiert (Debian-Spiegel
 Hinter einem TLS-prüfenden Proxy kann beim Bauen eine zusätzliche CA übergeben werden. Sie wird nur während des Builds verwendet und gelangt nicht ins Image:
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.2.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.3.0 .
 ```
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.2.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.3.0 .
 ```
 
 Kontrolle:
@@ -224,7 +224,7 @@ Die Sicherung läuft bei laufendem Betrieb. Sie enthält die Datenbank (`pg_dump
 ### 5.2 Wiederherstellung
 
 ```bash
-scripts/restore.sh backups/banking-20261226T013000Z-v0.2.0.tar.gpg
+scripts/restore.sh backups/banking-20261226T013000Z-v0.3.0.tar.gpg
 ```
 
 Ablauf:
@@ -246,7 +246,7 @@ git fetch --tags origin
 ```
 
 ```bash
-git checkout v0.2.0
+git checkout v0.3.0
 ```
 
 Die Versionsnummer ersetzen Sie durch die gewünschte Version. Den Tag setzt der Auftraggeber auf GitHub, bevor er
@@ -280,5 +280,4 @@ Das Test-AD ist ein Samba-Container mit fiktiven Konten und einer eigenen Test-C
 
 ## 7. Noch nicht enthalten (folgt laut Entwicklungsplan)
 
-- Buchungen und Dateiimport (Phase 0.2), Kategorien und Umbuchungen (0.3).
 - **Keine Verbindung zu Banken:** Der FinTS-Abruf folgt in Phase 0.4 (ADR 0001).

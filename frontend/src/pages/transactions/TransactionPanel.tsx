@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
 import type { Account, Transaction, TransactionPage } from "../../api/types";
@@ -10,7 +10,7 @@ import { TransactionList } from "./TransactionList";
 /** Letzte Umsätze eines Kontos mit Erfassung und Import, auf der Seite des Kontos. */
 export function TransactionPanel({ account }: { account: Account }) {
   const [open, setOpen] = useState<Transaction | "new" | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<ReactNode>(null);
   const q = useQuery({
     queryKey: ["transactions", "panel", account.id],
     queryFn: () => api.get<TransactionPage>(`/transactions?account_id=${account.id}&limit=10`),
@@ -40,7 +40,12 @@ export function TransactionPanel({ account }: { account: Account }) {
         <p className="muted">Noch keine Buchungen.</p>
       ) : (
         <>
-          <TransactionList items={q.data.items} onOpen={setOpen} />
+          <TransactionList
+            items={q.data.items}
+            accounts={[account]}
+            onOpen={setOpen}
+            onAssigned={setMessage}
+          />
           {q.data.total > q.data.items.length && (
             <p>
               <Link to={`/umsaetze?konto=${account.id}`}>Alle {q.data.total} Umsätze anzeigen</Link>

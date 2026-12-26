@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.2.0 |
+| Version | 0.3.0 |
 | Stand | 26.12.2026 |
 | Umfang | Benutzer, Rollen, Organisation, Verzeichnisdienst und Windows-Anmeldung, E-Mail-Versand, Versandprotokoll, E-Mail-Vorlagen, Einstellungen, Audit-Protokoll, Systeminformationen, Update-Mitteilungen |
 
@@ -198,6 +198,7 @@ Am Seitenende: **Logo hochladen** (PNG, JPEG oder WebP, höchstens 1 MB; SVG wir
 |---|---|---|
 | Abmeldung nach Inaktivität | 30 min | 5–480 min |
 | Maximale Sitzungsdauer | 10 h | 1–24 h |
+| Höchster Abstand zwischen beiden Buchungen einer Umbuchung | 5 Tage | 1–14 |
 | Sperre lokaler Konten nach Fehlversuchen | 5 | 3–20 |
 | Sperrdauer | 15 min | 1–1440 min |
 | Anmeldeversuche je IP-Adresse (15 Minuten) | 20 | 5–1000 |

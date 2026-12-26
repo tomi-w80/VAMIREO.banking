@@ -127,7 +127,9 @@ export function ImportDetailPage() {
                   const r = imp.revert!;
                   const parts = [`${bookings(r.removed)} ${r.removed === 1 ? "wird" : "werden"} entfernt.`];
                   if (r.with_own_data)
-                    parts.push(`Bei ${r.with_own_data} davon gehen Ihr Name oder Ihre Notiz verloren.`);
+                    parts.push(
+                      `Bei ${r.with_own_data} davon gehen Ihr Name, Ihre Notiz oder Ihre Zuordnung verloren.`,
+                    );
                   if (r.restored)
                     parts.push(
                       `${bookings(r.restored)} ${r.restored === 1 ? "wird" : "werden"} wieder zu Ihrer manuellen Buchung.`,

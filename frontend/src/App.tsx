@@ -13,6 +13,9 @@ import { OrganizationPage } from "./pages/admin/OrganizationPage";
 import { AccountDetailPage, NewAccountPage } from "./pages/accounts/AccountDetailPage";
 import { AccountsPage } from "./pages/accounts/AccountsPage";
 import { HouseholdPage } from "./pages/accounts/HouseholdPage";
+import { CategoriesPage } from "./pages/assignment/CategoriesPage";
+import { RulesPage } from "./pages/assignment/RulesPage";
+import { TransfersPage } from "./pages/assignment/TransfersPage";
 import { ImportDetailPage } from "./pages/imports/ImportDetailPage";
 import { ImportPage } from "./pages/imports/ImportPage";
 import { TransactionsPage } from "./pages/transactions/TransactionsPage";
@@ -80,7 +83,7 @@ export function App() {
           path="umsaetze"
           element={
             <Guard perm="accounts.read">
-              <TransactionsPage />
+              <TransactionsPage key="alle" />
             </Guard>
           }
         />
@@ -97,6 +100,38 @@ export function App() {
           element={
             <Guard perm="accounts.read">
               <ImportDetailPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="nicht-zugeordnet"
+          element={
+            <Guard perm="accounts.write">
+              <TransactionsPage key="offen" unassigned />
+            </Guard>
+          }
+        />
+        <Route
+          path="umbuchungen"
+          element={
+            <Guard perm="accounts.write">
+              <TransfersPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="regeln"
+          element={
+            <Guard perm="rules.manage">
+              <RulesPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="kategorien"
+          element={
+            <Guard perm="accounts.read">
+              <CategoriesPage />
             </Guard>
           }
         />

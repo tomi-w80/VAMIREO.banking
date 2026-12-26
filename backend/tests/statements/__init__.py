@@ -15,10 +15,11 @@ VOLKSBANK_HEAD = (
 )
 
 
-def volksbank_csv(rows, iban=IBAN, head=VOLKSBANK_HEAD):  # noqa: ANN001, ANN201
+def volksbank_csv(rows, iban=IBAN, head=VOLKSBANK_HEAD, ibans=()):  # noqa: ANN001, ANN201
     lines = [head]
-    for day, name, purpose, amount in rows:
-        lines.append(f"Giro;{iban};;Musterbank;{day};{day};{name};;;Umsatz;{purpose};{amount};EUR;;")
+    for i, (day, name, purpose, amount) in enumerate(rows):
+        other = ibans[i] if ibans else ""
+        lines.append(f"Giro;{iban};;Musterbank;{day};{day};{name};{other};;Umsatz;{purpose};{amount};EUR;;")
     return "\r\n".join(lines).encode("utf-8-sig")
 
 
