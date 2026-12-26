@@ -4,7 +4,11 @@ Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Da
 
 ## Version 0.4.0 – 26.12.2026
 
-Lokale Ergebnisse. **Es wurde keine echte Bank abgerufen.** Alle Bankabrufe sind **Simulation**: der FinTS-Adapter gegen
+Lokale Ergebnisse. Zusätzlich ist die CI für Commit `ea23f0b` vollständig grün
+([Lauf 51986223585](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/51986223585)): Jobs backend, frontend, e2e
+und images, darin Bau der ausgelieferten Images, Trivy, Sicherung mit Bankzugängen und Parallelbetrieb.
+
+**Es wurde keine echte Bank abgerufen.** Alle Bankabrufe sind **Simulation**: der FinTS-Adapter gegen
 einen nachgestellten FinTS-Server, Ablauf und Oberfläche gegen die Simulationsbank.
 
 | Prüfung | Ergebnis |
