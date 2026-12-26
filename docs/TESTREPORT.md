@@ -4,11 +4,13 @@ Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Da
 
 ## Version 0.5.0 – 26.12.2026
 
-Lokale Ergebnisse. Der Lauf der CI wird nachgetragen.
+Lokale Ergebnisse und CI. GitHub Actions für den Commit `7b05fdd`
+([Lauf 52011629924](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/52011629924)): Jobs backend, frontend, e2e
+und images erfolgreich, darin 406 Backend-, 68 Oberflächen- und 23 Browsertests sowie der Trivy-Scan beider Images.
 
 | Prüfung | Ergebnis |
 |---|---|
-| Backend: pytest mit PostgreSQL 17, Redis, ClamAV und Test-AD (Bank, AD, Windows-Anmeldung und E-Mail: **Simulation**) | 406 bestanden, keiner übersprungen |
+| Backend: pytest mit PostgreSQL 17, Redis, ClamAV und Test-AD (Bank, AD, Windows-Anmeldung und E-Mail: **Simulation**) | lokal 405 bestanden, keiner übersprungen; nach der letzten Änderung am PDF lokal nur die betroffenen Tests, in der CI alle 406 bestanden |
 | davon Auswertungen, Budgets, Vorschau, Export und Hinweise (`test_reports.py`, `test_reports_rules.py`) | 23 und 21 bestanden |
 | ruff, ruff format, mypy (128 Dateien) | ohne Befund |
 | Migration von 0.4.0 mit Bestandsdaten, `alembic check` | Konten und Buchungen unverändert, neues Recht für Eltern und Kind vergeben |
