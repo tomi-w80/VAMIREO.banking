@@ -1,0 +1,276 @@
+/**
+ * Grundausstattung 0.1.0: Anmeldung, Zwei-Faktor-Pflicht, Sys-Gliederung (TA §5.1), Organisation,
+ * VAMIREO-Anwendungen, Benachrichtigungen und Barrierefreiheit (axe). Nur fiktive Daten.
+ */
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { axe, watchProblems } from "./helpers";
+import { totp } from "./totp";
+
+const ADMIN = process.env.E2E_ADMIN_USER ?? "admin";
+const ADMIN_PW = process.env.E2E_ADMIN_PASSWORD ?? "";
+const ORIGINAL_LOGO = new URL("../../assets/branding/vamireo-banking-logo.webp", import.meta.url);
+
+test.describe.configure({ mode: "serial" });
+let secret = "";
+let recovery: string[] = [];
+
+async function login(page: Page) {
+  await page.goto("/app/");
+  await page.getByLabel("Benutzername").fill(ADMIN);
+  await page.getByLabel("Passwort", { exact: true }).fill(ADMIN_PW);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+}
+
+async function loginWithCode(page: Page) {
+  await login(page);
+  // Wiederherstellungscodes: der TOTP-Code eines Zeitfensters ist nur einmal verwendbar
+  await page.getByLabel("Code").fill(recovery.shift()!);
+  await page.getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.getByRole("navigation", { name: "Systemverwaltung" })).toBeVisible();
+}
+
+test("Anmeldeseite: Original-Logo unverändert, keine externen Anfragen, barrierefrei", async ({ page }) => {
+  const problems = watchProblems(page);
+  await page.goto("/app/");
+  await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+  const logo = page.getByRole("img", { name: "VAMIREO.banking" });
+  await expect(logo).toBeVisible();
+  const res = await page.request.get((await logo.getAttribute("src"))!);
+  expect(Buffer.from(await res.body()).equals(readFileSync(ORIGINAL_LOGO))).toBe(true);
+  await axe(page, "Anmeldung");
+  expect(problems).toEqual([]);
+});
+
+test("Administrator: Zwei-Faktor-Pflicht, danach direkt sys in der Pflichtgliederung (TA-P03, TA-N03, TA §5.1)", async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  await login(page);
+  await expect(page.getByRole("heading", { name: "Zwei-Faktor-Anmeldung einrichten" })).toBeVisible();
+  await page.getByRole("button", { name: "Einrichtung starten" }).click();
+  secret = (await page.locator("code").first().innerText()).trim();
+  await page.getByLabel("Code aus der App").fill(totp(secret));
+  await page.getByRole("button", { name: "Aktivieren" }).click();
+  await expect(page.locator(".codes li")).toHaveCount(10);
+  recovery = (await page.locator(".codes li").allInnerTexts()).map((c) => c.trim());
+  await page.getByRole("button", { name: /Codes gesichert/ }).click();
+
+  // Nur Verwaltungsrechte: Start im Systembereich
+  await expect(page.getByRole("heading", { name: "Benutzer", exact: true })).toBeVisible();
+  const sys = page.getByRole("navigation", { name: "Systemverwaltung" });
+  const groups = await sys.locator("button.nav-group .nav-label").allInnerTexts();
+  expect(groups).toEqual(["Benutzer und Rechte", "Organisation", "Anbindungen", "System", "Info"]);
+  await axe(page, "Benutzer");
+  // Kein fachlicher Menüpunkt ohne fachliche Rechte
+  await page.getByRole("navigation", { name: "Anwendungen" }).getByRole("link", { name: "banking" }).click();
+  const work = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await expect(work.getByRole("link")).toHaveCount(1);
+  expect(problems).toEqual([]);
+});
+
+test("Organisation: Stammdaten mit Prüfung, Name erscheint in der Kopfzeile (TA-O01)", async ({ page }) => {
+  await loginWithCode(page);
+  await page.goto("/app/admin/organisation");
+  await expect(page.getByRole("heading", { name: "Organisation", level: 1 })).toBeVisible();
+  await page.getByLabel("Name", { exact: true }).fill("Familie Mustermann");
+  await page.getByLabel("Website").fill("keine Adresse");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.locator(".field .error")).toBeVisible();
+  await page.getByLabel("Website").fill("");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+  await expect(page.getByRole("banner").getByText("Familie Mustermann")).toBeVisible();
+  await axe(page, "Organisation");
+});
+
+test("Einstellungen: VAMIREO-Anwendungen als Liste, nur https, Link öffnet neuen Tab (TA-Q01–Q04)", async ({ page }) => {
+  await loginWithCode(page);
+  await page.goto("/app/admin/einstellungen");
+  const first = page.getByRole("listitem", { name: "Anwendung 1" });
+  await first.getByLabel("Adresse").fill("http://doku.example.org");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(first.locator(".error")).toBeVisible();
+  await first.getByLabel("Adresse").fill("https://doku.example.org");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Gespeichert. Die Einstellungen gelten ab sofort.")).toBeVisible();
+  const link = page.getByRole("navigation", { name: "Weitere VAMIREO-Anwendungen" }).getByRole("link");
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", /noopener/);
+  await axe(page, "Einstellungen");
+});
+
+test("Versandprotokoll, Benachrichtigungen und Info sind erreichbar und barrierefrei", async ({ page }) => {
+  await loginWithCode(page);
+  await page.goto("/app/admin/e-mail/protokoll");
+  await expect(page.getByRole("heading", { name: "Versandprotokoll" })).toBeVisible();
+  await axe(page, "Versandprotokoll");
+  await page.goto("/app/benachrichtigungen");
+  await expect(page.getByRole("heading", { name: "Benachrichtigungen" })).toBeVisible();
+  await axe(page, "Benachrichtigungen");
+  await page.goto("/app/admin/software-info");
+  await expect(page.getByRole("heading", { name: /Software-Info/ })).toBeVisible();
+  await axe(page, "Software-Info");
+  // Dunkler Modus: gleiche Prüfung (TA-F02, TA-D01)
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await axe(page, "Software-Info dunkel");
+});
+
+/* ---- Familie: Personen, Konten und Freigaben ---- */
+const START_PW = "Startpasswort-fuer-Tests-1";
+const FAMILY_PW = "Familien-Passwort-2026";
+const codes: Record<string, string[]> = {};
+
+/** Aufruf der internen Schnittstelle mit der Sitzung der Seite. */
+async function call(page: Page, method: string, path: string, body?: unknown) {
+  return page.evaluate(
+    async ([m, p, b]) => {
+      const base = "/api/internal/v1";
+      const me = await (await fetch(`${base}/auth/me`)).json();
+      const r = await fetch(base + p, {
+        method: m as string,
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": me.csrf_token },
+        body: b === undefined ? undefined : JSON.stringify(b),
+      });
+      return { status: r.status, json: await r.json().catch(() => null) };
+    },
+    [method, path, body] as const,
+  );
+}
+
+async function signIn(page: Page, user: string, password: string) {
+  await page.goto("/app/");
+  await page.getByLabel("Benutzername").fill(user);
+  await page.getByLabel("Passwort", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+}
+
+/** Erste Anmeldung: Startpasswort ändern, Zwei-Faktor einrichten. */
+async function firstLogin(page: Page, user: string) {
+  await signIn(page, user, START_PW);
+  await page.getByLabel("Aktuelles Passwort").fill(START_PW);
+  await page.getByLabel("Neues Passwort", { exact: true }).fill(FAMILY_PW);
+  await page.getByLabel("Neues Passwort wiederholen").fill(FAMILY_PW);
+  await page.getByRole("button", { name: "Passwort ändern" }).click();
+  await page.getByRole("button", { name: "Einrichtung starten" }).click();
+  const key = (await page.locator("code").first().innerText()).trim();
+  await page.getByLabel("Code aus der App").fill(totp(key));
+  await page.getByRole("button", { name: "Aktivieren" }).click();
+  await expect(page.locator(".codes li")).toHaveCount(10);
+  codes[user] = (await page.locator(".codes li").allInnerTexts()).map((c) => c.trim());
+  await page.getByRole("button", { name: /Codes gesichert/ }).click();
+  await expect(page.getByRole("heading", { name: /Willkommen/ })).toBeVisible();
+}
+
+async function again(page: Page, user: string) {
+  await signIn(page, user, FAMILY_PW);
+  await page.getByLabel("Code").fill(codes[user]!.shift()!);
+  await page.getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.getByRole("heading", { name: /Willkommen/ })).toBeVisible();
+}
+
+test("Administration legt Eltern und Kind an, sieht aber selbst keine Konten (AT-15)", async ({ page }) => {
+  await loginWithCode(page);
+  const roles = (await call(page, "GET", "/admin/roles")).json as { id: string; key: string }[];
+  for (const [username, first_name, role] of [
+    ["petra", "Petra", "eltern"],
+    ["kim", "Kim", "kind"],
+  ]) {
+    const u = await call(page, "POST", "/admin/users", {
+      username,
+      first_name,
+      last_name: "Mustermann",
+      password: START_PW,
+    });
+    expect(u.status).toBe(201);
+    const r = await call(page, "POST", `/admin/users/${u.json.id}/roles`, {
+      role_id: roles.find((x) => x.key === role)!.id,
+      reason: "Fiktive Testfamilie",
+    });
+    expect(r.status).toBe(201);
+  }
+  expect((await call(page, "GET", "/accounts")).status).toBe(403);
+});
+
+test("Eltern: Konten anlegen, freigeben und die Sicht des Kindes prüfen (AT-09, B-R-08)", async ({ page }) => {
+  const problems = watchProblems(page);
+  await firstLogin(page, "petra");
+  for (const [name, balance, group] of [
+    ["Haushaltskonto", "1.234,56", "Alltag"],
+    ["Taschengeld Kim", "25", "Kinder"],
+  ]) {
+    await page.goto("/app/konten/neu");
+    await page.getByLabel("Bezeichnung").fill(name!);
+    await page.getByLabel("Betrag in Euro").fill(balance!);
+    await page.getByLabel("Gruppe").fill(group!);
+    if (name === "Haushaltskonto") await axe(page, "Konto anlegen");
+    await page.getByRole("button", { name: "Konto anlegen" }).click();
+    await expect(page.getByRole("heading", { name: name!, level: 1 })).toBeVisible();
+  }
+  await axe(page, "Konto");
+  await page.goto("/app/konten");
+  await expect(page.locator(".stat.total")).toContainText(/1\.259,56\s€/);
+  await axe(page, "Kontenliste");
+
+  await page.goto("/app/haushalt/freigaben");
+  await page.getByLabel("Zugriff von Kim Mustermann auf Taschengeld Kim").selectOption("view");
+  await expect(page.getByText("Kim Mustermann: „Taschengeld Kim“ – Sehen.")).toBeVisible();
+  await axe(page, "Freigaben");
+  await page.getByRole("button", { name: "Was sieht Kim Mustermann?" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Taschengeld Kim")).toBeVisible();
+  await expect(dialog.getByText("Haushaltskonto")).toHaveCount(0);
+  await axe(page, "Was sieht …?");
+  await dialog.getByRole("button", { name: "Schließen" }).last().click();
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await axe(page, "Freigaben dunkel");
+  await page.goto("/app/konten");
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await axe(page, "Kontenliste dunkel");
+  expect(problems).toEqual([]);
+});
+
+test("Kind: sieht nur das freigegebene Konto, auch nicht über Adressen (AT-08)", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await firstLogin(page, "kim");
+  await expect(page.getByRole("link", { name: "Taschengeld Kim" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Haushaltskonto");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await axe(page, "Übersicht Kind (360 px)");
+
+  const other = await browser.newContext();
+  const parent = await other.newPage();
+  await again(parent, "petra");
+  const all = (await call(parent, "GET", "/accounts")).json.accounts as { id: string; name: string }[];
+  await other.close();
+  const secret = all.find((a) => a.name === "Haushaltskonto")!.id;
+  await page.goto(`/app/konten/${secret}`);
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Haushaltskonto");
+  await page.goto("/app/haushalt/freigaben");
+  await expect(page.getByLabel(/Zugriff von/)).toHaveCount(0);
+  // Sehen genügt nicht zum Ändern: kein Formular
+  await page.goto(`/app/konten/${all.find((a) => a.name === "Taschengeld Kim")!.id}`);
+  await expect(page.getByRole("heading", { name: "Taschengeld Kim", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Speichern" })).toHaveCount(0);
+});
+
+test("Konto archivieren und nach Rückfrage endgültig löschen (B-K-07)", async ({ page }) => {
+  await again(page, "petra");
+  await page.goto("/app/konten/neu");
+  await page.getByLabel("Bezeichnung").fill("Altes Sparbuch");
+  await page.getByLabel("Betrag in Euro").fill("zwölf");
+  await page.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(page.getByText("Bitte einen Betrag wie", { exact: false })).toBeVisible();
+  await page.getByLabel("Betrag in Euro").fill("12,00");
+  await page.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(page.getByRole("heading", { name: "Altes Sparbuch", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Archivieren" }).click();
+  await expect(page.getByText("Das Konto ist archiviert.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Endgültig löschen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Bestätigen|Löschen|Ja/ }).click();
+  await expect(page.getByText("„Altes Sparbuch“ wurde endgültig gelöscht.")).toBeVisible();
+  // Zwei Konten bleiben für die anschließende Prüfung von Sicherung und Wiederherstellung
+  expect((await call(page, "GET", "/accounts")).json.accounts).toHaveLength(2);
+});

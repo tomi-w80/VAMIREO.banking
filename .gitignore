@@ -12,7 +12,19 @@ backups/
 Umsätze*.xlsx
 Umsaetze*.xlsx
 
+deploy/test-ad/certs/
+e2e/.state/
+e2e/test-results/
+e2e/playwright-report/
+
 # Python
+*.egg-info/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 __pycache__/
 *.py[cod]
 .venv/
@@ -20,3 +32,5 @@ __pycache__/
 # Node
 node_modules/
 frontend/dist/
+
+*.tsbuildinfo

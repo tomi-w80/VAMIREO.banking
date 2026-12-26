@@ -1,0 +1,68 @@
+# Rollen und Rechte – VAMIREO.banking
+
+| Merkmal | Wert |
+|---|---|
+| Stand | 26.12.2026, Version 0.1.0 |
+| Quelle der Wahrheit | `backend/app/authz/permissions.py`, `backend/app/authz/accounts.py` |
+| Anforderungen | B-R-01 bis B-R-08, TA-A03, TA-A04, TA-P01, TA-R03, TA-S02 |
+
+## 1. Zwei Ebenen
+
+Eine Person darf etwas mit einem Konto nur, wenn **beides** passt:
+
+1. **Rolle** (vergibt die Systemadministration): Was darf die Person grundsätzlich?
+2. **Freigabe je Konto** (vergeben die Eltern): Welche Konten sieht sie und mit welcher Stufe?
+
+| Stufe | Darf in 0.1.0 | Kommt später dazu |
+|---|---|---|
+| Sehen | Saldo und Kontodaten | Umsätze, Belege, Auswertungen |
+| Bearbeiten | wie Sehen | Buchungen, Kategorien, Import, Umbuchungen |
+| Verwalten | Kontodaten ändern, archivieren, löschen; mit dem Recht „Freigeben“ auch freigeben | – |
+
+## 2. Rollen
+
+| Recht | Bedeutung | Eltern | Kind | Mitlesen | Systemadministration |
+|---|---|---|---|---|---|
+| `accounts.read` | zugeordnete Konten sehen | ● | ● | ● | – |
+| `accounts.write` | zugeordnete Konten bearbeiten und verwalten, soweit die Freigabe reicht | ● | ● | – | – |
+| `accounts.create` | Konten anlegen | ● | – | – | – |
+| `accounts.share` | Freigaben für selbst verwaltete Konten | ● | – | – | – |
+| `accounts.all` | alle Konten, auch künftige, Stufe Verwalten | ● | – | – | – |
+| `system.*`, `config.templates.*`, `audit.read` | Verwaltung (sys), je Seite getrennt nach Ansehen und Ändern | – | – | – | ● |
+| `audit.export` | Protokoll exportieren | – | – | – | – (einzeln vergebbar) |
+
+Ohne `accounts.write` wirkt jede Freigabe höchstens als „Sehen“, auch eine früher vergebene höhere.
+
+## 3. Regeln
+
+1. **Nicht freigegeben heißt nicht vorhanden** (B-R-06): Der Server antwortet genauso wie bei einer erfundenen Adresse.
+   Summen und Listen enthalten nur sichtbare Konten.
+2. Ein neues Konto sehen nur die anlegende Person und Personen mit „Alle Konten“ (B-R-04).
+3. Freigaben und Rollen wirken ab der nächsten Anfrage und stehen im Audit-Protokoll, ohne Kontonamen und Beträge.
+4. Sobald es Personen mit „Alle Konten“ gibt, bleibt mindestens eine aktive erhalten (B-R-07).
+5. Niemand kann sich selbst Rollen geben oder die eigene Rolle ändern. Rollen mit „Alle Konten“ brauchen eine
+   Begründung; die bisherigen Eltern werden benachrichtigt.
+6. Systemrechte wirken nur bei lokalen Konten (TA-P01). Neue Personen haben keine Rechte (TA-A03).
+7. „Was sieht …?“ steht nur Personen mit „Alle Konten“ offen, weil die Ansicht sonst fremde Konten verriete.
+
+## 4. Bekannte Grenzen
+
+- **Systemadministration:** Sie sieht keine Konten, kann aber Passwörter und Zwei-Faktor zurücksetzen oder ein zweites
+  Benutzerkonto mit der Rolle „Eltern“ versehen. Beides steht im Audit-Protokoll, Letzteres löst die Benachrichtigung aus.
+  Wer den Server selbst kontrolliert, kommt an alle Daten.
+- **Doppelte IBAN:** Trägt jemand die IBAN eines Kontos ein, das er oder sie nicht sieht, lehnt die Anwendung sie mit
+  „Das Konto kann mit dieser IBAN nicht gespeichert werden“ ab. Wer eine IBAN schon kennt, könnte daraus schließen, dass sie im Haushalt vorkommt.
+  Name, Inhaber und Saldo bleiben verborgen. Die Alternative, doppelte Konten, widerspräche B-K-05.
+
+## 5. Nachweise
+
+| Regel | Test |
+|---|---|
+| Fremde Konten nicht erkennbar (AT-08) | `test_unshared_account_is_indistinguishable_from_missing`, E2E „Kind“ |
+| Eltern sehen neue Konten (AT-09) | `test_parents_see_every_account_including_future_ones` |
+| Systemadministration ohne Konten (AT-15) | `test_system_administration_has_no_access_to_accounts` |
+| Stufen und Deckelung | `test_levels_build_on_each_other`, `test_read_only_role_caps_the_level` |
+| Entzug wirkt sofort, Protokoll ohne Inhalte | `test_revoking_access_works_immediately_and_is_audited` |
+| Letzte Person mit „Alle Konten“ | `test_last_person_with_all_accounts_is_protected` |
+| Zwei-Faktor für alle (AT-17) | `test_second_factor_is_mandatory_for_everyone`, AD und Windows in `tests/ldap` (Simulation) |
+| Jeder Endpunkt mit Rechteprüfung | `tests/api/test_policy_coverage.py` |
