@@ -10,6 +10,9 @@ export const formatDateTime = (v: string | null | undefined) => (v ? dt.format(n
 export const formatDate = (v: string | null | undefined) =>
   v ? d.format(new Date(v.length === 10 ? `${v}T12:00:00Z` : v)) : "–";
 
+/** Heutiges Datum in Berlin als „JJJJ-MM-TT“. */
+export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());
+
 /** Geltungsbereich von Rollen: eine Installation verwaltet genau einen Haushalt, daher nur „global“. */
 export const SCOPE_LABELS: Record<string, string> = { global: "Gesamter Haushalt" };
 

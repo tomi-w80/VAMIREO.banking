@@ -37,6 +37,12 @@ function identification(a: Account): string {
     .join(" · ");
 }
 
+/** Herkunft des Saldos (B-UI-05). */
+export const balanceOrigin = (a: Account) =>
+  a.balance_source === "opening"
+    ? `Anfangssaldo vom ${formatDate(a.balance_date)}`
+    : `Berechnet, letzte Buchung vom ${formatDate(a.balance_date)}`;
+
 /** Konten nach Gruppen mit Saldo und dessen Herkunft (B-UI-03, B-UI-05). */
 export function AccountGroups({ accounts, linked = true }: { accounts: Account[]; linked?: boolean }) {
   const groups = new Map<string, Account[]>();
@@ -65,7 +71,7 @@ export function AccountGroups({ accounts, linked = true }: { accounts: Account[]
                 </div>
                 <div className="account-balance">
                   <Money value={a.balance} />
-                  <div className="small muted">Anfangssaldo vom {formatDate(a.balance_date)}</div>
+                  <div className="small muted">{balanceOrigin(a)}</div>
                 </div>
               </li>
             ))}

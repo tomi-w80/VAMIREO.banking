@@ -2,8 +2,8 @@
 
 import socket
 import struct
+from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
 
 from app.core.config import get_settings
 
@@ -20,14 +20,19 @@ class ScanResult:
     signature: str | None = None
 
 
-def scan_file(path: Path) -> ScanResult:
+def _chunks(data: bytes) -> Iterator[bytes]:
+    for start in range(0, len(data), _CHUNK):
+        yield data[start : start + _CHUNK]
+
+
+def scan(data: bytes) -> ScanResult:
+    """Prüft den Inhalt direkt aus dem Speicher; unverschlüsselt landet er nie auf der Festplatte."""
     s = get_settings()
     try:
         with socket.create_connection((s.clamav_host, s.clamav_port), timeout=s.clamav_timeout) as sock:
             sock.sendall(b"zINSTREAM\0")
-            with path.open("rb") as fh:
-                while chunk := fh.read(_CHUNK):
-                    sock.sendall(struct.pack("!L", len(chunk)) + chunk)
+            for chunk in _chunks(data):
+                sock.sendall(struct.pack("!L", len(chunk)) + chunk)
             sock.sendall(struct.pack("!L", 0))
             reply = b""
             while not reply.endswith(b"\0"):

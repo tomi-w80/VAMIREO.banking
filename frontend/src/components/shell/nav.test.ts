@@ -25,14 +25,19 @@ describe("Fachlicher Bereich (B-UI-02, B-R-03)", () => {
       .flatMap((e) => (isGroup(e) ? e.items : [e]))
       .map((i) => i.to);
   it("zeigt Eltern Konten und Freigaben", () => {
-    expect(items(["accounts.read", "accounts.share", "accounts.all"])).toEqual([
+    expect(items(["accounts.read", "accounts.write", "accounts.share", "accounts.all"])).toEqual([
       "/",
       "/konten",
+      "/umsaetze",
+      "/import",
       "/haushalt/freigaben",
     ]);
   });
-  it("zeigt Kindern nur die Kontenliste", () => {
-    expect(items(["accounts.read", "accounts.write"])).toEqual(["/", "/konten"]);
+  it("zeigt Kindern Konten, Umsätze und Import, aber keine Freigaben", () => {
+    expect(items(["accounts.read", "accounts.write"])).toEqual(["/", "/konten", "/umsaetze", "/import"]);
+  });
+  it("bietet beim Mitlesen keinen Import an", () => {
+    expect(items(["accounts.read"])).toEqual(["/", "/konten", "/umsaetze"]);
   });
   it("zeigt der Systemadministration keine Konten (TA-A04)", () => {
     expect(items(["system.users.manage", "system.roles.manage"])).toEqual(["/"]);

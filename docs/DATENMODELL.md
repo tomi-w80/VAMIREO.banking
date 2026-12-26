@@ -2,8 +2,8 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.1.0 |
-| Schema | Alembic-Migrationen `0001` (Grundausstattung), `0002` (Konten und Kontenfreigaben) |
+| Stand | 26.12.2026, Version 0.2.0 |
+| Schema | Alembic-Migrationen `0001` (Grundausstattung), `0002` (Konten und Kontenfreigaben), `0003` (Buchungen und Dateiimport) |
 | Grundlage | Pflichtenheft §12 (fachlicher Mindestentwurf), VAMIREO.sys |
 
 ## 1. Regeln für alle Tabellen
@@ -61,12 +61,39 @@ erDiagram
 | `accounts` | Bezeichnung, Kontoart, Bank, Inhaber, IBAN, letzte vier Kartenziffern, Währung, Anfangssaldo mit Datum, Gruppe, Farbe, „zählt zum Gesamtsaldo“, archiviert am | IBAN eindeutig, auch gegenüber archivierten Konten (B-K-05); Währung nur EUR; Kartenziffern nur bei Kreditkarten; Löschen nur nach dem Archivieren |
 | `account_access` | Person, Konto, Stufe `view`/`edit`/`manage`, vergeben von | eine Zeile je Person und Konto; ohne Zeile ist das Konto für die Person nicht vorhanden; Personen mit `accounts.all` brauchen keine Zeile |
 
-- Der **Anfangssaldo** gilt am Ende des angegebenen Tages. Spätere Buchungen zählen ab dem Folgetag.
+- Der **Anfangssaldo** gilt am Ende des angegebenen Tages. Buchungen zählen ab dem Folgetag; ältere sind erlaubt und ändern
+  den Kontostand nicht (B-M-02).
 - IBAN und Inhaber liegen **unverschlüsselt** in der Datenbank, damit Eindeutigkeit und spätere Zuordnung möglich sind.
   Die Datensicherung ist verschlüsselt, die Datenbank hat keinen veröffentlichten Port.
 
-## 4. Geplant
+## 4. Buchungen und Dateiimport (0.2.0)
 
-Buchungen, Importe, Kategorien, Umbuchungen und Bankzugänge beschreibt Pflichtenheft Abschnitt 12. Jede Phase legt ihre
+```mermaid
+erDiagram
+  accounts ||--o{ transactions : enthält
+  accounts ||--o{ statement_imports : "erhält Dateien"
+  accounts ||--o{ import_profiles : "merkt Zuordnung"
+  statement_imports ||--o{ transactions : "bucht"
+  statement_imports ||--o{ statement_import_rows : "Vorschau"
+  transactions |o--o{ statement_import_rows : "passende Buchung"
+```
+
+| Tabelle | Inhalt | Regeln |
+|---|---|---|
+| `transactions` | Buchungstag, Wertstellung, Betrag, Gegenseite, Texte, Referenzen, Originalbetrag, letzte vier Kartenziffern; getrennt davon eigener Name und Notiz | `source` `manual` oder `import`; Originaldaten importierter Buchungen sind über die Schnittstelle nicht änderbar (B-I-32); Bankreferenz je Konto eindeutig; `manual_data` bewahrt die Handbuchung beim Zusammenführen |
+| `statement_imports` | Datei, Format, Prüfsumme, Zustand, Zuordnung, Ergebnis der Prüfung | `preview` → `applied` und zurück; PDF ohne Leseprofil `filed` |
+| `statement_import_rows` | gelesene Umsätze mit Ergebnis des Abgleichs und Entscheidung | nur Arbeitsstand der Vorschau |
+| `import_profiles` | Spaltenzuordnung je Konto und Format | wird bei der Übernahme gespeichert |
+
+- Die **Originaldatei** liegt verschlüsselt (AES-256-GCM) im Volume `documents` unter `imports/<ID>.enc`, nicht in der
+  Datenbank. Sie wird mit dem Verwerfen des Imports oder dem Löschen des Kontos entfernt.
+- **Abgleich** (B-I-03) in dieser Reihenfolge: Bankreferenz, gleiche Angaben, gleicher Tag und Betrag, Handbuchung mit
+  gleichem Betrag bis fünf Tage Abstand. Jede vorhandene Buchung wird höchstens einmal zugeordnet, deshalb bleiben zwei
+  gleiche Buchungen eines Tages erhalten.
+- Die Übernahme sperrt das Konto und gleicht erneut ab. Hat sich seit der Vorschau etwas geändert, wird nichts gebucht.
+
+## 5. Geplant
+
+Kategorien, Umbuchungen und Bankzugänge beschreibt Pflichtenheft Abschnitt 12. Jede Phase legt ihre
 Tabellen mit eigener Migration an und ergänzt dieses Dokument. Ein Kennzeichen „online/offline“ (B-K-01) entsteht mit
 dem Bankabruf in 0.4: Ein Konto ist online, sobald ihm ein Bankzugang zugeordnet ist.

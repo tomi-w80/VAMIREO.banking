@@ -1,8 +1,9 @@
 /**
- * Grundausstattung 0.1.0: Anmeldung, Zwei-Faktor-Pflicht, Sys-Gliederung (TA §5.1), Organisation,
+ * Grundausstattung, Konten, Buchungen und Dateiimport: Anmeldung, Zwei-Faktor-Pflicht, Sys-Gliederung (TA §5.1), Organisation,
  * VAMIREO-Anwendungen, Benachrichtigungen und Barrierefreiheit (axe). Nur fiktive Daten.
  */
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { axe, watchProblems } from "./helpers";
 import { totp } from "./totp";
@@ -266,6 +267,7 @@ test("Konto archivieren und nach Rückfrage endgültig löschen (B-K-07)", async
   await page.getByLabel("Betrag in Euro").fill("12,00");
   await page.getByRole("button", { name: "Konto anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Altes Sparbuch", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Kontodaten und Freigaben bearbeiten" }).click();
   await page.getByRole("button", { name: "Archivieren" }).click();
   await expect(page.getByText("Das Konto ist archiviert.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Endgültig löschen" }).click();
@@ -273,4 +275,146 @@ test("Konto archivieren und nach Rückfrage endgültig löschen (B-K-07)", async
   await expect(page.getByText("„Altes Sparbuch“ wurde endgültig gelöscht.")).toBeVisible();
   // Zwei Konten bleiben für die anschließende Prüfung von Sicherung und Wiederherstellung
   expect((await call(page, "GET", "/accounts")).json.accounts).toHaveLength(2);
+});
+
+/* ---- 0.2: Buchungen und Dateiimport ---- */
+const de = (iso: string) => iso.split("-").reverse().join(".");
+/** Tag relativ zu heute (Berlin) als „JJJJ-MM-TT“. */
+const day = (offset: number) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() + offset * 864e5));
+
+async function openAccount(page: Page, name: string) {
+  await page.goto("/app/konten");
+  await page.getByRole("link", { name }).first().click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+}
+
+test("Buchung von Hand erfassen und Auszug importieren: Vorschau, Zusammenführen, Übernahme, Rücknahme (B-I-01, B-I-05, B-I-31)", async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await openAccount(page, "Haushaltskonto");
+  // Anfangssaldo auf einen Stichtag vor den Buchungen legen
+  await page.getByRole("button", { name: "Kontodaten und Freigaben bearbeiten" }).click();
+  await page.getByLabel("Stand am Ende des Tages").fill(day(-30));
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(`Anfangssaldo vom ${de(day(-30))}`).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Buchung erfassen" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Betrag in Euro").fill("42,90");
+  await dialog.getByLabel("Datum").fill(day(-6));
+  await dialog.getByLabel("An wen").fill("Supermarkt Beispiel");
+  await dialog.getByLabel("Wofür").fill("Wocheneinkauf");
+  await axe(page, "Buchung erfassen");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Die Buchung wurde erfasst.")).toBeVisible();
+  await expect(page.locator(".tx-list li")).toHaveCount(1);
+  await expect(page.locator("main")).toContainText(/1\.191,66\s€/);
+
+  await page.getByRole("link", { name: "Auszug importieren" }).click();
+  await expect(page.getByRole("heading", { name: "Auszüge importieren" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Haushaltskonto" })).toBeAttached();
+  await axe(page, "Import");
+  const csv = [
+    "Buchungstag;Name Zahlungsbeteiligter;Verwendungszweck;Betrag",
+    `${de(day(-5))};SUPERMARKT BEISPIEL GMBH;Kartenzahlung;-42,90`,
+    `${de(day(-4))};Muster AG;Erstattung;100,00`,
+    `${de(day(-4))};Kiosk Beispiel;Zeitung;-3,50`,
+  ].join("\n");
+  const file = { name: "umsaetze-fiktiv.csv", mimeType: "text/csv", buffer: Buffer.from(csv) };
+  await page.getByLabel("Dateien", { exact: true }).setInputFiles(file);
+  await expect(page.getByRole("heading", { name: "umsaetze-fiktiv.csv" })).toBeVisible();
+  const rows = page.locator(".import-rows > li");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText("Schon von Hand erfasst");
+  await axe(page, "Importvorschau");
+  await page.getByLabel(/Entscheidung zu Kiosk Beispiel/).selectOption("skip");
+  await page.getByRole("button", { name: "2 Umsätze übernehmen" }).click();
+  await expect(page.getByText(/2 Buchungen übernommen/)).toBeVisible();
+  await axe(page, "Import übernommen");
+  await page.getByRole("link", { name: "Zum Konto" }).click();
+  await expect(page.locator(".tx-list li")).toHaveCount(2);
+  await expect(page.locator("main")).toContainText(/1\.291,66\s€/);
+
+  // Zweiter Import derselben Datei: nichts doppelt
+  await page.getByRole("link", { name: "Auszug importieren" }).click();
+  await page.getByLabel("Dateien", { exact: true }).setInputFiles(file);
+  await expect(rows.first()).toContainText("Vermutlich vorhanden");
+  await expect(page.getByRole("button", { name: "1 Umsatz übernehmen" })).toBeVisible();
+  await page.getByRole("button", { name: "Verwerfen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.getByRole("heading", { name: "Auszüge importieren" })).toBeVisible();
+  await expect(page.locator(".import-list li")).toHaveCount(1);
+
+  // Rücknahme stellt die Handbuchung wieder her
+  await page.getByRole("link", { name: "umsaetze-fiktiv.csv" }).click();
+  await page.getByRole("button", { name: "Import zurücknehmen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bestätigen" }).click();
+  await expect(rows).toHaveCount(3);
+  await page.goto("/app/umsaetze");
+  await expect(page.locator(".tx-list li")).toHaveCount(1);
+  await expect(page.locator(".tx-list")).toContainText("Wocheneinkauf");
+  await page.getByLabel("Suche").fill("42,90");
+  await expect(page.getByRole("status")).toContainText("1 Umsatz");
+  await axe(page, "Umsätze");
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await axe(page, "Umsätze dunkel");
+  expect(problems).toEqual([]);
+});
+
+test("Unbekannte Spalten zuordnen, PDF ablegen, falsche Datei ablehnen (B-I-10, B-I-24)", async ({ page }) => {
+  await again(page, "petra");
+  await page.goto("/app/import");
+  await page.getByLabel("Konto", { exact: true }).selectOption({ label: "Taschengeld Kim" });
+  const csv = `Tag;Wer;Summe\n${de(day(-1))};Eisdiele;2,50\n`;
+  await page.getByLabel("Dateien", { exact: true }).setInputFiles({ name: "a.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByLabel("Buchungstag").selectOption("Tag");
+  await page.getByLabel("Betrag (mit Vorzeichen)").selectOption("Summe");
+  await page.getByLabel("Name der Gegenseite").selectOption("Wer");
+  await page.getByLabel(/Vorzeichen umkehren/).check();
+  await axe(page, "Spaltenzuordnung");
+  await page.getByRole("button", { name: "Zuordnung anwenden" }).click();
+  await expect(page.locator(".import-rows > li")).toContainText("-2,50");
+  await page.getByRole("button", { name: "1 Umsatz übernehmen" }).click();
+  await expect(page.getByText(/1 Buchung übernommen/)).toBeVisible();
+
+  await page.goto("/app/import");
+  await page.getByLabel("Konto", { exact: true }).selectOption({ label: "Taschengeld Kim" });
+  await page.getByLabel("Dateien", { exact: true }).setInputFiles([
+    { name: "auszug.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF") },
+    { name: "bild.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a0000", "hex") },
+  ]);
+  await expect(page.getByRole("alert")).toContainText("bild.png");
+  await expect(page.getByRole("link", { name: "auszug.pdf" })).toBeVisible();
+  await expect(page.locator(".import-list li")).toHaveCount(3);
+
+  // Transaktionsansicht der easybank als PDF (frei erfunden, erzeugt aus backend/tests/statements)
+  await page
+    .getByLabel("Dateien", { exact: true })
+    .setInputFiles(fileURLToPath(new URL("../fixtures/easybank-fiktiv.pdf", import.meta.url)));
+  await expect(page.locator(".import-rows > li")).toHaveCount(3);
+  await expect(page.locator(".import-rows > li").last()).toContainText("-1.019,99");
+  await expect(page.locator("main")).toContainText("3 Umsätze liegen nicht nach dem Anfangssaldo");
+  await axe(page, "Vorschau easybank-PDF");
+  await page.getByRole("button", { name: "Verwerfen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.locator(".import-list li")).toHaveCount(3);
+});
+
+test("Kind mit Stufe Sehen: Umsätze lesen, aber nichts ändern (AT-08), 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await again(page, "kim");
+  await page.goto("/app/umsaetze");
+  // Nur die Buchungen des freigegebenen Kontos
+  await expect(page.locator("main")).not.toContainText("Wocheneinkauf");
+  await page.locator(".tx-row", { hasText: "Eisdiele" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Taschengeld Kim");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Speichern" })).toHaveCount(0);
+  await axe(page, "Buchung ansehen (360 px)");
+  await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).last().click();
+  await expect(page.getByRole("button", { name: "Buchung erfassen" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await axe(page, "Umsätze (360 px)");
 });

@@ -109,10 +109,12 @@ class AccountOut(BaseModel):
     currency: str
     opening_balance: Decimal
     opening_date: date
-    # Saldo mit Herkunft (B-UI-05). Bis zu den Buchungen in 0.2 ist er gleich dem Anfangssaldo.
+    # Saldo mit Herkunft (B-UI-05): Anfangssaldo oder daraus und den Buchungen berechnet
     balance: Decimal
     balance_date: date
-    balance_source: Literal["opening"]
+    balance_source: Literal["opening", "computed"]
+    # Anzahl der Buchungen, unter anderem für die Rückfrage vor dem Löschen (B-K-07)
+    transactions: int
     group_name: str | None
     color: AccountColor
     include_in_total: bool

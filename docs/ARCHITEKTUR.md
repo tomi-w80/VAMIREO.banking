@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.1.0 |
+| Stand | 26.12.2026, Version 0.2.0 |
 | Verbindliche Vorgabe | [VAMIREO.sys – Technische Anforderungen](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md), Fassung 1.3 |
 | Entscheidungen | `docs/adr/` (0001 Bankanbindung – vorgeschlagen, 0002 Herkunft der Grundausstattung) |
 
@@ -13,7 +13,7 @@ Was dort steht, wird hier nicht wiederholt.
 
 - Ein Haushalt je Installation (B-R-01).
 - Fachlogik im Backend; die Oberfläche zeigt nur an, was der Server erlaubt (TA-R03).
-- Originaldaten (Importzeilen, Bankumsätze) bleiben ab 0.2 unverändert; Kategorien und Umbuchungen liegen getrennt daneben.
+- Originaldaten (Importzeilen, Bankumsätze) bleiben unverändert; eigene Angaben, später auch Kategorien und Umbuchungen, liegen getrennt daneben.
 - Geldbeträge als `Decimal`/`numeric(14,2)`, in der Schnittstelle als Text, nie als Gleitkommazahl (B-K-06).
 - Zeitpunkte in UTC (`timestamptz`), Fachdaten (Buchungstag, Datum des Anfangssaldos) als `date` in Europe/Berlin (TA-G06).
 - Wiederholbare Hintergrundaufträge sind idempotent: Eindeutigkeitsschlüssel in der Datenbank statt Prüfung im Code.
@@ -30,7 +30,7 @@ Was dort steht, wird hier nicht wiederholt.
 | Virenprüfung | ClamAV (`clamd`, INSTREAM über das interne Netz) |
 | Anmeldung | lokal (Argon2id, TOTP), LDAP/AD (LDAPS/StartTLS), Windows-Anmeldung (Kerberos/SPNEGO) |
 | Tests | pytest (echte PostgreSQL), Vitest, Playwright mit axe |
-| Bankanbindung (geplant, 0.4) | `BankingAdapter`-Schnittstelle, Simulation für Tests, python-fints (ADR 0001); in 0.1.0 nicht enthalten |
+| Bankanbindung (geplant, 0.4) | `BankingAdapter`-Schnittstelle, Simulation für Tests, python-fints (ADR 0001); noch nicht enthalten |
 
 ## 3. Container und Netze
 
@@ -73,18 +73,21 @@ Testergänzungen (`compose.test.yaml`): `mailpit` (SMTP-Simulation), `test-ad` (
 
 ```text
 backend/app/
-├── api/internal/        Router (dünn): auth, accounts, notifications, admin/*
+├── api/internal/        Router (dünn): auth, accounts, transactions (mit Import), notifications, admin/*
 ├── authn/               Anmeldung, Sitzungen, CSRF
 ├── authz/               Rechtekatalog, Principal, Sichtbarkeit der Konten (accounts.py)
-├── domain/              reine Fachfunktionen ohne Datenbank: iban.py
-├── services/            Anwendungslogik: accounts, outbox (queue_mail), organization, settings, ldap …
+├── domain/              reine Fachfunktionen ohne Datenbank: iban.py, statement_files.py (Dateityp),
+│                        bank_statements.py (CAMT, MT940), statement_tables.py (CSV, Excel, easybank-PDF),
+│                        pdf_tables.py (PDF-Tabellen, eigener Prozess)
+├── services/            Anwendungslogik: accounts, transactions, imports, files (Ablage), outbox (queue_mail), organization, settings, ldap …
 ├── models/              SQLAlchemy-Modelle (siehe DATENMODELL.md)
 ├── workers/             Celery-Aufgaben und Zeitplan
 └── cli.py               banking-cli (create-admin, Bereinigung)
 ```
 
 - **Rechteprüfung:** Jeder interne Endpunkt hängt an `require(...)` aus `app/authz`; `tests/api/test_policy_coverage.py` schlägt fehl, wenn ein Endpunkt ohne Prüfung hinzukommt.
-- **Sichtbarkeit der Konten:** Alle Zugriffe laufen über `visible_accounts` und `account_or_404` in `app/authz/accounts.py`. Dort werden Rolle und Freigabe zusammengeführt; nicht sichtbare Konten liefern dieselbe Antwort wie nicht vorhandene (B-R-06). Spätere Umsätze, Auswertungen und Exporte bauen auf derselben Abfrage auf.
+- **Sichtbarkeit der Konten:** Alle Zugriffe laufen über `visible_accounts` und `account_or_404` in `app/authz/accounts.py`. Dort werden Rolle und Freigabe zusammengeführt; nicht sichtbare Konten liefern dieselbe Antwort wie nicht vorhandene (B-R-06). Umsätze und Importe bauen auf derselben Abfrage auf, spätere Auswertungen und Exporte ebenso.
+- **Dateiimport:** Typ nach Inhalt erkennen → Virenprüfung im Arbeitsspeicher → lesen → Vorschau in der Datenbank, Datei verschlüsselt ablegen. Eine Datei mit Virenfund wird **abgewiesen und nicht aufbewahrt**; eine Quarantäne entfällt deshalb. XML ohne DTD und Entitäten (`defusedxml`), Excel nur Werte, ZIP und Tabellen mit Größengrenzen. PDF liest ein eigener Prozess ohne Umgebungsvariablen, mit höchstens 40 Sekunden, 512 MB und 200 Seiten.
 - **Anmeldung:** Eine Sitzung durchläuft Stufen (Code eingeben → Passwort ändern → Zwei-Faktor einrichten → vollständig). Vor der letzten Stufe liefert der Server keine Rechte und keine Daten (B-X-02).
 - **E-Mail:** transaktionale Outbox (`email_messages`); fachliche Module rufen nur `queue_mail(template_key, recipient, context, related, idempotency_key)` auf (TA-M04).
 
@@ -95,13 +98,15 @@ frontend/src/
 ├── components/shell/    Kopfzeile, Navigation (nav.ts ist die Konfiguration), Theme
 ├── pages/               Übersicht, Benutzereinstellungen, Benachrichtigungen
 ├── pages/accounts/      Kontenliste, Kontoformular, Freigaben
+├── pages/transactions/  Umsatzliste, Buchung erfassen und ansehen
+├── pages/imports/       Dateien, Vorschau, Spaltenzuordnung
 ├── pages/admin/         sys-Seiten
 ├── pages/info/          Software-Info, Handbuch (aus docs/ beim Build)
 └── styles/tokens.css    alle Farben (hell und dunkel)
 ```
 
 - Navigation aus `nav.ts`; `nav.test.ts` prüft die Reihenfolge der Sys-Gruppen, das Recht jedes Punktes und dass jede Route dasselbe Recht verlangt (TA-N06).
-- Weitere Menügruppen (Umsätze, Auswertungen, Bankzugänge) kommen erst mit ihrer Phase hinzu.
+- Weitere Menügruppen (Auswertungen, Bankzugänge) kommen erst mit ihrer Phase hinzu.
 - Beträge bleiben im Browser Text (`components/money.ts`); gerechnet wird nur auf dem Server.
 
 ## 6. Navigationsfarbe (TA-F01–F04)
@@ -138,6 +143,7 @@ Kontraste (WCAG 2.2, geprüft in `frontend/src/styles/contrast.test.ts`):
 | Zwei-Faktor (TA-P07) | für alle Pflicht statt freiwillig | Entscheidung des Auftraggebers (OE-01, B-X-02) |
 | Changelog (TA-C01) | Versionsliste auf der Seite Software-Info, kein eigener Menüpunkt | wie VAMIREO.verein |
 | Navigation einklappen (TA-N04) | nur mobil als Schublade, keine Symbolleiste am Computer | offen, auch in der Vorlage |
+| Quarantäne für Uploads (TA-X02) | Dateien mit Befund werden abgewiesen, nicht aufbewahrt | Schadcode muss nicht auf dem Server liegen; die Person hat das Original |
 | Gemeinsame Anmeldung (TA-SSO01–10) | nicht vorhanden | der Anmeldedienst existiert noch nicht |
 | E-Mail je Benachrichtigungsart (TA-M08) | nicht vorhanden | mit den ersten fachlichen E-Mails |
 

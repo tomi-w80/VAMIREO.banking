@@ -2,6 +2,36 @@
 
 Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Daten sind fiktiv (B-X-05).
 
+## Version 0.2.0 – 26.12.2026
+
+Lokale Ergebnisse. Zusätzlich ist die CI für Commit `ffb77dc` vollständig grün
+([Lauf 51961635626](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/51961635626)): Jobs backend, frontend, e2e
+und images, darin Bau der ausgelieferten Images, Trivy, Sicherung mit Buchungen und Parallelbetrieb.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend: pytest mit PostgreSQL 17, ClamAV und Test-AD (AD, Windows-Anmeldung und E-Mail: **Simulation**) | 268 bestanden, keiner übersprungen |
+| davon Buchungen und Import (`test_transactions.py`), Dateien lesen (`test_statements.py`) | 27 und 43 bestanden |
+| ruff, ruff format, mypy (94 Dateien) | ohne Befund |
+| Migration von 0.1.0, `alembic check` | ohne Abweichung |
+| Oberfläche: ESLint, Prettier, TypeScript; Vitest | ohne Befund; 49 bestanden |
+| `npm audit`, `pip-audit` (Abhängigkeiten der Anwendung) | ohne Befund |
+| Browser im Compose-Stack: Playwright (Chromium) mit axe, hell, dunkel und 360 px Breite | 12 bestanden |
+| Sicherung, Löschen der Buchungen und Dateien, Wiederherstellung | Konten, Buchungen und Dateien identisch; Wiederherstellung 42 s |
+| Parallelbetrieb neben einem Fremdprojekt | bestanden |
+| Tempo mit 20.000 Umsätzen in einer Datei | Vorschau 6 s, Übernahme 9 s, Suche 0,1 s |
+
+Für den lokalen Browsertest gelten dieselben Einschränkungen beim Bau der Images wie in 0.1.0.
+
+**easybank:** Das Leseprofil wurde an einer Original-Transaktionsansicht des Auftraggebers geprüft (eine Seite, sechs
+Umsätze, alle Angaben vollständig). Die Datei ist nicht Teil des Repositorys; die automatischen Tests verwenden eine
+frei erfundene PDF-Datei im gleichen Aufbau.
+
+**Abnahmetests:** AT-07 und AT-13 bestanden; AT-08 auch für Umsätze und Importe bestanden; AT-06 teilweise (zwei
+Transaktionsansichten nacheinander ohne Dubletten, noch keine Monatsabrechnung).
+
+**Nicht ausgeführt:** Excel-Export und Monatsabrechnung der easybank an Originalen, mehrseitige Originale, echte Kontoauszüge anderer Banken, echte Bankabrufe, echtes Active Directory, Installation als App, OWASP ZAP.
+
 ## Version 0.1.0 – 26.12.2026
 
 Lokale Ergebnisse. Zusätzlich ist die CI für Commit `bff3d87` vollständig grün

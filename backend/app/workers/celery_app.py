@@ -1,6 +1,6 @@
 """Hintergrundverarbeitung (Celery mit Redis als Broker).
 
-Grundausstattung (0.1.0): LDAP-Nachprüfung aktiver Sitzungen, Bereinigung abgelaufener Sitzungen und
+Grundausstattung: LDAP-Nachprüfung aktiver Sitzungen, Bereinigung abgelaufener Sitzungen und
 Anmeldeversuche, E-Mail-Versand (Outbox), Update-Mitteilung je Version, Löschen gelesener
 Benachrichtigungen nach der eingestellten Frist (TA-BN03).
 """

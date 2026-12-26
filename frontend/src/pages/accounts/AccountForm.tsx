@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { Account } from "../../api/types";
+import { today } from "../../components/format";
 import { formatIban, moneyInput, parseMoney } from "../../components/money";
 import { ErrorAlert, Field, SelectField, fieldError } from "../../components/ui";
 import { ACCOUNT_TYPES } from "./common";
@@ -14,8 +15,6 @@ const COLORS = [
   ["violett", "Violett"],
   ["grau", "Grau"],
 ].map(([value, label]) => ({ value: value!, label: label! }));
-
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());
 
 /** Angaben eines Kontos (B-K-03), zum Anlegen und Ändern. */
 export function AccountForm({
@@ -117,7 +116,7 @@ export function AccountForm({
             required
             max={today()}
             {...text("opening_date")}
-            hint="Spätere Buchungen werden ab dem Folgetag dazugerechnet"
+            hint="Buchungen ab dem Folgetag zählen dazu, ältere ändern den Kontostand nicht"
           />
         </div>
       </fieldset>

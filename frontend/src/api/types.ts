@@ -236,7 +236,8 @@ export interface Account {
   opening_date: string;
   balance: string;
   balance_date: string;
-  balance_source: "opening";
+  balance_source: "opening" | "computed";
+  transactions: number;
   group_name: string | null;
   color: string;
   include_in_total: boolean;
@@ -261,4 +262,106 @@ export interface HouseholdAccess {
   persons: HouseholdPerson[];
   accounts: { id: string; name: string; group_name: string | null; archived: boolean }[];
   grants: { account_id: string; user_id: string; level: AccountLevel }[];
+}
+
+export interface Transaction {
+  id: string;
+  account_id: string;
+  source: "manual" | "import";
+  import_id: string | null;
+  booking_date: string;
+  value_date: string | null;
+  amount: string;
+  counterparty_name: string | null;
+  counterparty_iban: string | null;
+  counterparty_bic: string | null;
+  purpose: string | null;
+  booking_text: string | null;
+  bank_reference: string | null;
+  end_to_end_id: string | null;
+  mandate_reference: string | null;
+  original_amount: string | null;
+  card_last4: string | null;
+  /** Eigene Angaben, auch bei importierten Buchungen änderbar. */
+  display_name: string | null;
+  note: string | null;
+  /** Von Hand erfasste Angaben vor dem Zusammenführen mit einem importierten Umsatz. */
+  manual_data: {
+    booking_date: string;
+    amount: string;
+    counterparty_name: string | null;
+    purpose: string | null;
+  } | null;
+  version: number;
+}
+export interface TransactionPage {
+  items: Transaction[];
+  total: number;
+  sum_in: string;
+  sum_out: string;
+}
+export type ImportDecision = "import" | "merge" | "skip";
+export interface StatementImport {
+  id: string;
+  account_id: string;
+  account_name: string;
+  level: AccountLevel;
+  format: string;
+  format_label: string;
+  status: "preview" | "applied" | "filed";
+  file_name: string;
+  file_size: number;
+  created_at: string;
+  applied_at: string | null;
+  transactions: number;
+  version: number;
+}
+export interface ImportRow {
+  id: string;
+  position: number;
+  booking_date: string | null;
+  value_date: string | null;
+  amount: string | null;
+  counterparty_name: string | null;
+  purpose: string | null;
+  booking_text: string | null;
+  original_amount: string | null;
+  action: "new" | "match" | "duplicate" | "possible_duplicate" | "pending" | "outside" | "error";
+  messages: string[];
+  decision: ImportDecision;
+  match: {
+    id: string;
+    booking_date: string;
+    counterparty_name: string | null;
+    purpose: string | null;
+    note: string | null;
+  } | null;
+}
+export interface ImportMapping {
+  sheet: string | null;
+  delimiter: string | null;
+  header_row: number;
+  columns: Record<string, string>;
+  date_format: string;
+  decimal: "," | ".";
+  invert: boolean;
+  pending_values: string[];
+  debit_values: string[];
+}
+export interface ImportDetail extends StatementImport {
+  period: [string, string] | null;
+  errors: string[];
+  warnings: string[];
+  problems: string[];
+  needs_mapping: boolean;
+  headers: string[];
+  sheets: string[];
+  mapping: ImportMapping | null;
+  fields: Record<string, string>;
+  counts: Record<string, number>;
+  sum_in: string;
+  sum_out: string;
+  balance: { date: string; file: string; computed: string; ok: boolean; derived: boolean } | null;
+  revert: { removed: number; restored: number; with_own_data: number } | null;
+  rows: ImportRow[];
 }

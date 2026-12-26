@@ -1,6 +1,7 @@
 """Konten und Kontenfreigaben (B-K-01…07, B-R-02…08)."""
 
 import uuid
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func, or_, select
@@ -11,7 +12,7 @@ from app.authz.accounts import LEVEL_NAMES, RANK, account_or_404, max_level, see
 from app.authz.principal import Principal, load_principal
 from app.core.errors import AppError, bad_request, conflict, forbidden, not_found
 from app.core.time import utcnow
-from app.models import Account, AccountAccess, User
+from app.models import Account, AccountAccess, StatementImport, Transaction, User
 from app.schemas.accounts import (
     AccountIn,
     AccountList,
@@ -21,20 +22,45 @@ from app.schemas.accounts import (
     PersonOut,
     SharedAccount,
 )
-from app.services import audit
+from app.services import audit, files
 
 _FIELDS = tuple(AccountIn.model_fields)
 
 
-def to_out(account: Account, level: str) -> AccountOut:
+Booked = tuple[Decimal | None, date | None, int]
+
+
+def _booked(db: Session, account_ids: list[uuid.UUID]) -> dict[uuid.UUID, Booked]:
+    """Summe und letzter Tag der Buchungen nach dem Anfangssaldo sowie Anzahl aller Buchungen je Konto.
+
+    Ältere Buchungen sind im Anfangssaldo schon enthalten und ändern den Kontostand nicht (B-M-02).
+    """
+    counts = Transaction.booking_date > Account.opening_date
+    stmt = (
+        select(
+            Transaction.account_id,
+            func.sum(Transaction.amount).filter(counts),
+            func.max(Transaction.booking_date).filter(counts),
+            func.count(),
+        )
+        .join(Account, Account.id == Transaction.account_id)
+        .where(Transaction.account_id.in_(account_ids))
+        .group_by(Transaction.account_id)
+    )
+    return {account_id: (total, last, n) for account_id, total, last, n in db.execute(stmt).tuples()}
+
+
+def to_out(account: Account, level: str, booked: Booked | None) -> AccountOut:
+    total, last, count = booked or (None, None, 0)
     return AccountOut.model_validate(
         {
             **{f: getattr(account, f) for f in _FIELDS},
             "id": account.id,
             "currency": account.currency,
-            "balance": account.opening_balance,
-            "balance_date": account.opening_date,
-            "balance_source": "opening",
+            "balance": account.opening_balance + (total or Decimal("0.00")),
+            "balance_date": last or account.opening_date,
+            "balance_source": "computed" if last else "opening",
+            "transactions": count,
             "archived_at": account.archived_at,
             "level": level,
             "version": account.version,
@@ -44,7 +70,9 @@ def to_out(account: Account, level: str) -> AccountOut:
 
 def list_accounts(db: Session, principal: Principal) -> AccountList:
     stmt = visible_accounts(principal).order_by(Account.group_name.nulls_last(), func.lower(Account.name), Account.id)
-    items = [to_out(account, level) for account, level in db.execute(stmt).tuples()]
+    rows = db.execute(stmt).tuples().all()
+    booked = _booked(db, [account.id for account, _ in rows])
+    items = [to_out(account, level, booked.get(account.id)) for account, level in rows]
     counted = [a.balance for a in items if a.include_in_total and a.archived_at is None]
     return AccountList(accounts=items, total=sum(counted, Decimal("0.00")), counted=len(counted))
 
@@ -87,7 +115,8 @@ def create_account(db: Session, principal: Principal, data: AccountIn) -> Accoun
 
 
 def get_account(db: Session, principal: Principal, account_id: uuid.UUID) -> AccountOut:
-    return to_out(*account_or_404(db, principal, account_id))
+    account, level = account_or_404(db, principal, account_id)
+    return to_out(account, level, _booked(db, [account.id]).get(account.id))
 
 
 def _managed(db: Session, principal: Principal, account_id: uuid.UUID, version: int) -> Account:
@@ -136,8 +165,11 @@ def delete_account(db: Session, principal: Principal, account_id: uuid.UUID, ver
     if account.archived_at is None:
         raise bad_request("Bitte archivieren Sie das Konto zuerst. Danach kann es endgültig gelöscht werden.")
     audit.record(db, "account.deleted", principal.actor, object_type="account", object_id=account.id)
+    file_ids = list(db.scalars(select(StatementImport.id).where(StatementImport.account_id == account.id)))
     db.delete(account)
     db.commit()
+    for file_id in file_ids:
+        files.remove(file_id)
 
 
 # --------------------------------------------------------------------------- Freigaben

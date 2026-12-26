@@ -14,6 +14,7 @@ from app.models.identity import (
 )
 from app.models.mail import EmailMessage, EmailTemplate, SmtpConfig
 from app.models.notifications import Notification
+from app.models.transactions import ImportProfile, StatementImport, StatementImportRow, Transaction
 
 __all__ = [
     "Account",
@@ -35,4 +36,8 @@ __all__ = [
     "EmailTemplate",
     "SmtpConfig",
     "Notification",
+    "ImportProfile",
+    "StatementImport",
+    "StatementImportRow",
+    "Transaction",
 ]
