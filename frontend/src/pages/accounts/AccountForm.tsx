@@ -3,18 +3,7 @@ import type { Account } from "../../api/types";
 import { today } from "../../components/format";
 import { formatIban, moneyInput, parseMoney } from "../../components/money";
 import { ErrorAlert, Field, SelectField, fieldError } from "../../components/ui";
-import { ACCOUNT_TYPES } from "./common";
-
-const COLORS = [
-  ["blau", "Blau"],
-  ["tuerkis", "Türkis"],
-  ["gruen", "Grün"],
-  ["gelb", "Gelb"],
-  ["orange", "Orange"],
-  ["rot", "Rot"],
-  ["violett", "Violett"],
-  ["grau", "Grau"],
-].map(([value, label]) => ({ value: value!, label: label! }));
+import { ACCOUNT_TYPES, COLORS } from "./common";
 
 /** Angaben eines Kontos (B-K-03), zum Anlegen und Ändern. */
 export function AccountForm({

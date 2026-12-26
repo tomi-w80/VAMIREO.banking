@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date
+from decimal import Decimal
 from typing import Literal
 from urllib.parse import quote
 
@@ -16,12 +17,15 @@ from app.domain.bank_statements import MAX_FILE_BYTES
 from app.schemas.common import Message
 from app.schemas.transactions import (
     ApplyIn,
+    CategorizeIn,
+    CategorizeOut,
     DecisionIn,
     ImportDetail,
     ImportOut,
     MappingIn,
     OwnData,
     OwnDataUpdate,
+    PartsUpdate,
     Suggestion,
     TransactionCreate,
     TransactionIn,
@@ -45,6 +49,10 @@ def list_transactions(
     date_to: date | None = None,
     direction: Literal["in", "out"] | None = None,
     import_id: uuid.UUID | None = None,
+    category: str | None = Query(default=None, max_length=36, description="Kennung oder „none“ für nicht zugeordnet"),
+    transfer: Literal["yes", "no"] | None = None,
+    amount_min: Decimal | None = Query(default=None, ge=0, max_digits=14, decimal_places=2),
+    amount_max: Decimal | None = Query(default=None, ge=0, max_digits=14, decimal_places=2),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
     principal: Principal = Depends(_read),
@@ -52,7 +60,8 @@ def list_transactions(
 ) -> TransactionPage:
     return svc.list_transactions(
         db, principal, account_id=account_id, q=q, date_from=date_from, date_to=date_to, direction=direction,
-        import_id=import_id, offset=offset, limit=limit,
+        import_id=import_id, category=category, transfer=transfer, amount_min=amount_min, amount_max=amount_max,
+        offset=offset, limit=limit,
     )  # fmt: skip
 
 
@@ -90,6 +99,27 @@ def update_own(
 ) -> TransactionOut:
     data = OwnData(display_name=body.display_name, note=body.note)
     return svc.update_own(db, principal, transaction_id, body.version, data)
+
+
+@router.put("/transactions/{transaction_id}/parts", response_model=TransactionOut)
+def set_parts(
+    transaction_id: uuid.UUID, body: PartsUpdate, principal: Principal = Depends(_write), db: Session = Depends(get_db)
+) -> TransactionOut:
+    return svc.set_parts(db, principal, transaction_id, body.version, body.parts)
+
+
+@router.post("/transactions/categorize", response_model=CategorizeOut)
+def categorize(
+    body: CategorizeIn, principal: Principal = Depends(_write), db: Session = Depends(get_db)
+) -> CategorizeOut:
+    return svc.categorize(db, principal, body.ids, body.category_id)
+
+
+@router.get("/transactions/{transaction_id}", response_model=TransactionOut)
+def get_transaction(
+    transaction_id: uuid.UUID, principal: Principal = Depends(_read), db: Session = Depends(get_db)
+) -> TransactionOut:
+    return svc.one_out(db, principal, svc.get_transaction(db, principal, transaction_id)[0])
 
 
 @router.delete("/transactions/{transaction_id}", response_model=Message)

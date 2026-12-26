@@ -1,15 +1,42 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
-import { BOOKING_DATA, useAction } from "../../api/hooks";
+import { BOOKING_DATA, useAccounts, useAction, useCategories } from "../../api/hooks";
 import type { Account, Transaction } from "../../api/types";
+import { CategoryField } from "../../components/CategorySelect";
+import { categoryName } from "../../components/categories";
 import { formatDate, today } from "../../components/format";
 import { formatIban, formatMoney, moneyInput, parseMoney } from "../../components/money";
 import { Dialog, ErrorAlert, Field, SelectField, fieldError } from "../../components/ui";
-import { titleOf } from "./TransactionList";
+import { PartsEditor } from "./PartsEditor";
+import { canEdit, titleOf } from "./TransactionList";
+import { changed, openRest, toBody, toDraft, type PartDraft } from "./parts";
 
-const canEdit = (a: Account | undefined) => Boolean(a && a.level !== "view" && !a.archived_at);
+/**
+ * Angaben und Zuordnung speichern sich über zwei Aufrufe. Die Zuordnung folgt mit der Version, die der erste
+ * liefert; schlägt sie fehl, lässt sich der Vorgang mit derselben Schaltfläche fortsetzen.
+ */
+function useSaveBooking(t: Transaction | undefined) {
+  const [drafts, setDrafts] = useState<PartDraft[]>(
+    () => t?.parts.map((p) => toDraft(p, t.amount.startsWith("-"))) ?? [],
+  );
+  const version = useRef(t?.version);
+  const save = useAction(async (v: { path: string; body: object; total: string }) => {
+    if (!t) return api.post<Transaction>("/transactions", v.body);
+    const saved = await api.put<Transaction>(v.path, { ...v.body, version: version.current });
+    version.current = saved.version;
+    if (changed(t.parts, drafts, t.amount.startsWith("-"))) {
+      const parts = toBody(v.total, drafts);
+      version.current = (
+        await api.put<Transaction>(`/transactions/${t.id}/parts`, { version: saved.version, parts })
+      ).version;
+    }
+    return saved;
+  }, BOOKING_DATA);
+  const complete = (total: string) => drafts.length < 2 || openRest(total, drafts) === "0.00";
+  return { drafts, setDrafts, save, complete };
+}
 
 /** Buchung ansehen, erfassen oder ändern. `transaction` fehlt beim Erfassen. */
 export function TransactionDialog({
@@ -72,7 +99,11 @@ function ManualForm({
   onDone: (message: string) => void;
 }) {
   const [account, setAccount] = useState(t?.account_id ?? accountId ?? accounts[0]?.id ?? "");
-  const [out, setOut] = useState(t ? t.amount.startsWith("-") : true);
+  const [kind, setKind] = useState<"out" | "in" | "transfer">(t && !t.amount.startsWith("-") ? "in" : "out");
+  const out = kind !== "in";
+  const [target, setTarget] = useState("");
+  const [create, setCreate] = useState(true);
+  const [category, setCategory] = useState("");
   const [amount, setAmount] = useState(t ? moneyInput(t.amount.replace("-", "")) : "");
   const [day, setDay] = useState(t?.booking_date ?? today());
   const [name, setName] = useState(t?.counterparty_name ?? "");
@@ -85,10 +116,9 @@ function ManualForm({
       api.get<{ counterparty_name: string; purpose: string | null }[]>(`/accounts/${account}/suggestions`),
     enabled: Boolean(account),
   });
-  const save = useAction(
-    (v: object) => (t ? api.put(`/transactions/${t.id}`, v) : api.post("/transactions", v)),
-    BOOKING_DATA,
-  );
+  const { drafts, setDrafts, save, complete } = useSaveBooking(t);
+  const everywhere = useAccounts().data?.accounts ?? accounts;
+  const targets = everywhere.filter((a) => canEdit(a) && a.id !== account);
   const remove = useAction(() => api.del(`/transactions/${t!.id}?version=${t!.version}`), BOOKING_DATA);
   const [asking, setAsking] = useState(false);
 
@@ -98,7 +128,8 @@ function ManualForm({
     const value = parseMoney(amount);
     const valid = value !== null && !value.startsWith("-") && /[1-9]/.test(value);
     setAmountError(valid ? undefined : "Bitte einen Betrag wie 12,50 angeben, ohne Vorzeichen");
-    if (!valid) return;
+    const other = targets.some((a) => a.id === target) ? target : (targets[0]?.id ?? "");
+    if (!valid || (t && !complete(out ? `-${value}` : value))) return;
     const body = {
       booking_date: day,
       amount: out ? `-${value}` : value,
@@ -106,20 +137,31 @@ function ManualForm({
       purpose,
       note,
     };
-    save.mutate(t ? { ...body, version: t.version } : { ...body, account_id: account }, {
-      onSuccess: () => onDone(t ? "Die Buchung wurde geändert." : "Die Buchung wurde erfasst."),
-    });
+    const assignment =
+      kind === "transfer" ? { transfer: { account_id: other, create } } : { category_id: category || null };
+    const full = t ? body : { ...body, account_id: account, ...assignment };
+    save.mutate(
+      { path: `/transactions/${t?.id}`, body: full, total: body.amount },
+      {
+        onSuccess: () => onDone(t ? "Die Buchung wurde geändert." : "Die Buchung wurde erfasst."),
+      },
+    );
   }
   return (
     <form onSubmit={submit} noValidate>
       <ErrorAlert error={save.error ?? remove.error} />
       <div className="segmented tx-direction" role="group" aria-label="Art der Buchung">
-        <button type="button" aria-pressed={out} onClick={() => setOut(true)}>
+        <button type="button" aria-pressed={kind === "out"} onClick={() => setKind("out")}>
           Ausgabe
         </button>
-        <button type="button" aria-pressed={!out} onClick={() => setOut(false)}>
+        <button type="button" aria-pressed={kind === "in"} onClick={() => setKind("in")}>
           Einnahme
         </button>
+        {!t && targets.length > 0 && (
+          <button type="button" aria-pressed={kind === "transfer"} onClick={() => setKind("transfer")}>
+            Umbuchung
+          </button>
+        )}
       </div>
       <div className="grid grid-2 tight">
         <Field
@@ -129,6 +171,8 @@ function ManualForm({
           autoFocus
           required
           value={amount}
+          readOnly={drafts.length > 1}
+          hint={drafts.length > 1 ? "Zum Ändern zuerst die Aufteilung aufheben und speichern" : undefined}
           error={amountError ?? fieldError(save.error, "amount")}
           onChange={(e) => setAmount(e.target.value)}
         />
@@ -149,10 +193,32 @@ function ManualForm({
       </div>
       {!t && !accountId && (
         <SelectField
-          label="Konto"
+          label={kind === "transfer" ? "Von Konto" : "Konto"}
           value={account}
           onChange={setAccount}
           options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+        />
+      )}
+      {kind === "transfer" && targets.length > 0 && (
+        <>
+          <SelectField
+            label="Auf Konto"
+            value={targets.some((a) => a.id === target) ? target : targets[0]!.id}
+            onChange={setTarget}
+            options={targets.map((a) => ({ value: a.id, label: a.name }))}
+          />
+          <label className="check">
+            <input type="checkbox" checked={create} onChange={(e) => setCreate(e.target.checked)} />
+            <span>Gegenbuchung anlegen, falls es dort noch keine gibt</span>
+          </label>
+        </>
+      )}
+      {!t && kind !== "transfer" && (
+        <CategoryField
+          value={category}
+          onChange={setCategory}
+          empty="Automatisch nach Regeln"
+          error={fieldError(save.error, "category_id")}
         />
       )}
       <Field
@@ -181,6 +247,14 @@ function ManualForm({
         onChange={(e) => setPurpose(e.target.value)}
       />
       <Field label="Notiz" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      {t && (
+        <PartsEditor
+          transaction={t}
+          total={signed(amount, out) ?? t.amount}
+          drafts={drafts}
+          onChange={setDrafts}
+        />
+      )}
       <div className="row end">
         {t &&
           (asking ? (
@@ -202,7 +276,11 @@ function ManualForm({
         <button type="button" className="btn" onClick={onClose}>
           Abbrechen
         </button>
-        <button className="btn primary" type="submit" disabled={save.isPending}>
+        <button
+          className="btn primary"
+          type="submit"
+          disabled={save.isPending || Boolean(t && !complete(t.amount))}
+        >
           Speichern
         </button>
       </div>
@@ -210,8 +288,25 @@ function ManualForm({
   );
 }
 
+/** Betrag mit Vorzeichen; null, solange die Eingabe unlesbar ist. */
+function signed(amount: string, out: boolean): string | null {
+  const value = parseMoney(amount);
+  return value && !value.startsWith("-") ? (out ? `-${value}` : value) : null;
+}
+
 function Facts({ t, account }: { t: Transaction; account?: Account }) {
   const m = t.manual_data;
+  const categories = useCategories().data?.categories ?? [];
+  const assigned = t.parts.map((p) =>
+    [
+      t.parts.length > 1 && formatMoney(p.amount),
+      p.transfer && `Umbuchung mit ${p.transfer.account_name}`,
+      categoryName(categories, p.category_id),
+      p.note,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
   const rows: [string, React.ReactNode][] = [
     ["Betrag", formatMoney(t.amount)],
     ["Originalbetrag", t.original_amount],
@@ -224,8 +319,10 @@ function Facts({ t, account }: { t: Transaction; account?: Account }) {
     ["Buchungstext", t.booking_text !== t.purpose ? t.booking_text : null],
     ["Karte", t.card_last4 && `•••• ${t.card_last4}`],
     ["Mandatsreferenz", t.mandate_reference],
+    ["Gläubiger-ID", t.creditor_id],
     ["Referenz", t.end_to_end_id ?? t.bank_reference],
     ["Notiz", account && canEdit(account) ? null : t.note],
+    ["Zuordnung", account && canEdit(account) ? null : assigned.filter(Boolean).join("; ")],
     [
       "Von Hand erfasst",
       m && [formatDate(m.booking_date), m.counterparty_name, m.purpose].filter(Boolean).join(" · "),
@@ -257,13 +354,13 @@ function OwnForm({
 }) {
   const [name, setName] = useState(t.display_name ?? "");
   const [note, setNote] = useState(t.note ?? "");
-  const save = useAction((v: object) => api.put(`/transactions/${t.id}/own`, v), BOOKING_DATA);
+  const { drafts, setDrafts, save, complete } = useSaveBooking(t);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(
-          { display_name: name, note, version: t.version },
+          { path: `/transactions/${t.id}/own`, body: { display_name: name, note }, total: t.amount },
           { onSuccess: () => onDone("Ihre Angaben wurden gespeichert.") },
         );
       }}
@@ -277,11 +374,12 @@ function OwnForm({
         hint="Ersetzt in der Liste den Namen der Bank. Die Originaldaten bleiben unverändert."
       />
       <Field label="Notiz" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      <PartsEditor transaction={t} total={t.amount} drafts={drafts} onChange={setDrafts} />
       <div className="row end">
         <button type="button" className="btn" onClick={onClose}>
           Abbrechen
         </button>
-        <button className="btn primary" type="submit" disabled={save.isPending}>
+        <button className="btn primary" type="submit" disabled={save.isPending || !complete(t.amount)}>
           Speichern
         </button>
       </div>

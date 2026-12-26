@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, cast
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.authz.accounts import RANK, account_or_404, visible_accounts
@@ -26,7 +26,7 @@ from app.core.time import berlin_today, utcnow
 from app.domain import bank_statements as bs
 from app.domain import iban as iban_rules
 from app.domain import statement_files, statement_tables
-from app.models import Account, ImportProfile, StatementImport, StatementImportRow, Transaction
+from app.models import Account, ImportProfile, StatementImport, StatementImportRow, Transaction, TransactionPart
 from app.schemas.transactions import (
     BalanceCheck,
     Decision,
@@ -36,7 +36,7 @@ from app.schemas.transactions import (
     Mapping,
     MatchOut,
 )
-from app.services import audit, files
+from app.services import audit, files, rules, transfers
 from app.services.transactions import require_active
 
 ZERO = Decimal("0.00")
@@ -46,7 +46,8 @@ TABLES = ("csv", "xlsx")
 MATCH_DAYS = 5
 _ORIGINAL = (
     "booking_date", "value_date", "amount", "counterparty_name", "counterparty_iban", "counterparty_bic", "purpose",
-    "booking_text", "bank_reference", "end_to_end_id", "mandate_reference", "original_amount", "card_last4",
+    "booking_text", "bank_reference", "end_to_end_id", "mandate_reference", "creditor_id", "original_amount",
+    "card_last4",
 )  # fmt: skip
 _MANUAL = ("booking_date", "amount", "counterparty_name", "purpose")
 _ALLOWED: dict[str, tuple[Decision, ...]] = {
@@ -415,6 +416,7 @@ def apply(db: Session, principal: Principal, import_id: uuid.UUID, version: int,
         raise bad_request("Bitte bestätigen Sie, dass Sie die Hinweise geprüft haben.", code="confirm_required")
     merged = {t.id: t for t in db.scalars(select(Transaction).where(Transaction.id.in_(
         [r.match_id for r in rows if r.decision == "merge"])))}  # fmt: skip
+    booked: list[Transaction] = []
     for row, entry in zip(rows, entries, strict=True):
         if row.decision == "skip":
             continue
@@ -426,15 +428,21 @@ def apply(db: Session, principal: Principal, import_id: uuid.UUID, version: int,
                 setattr(tx, k, v)
             tx.source, tx.import_id = "import", imp.id
         else:
-            db.add(
-                Transaction(
-                    account_id=account.id, source="import", import_id=imp.id, created_by=principal.user.id, **values
-                )
+            tx = Transaction(
+                id=uuid7(),
+                account_id=account.id,
+                source="import",
+                import_id=imp.id,
+                created_by=principal.user.id,
+                **values,
             )
+            db.add(tx)
+        booked.append(tx)
     imp.status, imp.applied_at, imp.applied_by = "applied", utcnow(), principal.user.id
     if imp.format in TABLES and imp.mapping:
         db.merge(ImportProfile(account_id=account.id, format=imp.format, mapping=imp.mapping))
-    db.flush()
+    # Zuordnen vor dem ersten Schreiben, damit jede neue Buchung nur einmal geschrieben wird
+    rules.assign_new(db, booked)
     _record(db, principal, "applied", imp, transactions=sum(r.decision != "skip" for r in rows), merged=len(merged))
     db.commit()
 
@@ -446,7 +454,10 @@ def revert(db: Session, principal: Principal, import_id: uuid.UUID, version: int
         raise bad_request("Nur übernommene Importe lassen sich zurücknehmen.")
     require_active(account)
     removed = restored = 0
-    for tx in db.scalars(select(Transaction).where(Transaction.import_id == imp.id)):
+    booked = list(db.scalars(select(Transaction).where(Transaction.import_id == imp.id)))
+    # Umbuchungen warten danach wieder auf ihre Gegenbuchung (B-U-03)
+    transfers.before_delete(db, [tx for tx in booked if tx.manual_data is None])
+    for tx in booked:
         if tx.manual_data is None:
             db.delete(tx)
             removed += 1
@@ -587,6 +598,21 @@ def detail(db: Session, principal: Principal, import_id: uuid.UUID) -> ImportDet
     for r in rows:
         counts[r.action] += 1
         counts[f"decision_{r.decision}"] += 1
+    # Von Hand zugeordnete oder aufgeteilte Buchungen: Diese Arbeit geht bei einer Rücknahme verloren
+    assigned = set(
+        db.scalars(
+            select(TransactionPart.transaction_id)
+            .join(Transaction, Transaction.id == TransactionPart.transaction_id)
+            .where(
+                Transaction.import_id == imp.id,
+                or_(
+                    TransactionPart.category_source == "manual",
+                    TransactionPart.note.is_not(None),
+                    TransactionPart.position > 1,
+                ),
+            )
+        )
+    )
     s = imp.summary
     chosen_days = [r.values["booking_date"] for r in rows if r.decision != "skip"]
     if before := sum(date.fromisoformat(d) <= account.opening_date for d in chosen_days):
@@ -615,7 +641,9 @@ def detail(db: Session, principal: Principal, import_id: uuid.UUID) -> ImportDet
         revert={
             "removed": sum(t.manual_data is None for t in booked),
             "restored": sum(t.manual_data is not None for t in booked),
-            "with_own_data": sum(bool(t.manual_data is None and (t.note or t.display_name)) for t in booked),
+            "with_own_data": sum(
+                t.manual_data is None and bool(t.note or t.display_name or t.id in assigned) for t in booked
+            ),
         }
         if imp.status == "applied"
         else None,

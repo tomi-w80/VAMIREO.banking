@@ -100,11 +100,19 @@ Die übrigen API-Tests zum Import nehmen das Ergebnis des Virenscanners als „s
 `backend/tests/statements`; die easybank-PDF ist einem
 Original des Auftraggebers nachgebildet, die Excel-Datei nur der Beschreibung im Pflichtenheft.
 
-## 6. Spätere Phasen
+## 6. Tests der Phase 0.3
+
+| Bereich | Tests | Anforderungen |
+|---|---|---|
+| Kategorien, Aufteilung, Regeln, Umbuchungen, Sichtbarkeit | `tests/api/test_assignment.py` | B-U-01 bis B-U-08, B-C-01 bis B-C-08, AT-08, AT-10, AT-11, AT-12, AT-14 |
+| Aufteilen, Regel aus Buchung, Kategorienauswahl | `parts.test.ts`, `rules.test.ts`, `categories.test.ts` | B-C-03, B-C-04, B-C-07 |
+| Ende-zu-Ende mit axe, dunkel und 360 px | `e2e/tests/grundausstattung.spec.ts` | B-UI-03, B-UI-04, B-U-02, B-U-05, B-U-07, B-C-02 bis B-C-05, B-C-07 |
+| Sicherung mit Teilbeträgen und Umbuchungen | CI-Job `e2e` | Teil von AT-16 |
+
+## 7. Spätere Phasen
 
 | Phase | Tests |
 |---|---|
 | 0.2.x | AT-06 vollständig |
-| 0.3 | AT-10, AT-11, AT-12, AT-14 |
 | 0.4 | AT-03, AT-04, AT-05, AT-18 mit Simulation; AT-01 und AT-02 echt durch den Auftraggeber |
 | 0.9 | AT-16 vollständig, OWASP ZAP, Gerätetests |

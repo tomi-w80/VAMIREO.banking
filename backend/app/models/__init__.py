@@ -1,4 +1,5 @@
 from app.models.accounts import Account, AccountAccess
+from app.models.assignment import Category, Rule, TransactionPart, Transfer, TransferRejection
 from app.models.audit import AuditEntry
 from app.models.config import BrandingAsset, LdapConfig, Setting
 from app.models.identity import (
@@ -40,4 +41,9 @@ __all__ = [
     "StatementImport",
     "StatementImportRow",
     "Transaction",
+    "Category",
+    "Rule",
+    "TransactionPart",
+    "Transfer",
+    "TransferRejection",
 ]

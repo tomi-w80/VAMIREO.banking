@@ -2,8 +2,8 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.2.0 |
-| Schema | Alembic-Migrationen `0001` (Grundausstattung), `0002` (Konten und Kontenfreigaben), `0003` (Buchungen und Dateiimport) |
+| Stand | 26.12.2026, Version 0.3.0 |
+| Schema | Alembic-Migrationen `0001` (Grundausstattung), `0002` (Konten und Kontenfreigaben), `0003` (Buchungen und Dateiimport), `0004` (Kategorien, Regeln, Umbuchungen) |
 | Grundlage | Pflichtenheft §12 (fachlicher Mindestentwurf), VAMIREO.sys |
 
 ## 1. Regeln für alle Tabellen
@@ -92,8 +92,35 @@ erDiagram
   gleiche Buchungen eines Tages erhalten.
 - Die Übernahme sperrt das Konto und gleicht erneut ab. Hat sich seit der Vorschau etwas geändert, wird nichts gebucht.
 
-## 5. Geplant
+## 5. Zuordnung (0.3.0)
 
-Kategorien, Umbuchungen und Bankzugänge beschreibt Pflichtenheft Abschnitt 12. Jede Phase legt ihre
+```mermaid
+erDiagram
+  transactions ||--|{ transaction_parts : "besteht aus"
+  categories |o--o{ transaction_parts : ordnet
+  categories |o--o{ categories : "Hauptkategorie"
+  rules |o--o{ transaction_parts : "zugeordnet durch"
+  transfers |o--o{ transaction_parts : "eine oder zwei Seiten"
+  accounts ||--o{ transfers : "Abgang und Zugang"
+  users ||--o{ rules : "angelegt von"
+```
+
+| Tabelle | Inhalt | Regeln |
+|---|---|---|
+| `transaction_parts` | Betrag, Kategorie mit Herkunft (`manual`/`rule`), Regel, Notiz, Umbuchung | jede Buchung hat mindestens einen; ein Trigger prüft beim Commit, dass die Summe den Betrag der Buchung ergibt (B-C-04) |
+| `categories` | Hauptkategorie, Name, Richtung, Farbe, Symbol, aktiv | zwei Ebenen; Name je Hauptkategorie eindeutig; Startbestand wird genau einmal angelegt |
+| `rules` | Reihenfolge, Bedingungen, Wirkung, Ersteller | wirkt nur auf Konten, die der Ersteller aktuell bearbeiten darf (B-C-08) |
+| `transfers` | Konto des Abgangs, Konto des Zugangs, Herkunft, angelegte Gegenbuchung | zwei Teilbeträge = verknüpft, einer = „Gegenbuchung erwartet“ (B-U-03) |
+| `transfer_rejections` | abgelehnte oder aufgehobene Paare | werden nicht erneut vorgeschlagen (B-U-02) |
+
+- Kategorie und Umbuchung hängen **nur am Teilbetrag**. Eine nicht aufgeteilte Buchung hat genau einen. Summen und spätere
+  Auswertungen zählen immer Teilbeträge.
+- **Zählregel** (B-U-05): Ein Teilbetrag ist neutral, wenn beide Konten seiner Umbuchung in der betrachteten Auswahl liegen,
+  auch solange die Gegenbuchung noch erwartet wird.
+- Vorschläge werden bei jeder Anzeige berechnet und nicht gespeichert.
+
+## 6. Geplant
+
+Bankzugänge beschreibt Pflichtenheft Abschnitt 12. Jede Phase legt ihre
 Tabellen mit eigener Migration an und ergänzt dieses Dokument. Ein Kennzeichen „online/offline“ (B-K-01) entsteht mit
 dem Bankabruf in 0.4: Ein Konto ist online, sobald ihm ein Bankzugang zugeordnet ist.

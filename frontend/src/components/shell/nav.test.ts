@@ -25,19 +25,34 @@ describe("Fachlicher Bereich (B-UI-02, B-R-03)", () => {
       .flatMap((e) => (isGroup(e) ? e.items : [e]))
       .map((i) => i.to);
   it("zeigt Eltern Konten und Freigaben", () => {
-    expect(items(["accounts.read", "accounts.write", "accounts.share", "accounts.all"])).toEqual([
+    expect(
+      items(["accounts.read", "accounts.write", "accounts.share", "accounts.all", "rules.manage"]),
+    ).toEqual([
       "/",
       "/konten",
       "/umsaetze",
       "/import",
+      "/nicht-zugeordnet",
+      "/umbuchungen",
+      "/regeln",
+      "/kategorien",
       "/haushalt/freigaben",
     ]);
   });
-  it("zeigt Kindern Konten, Umsätze und Import, aber keine Freigaben", () => {
-    expect(items(["accounts.read", "accounts.write"])).toEqual(["/", "/konten", "/umsaetze", "/import"]);
+  it("zeigt Kindern Konten, Umsätze, Import und Zuordnung, aber keine Freigaben", () => {
+    expect(items(["accounts.read", "accounts.write", "rules.manage"])).toEqual([
+      "/",
+      "/konten",
+      "/umsaetze",
+      "/import",
+      "/nicht-zugeordnet",
+      "/umbuchungen",
+      "/regeln",
+      "/kategorien",
+    ]);
   });
-  it("bietet beim Mitlesen keinen Import an", () => {
-    expect(items(["accounts.read"])).toEqual(["/", "/konten", "/umsaetze"]);
+  it("bietet beim Mitlesen weder Import noch Regeln an", () => {
+    expect(items(["accounts.read"])).toEqual(["/", "/konten", "/umsaetze", "/kategorien"]);
   });
   it("zeigt der Systemadministration keine Konten (TA-A04)", () => {
     expect(items(["system.users.manage", "system.roles.manage"])).toEqual(["/"]);

@@ -418,3 +418,156 @@ test("Kind mit Stufe Sehen: Umsätze lesen, aber nichts ändern (AT-08), 360 px"
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await axe(page, "Umsätze (360 px)");
 });
+
+/* ---- 0.3: Kategorien, Regeln, Umbuchungen ---- */
+const narrow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+test("Zuordnen in der Liste, aufteilen und Regel aus einer Buchung (B-UI-04, B-C-04, B-C-07)", async ({ page }) => {
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await page.getByRole("link", { name: "2 Buchungen ohne Kategorie" }).click();
+  await expect(page.getByRole("heading", { name: "Nicht zugeordnet", level: 1 })).toBeVisible();
+  const rows = page.locator(".tx-list > li");
+  await expect(rows).toHaveCount(2);
+  await axe(page, "Nicht zugeordnet");
+  await page.getByLabel(/^Kategorie zu Supermarkt Beispiel/).selectOption({ label: "Supermarkt" });
+  await expect(page.getByText("„Supermarkt Beispiel“ gehört jetzt zu Lebensmittel › Supermarkt.")).toBeVisible();
+  await expect(rows).toHaveCount(1);
+
+  // Mit der Tastatur speichert erst Enter, nicht schon jeder Schritt
+  const inline = page.getByLabel(/^Kategorie zu Eisdiele/);
+  await inline.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(500);
+  await expect(rows).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  // Aufteilen: Speichern erst, wenn alles verteilt ist
+  await page.goto("/app/umsaetze");
+  await page.locator(".tx-row", { hasText: "Wocheneinkauf" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Buchung aufteilen" }).click();
+  await dialog.getByLabel("Betrag 1", { exact: true }).fill("40,00");
+  await expect(dialog.getByText(/Noch zu verteilen: 2,90/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await dialog.getByLabel("Betrag 2", { exact: true }).fill("2,90");
+  await dialog.getByLabel("Kategorie 2").selectOption({ label: "Drogerie" });
+  await axe(page, "Buchung aufteilen");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Die Buchung wurde geändert.")).toBeVisible();
+  await expect(rows.filter({ hasText: "Wocheneinkauf" })).toContainText("Lebensmittel › Drogerie");
+  await page.getByLabel("Kategorie", { exact: true }).selectOption({ label: "Drogerie" });
+  await expect(page.locator(".tx-summary")).toContainText("-2,90");
+
+  // Regel aus einer Buchung, Test, Speichern und Anwenden nach Rückfrage
+  await page.goto("/app/umsaetze");
+  await page.locator(".tx-row", { hasText: "Eisdiele" }).click();
+  await dialog.getByRole("link", { name: "Regel daraus erstellen" }).click();
+  await expect(dialog.getByLabel("Gegenseite enthält")).toHaveValue("Eisdiele");
+  await dialog.getByLabel("Kategorie zuordnen").selectOption({ label: "Restaurant und Café" });
+  await dialog.getByRole("button", { name: "Testen" }).click();
+  await expect(dialog.getByText("Trifft auf 1 Buchung zu, 1 davon würden sich ändern.")).toBeVisible();
+  await axe(page, "Regel anlegen");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(/auf 1 vorhandene Buchung anwenden/)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.getByText("1 Buchung wurde geändert.")).toBeVisible();
+  await expect(page.locator(".rule-list > li")).toContainText("Kategorie Freizeit › Restaurant und Café");
+  await axe(page, "Regeln");
+  expect(problems).toEqual([]);
+});
+
+test("Umbuchungen erfassen, vorschlagen und verknüpfen; neutral in der Gesamtsicht (B-U-02, B-U-05)", async ({ page }) => {
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await page.goto("/app/umsaetze");
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Buchung erfassen" }).click();
+  await dialog.getByRole("button", { name: "Umbuchung" }).click();
+  await dialog.getByLabel("Betrag in Euro").fill("20,00");
+  await dialog.getByLabel("Von Konto").selectOption({ label: "Haushaltskonto" });
+  await dialog.getByLabel("Auf Konto").selectOption({ label: "Taschengeld Kim" });
+  await dialog.getByLabel("Wofür").fill("Taschengeld Januar");
+  await axe(page, "Umbuchung erfassen");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.locator(".tx-summary")).toContainText("2 Umbuchungen nicht mitgezählt");
+  await expect(page.locator(".tx-list")).toContainText("Umbuchung mit Taschengeld Kim");
+
+  // Zwei getrennt erfasste Buchungen: Die Anwendung schlägt vor, die Person entscheidet
+  for (const [kind, name] of [["Ausgabe", "Haushaltskonto"], ["Einnahme", "Taschengeld Kim"]] as const) {
+    await page.getByRole("button", { name: "Buchung erfassen" }).click();
+    await dialog.getByRole("button", { name: kind }).click();
+    await dialog.getByLabel("Betrag in Euro").fill("5,00");
+    await dialog.getByLabel("Konto", { exact: true }).selectOption({ label: name });
+    await dialog.getByLabel("Wofür").fill("Zoo");
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  await page.goto("/app/");
+  await page.getByRole("link", { name: "1 mögliche Umbuchung prüfen" }).click();
+  await expect(page.locator(".transfer-list > li")).toHaveCount(1);
+  await axe(page, "Umbuchungen");
+  await page.getByRole("button", { name: /^Verknüpfen: Zoo/ }).click();
+  await expect(page.getByText("Die Buchungen sind verknüpft.")).toBeVisible();
+  await expect(page.getByText("Keine offenen Vorschläge.")).toBeVisible();
+
+  // Mehrere Buchungen auf einmal zuordnen
+  await page.goto("/app/umsaetze?umbuchung=no");
+  await page.getByRole("button", { name: "Mehrere auswählen" }).click();
+  await page.getByLabel("Alle auf dieser Seite").check();
+  await page.getByLabel("Kategorie für die Auswahl").selectOption({ label: "Sport" });
+  await axe(page, "Mehrfachauswahl");
+  await page.getByRole("button", { name: "2 Buchungen zuordnen" }).click();
+  await expect(page.getByText("1 Buchung zugeordnet. 1 aufgeteilte blieben unverändert.")).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await narrow(page)).toBe(true);
+  await axe(page, "Umsätze mit Auswahl (360 px)");
+  expect(problems).toEqual([]);
+});
+
+test("Kategorien pflegen und zusammenführen (B-C-02, B-C-03)", async ({ page }) => {
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await page.goto("/app/kategorien");
+  await axe(page, "Kategorien");
+  await page.getByRole("button", { name: "Hauptkategorie anlegen" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Bezeichnung").fill("Hobby");
+  await dialog.getByLabel("Symbol").selectOption({ label: "Werkzeug" });
+  await axe(page, "Kategorie anlegen");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("„Hobby“ wurde gespeichert.")).toBeVisible();
+  const row = page.locator(".cat-row", { hasText: "Sport" });
+  await row.getByLabel("Sport bearbeiten").click();
+  await axe(page, "Kategorie bearbeiten");
+  await row.getByRole("button", { name: "Zusammenführen" }).click();
+  await dialog.getByLabel("Neue Kategorie").selectOption({ label: "Hobby" });
+  await dialog.getByRole("button", { name: "Zusammenführen" }).click();
+  await expect(page.locator(".cat-row", { hasText: "Hobby" })).toContainText("1 Buchung");
+  await expect(row).toHaveCount(0);
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await axe(page, "Kategorien dunkel");
+  for (const path of ["kategorien", "regeln", "umbuchungen", "nicht-zugeordnet"]) {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(`/app/${path}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await narrow(page), path).toBe(true);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("Kind sieht die Gegenseite einer Umbuchung nicht (AT-08, B-U-07), 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await again(page, "kim");
+  await page.goto("/app/umsaetze");
+  await expect(page.locator(".tx-list")).toContainText("Einzahlung");
+  await expect(page.locator(".tx-summary")).toContainText("25,00");
+  await expect(page.locator("body")).not.toContainText("Haushaltskonto");
+  await expect(page.locator("main")).not.toContainText("Umbuchung mit");
+  await page.goto("/app/regeln");
+  await expect(page.locator("main")).not.toContainText("Haushaltskonto");
+  await page.goto("/app/kategorien");
+  await expect(page.getByRole("heading", { name: "Kategorien" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hauptkategorie anlegen" })).toHaveCount(0);
+  await axe(page, "Kategorien Kind (360 px)");
+});

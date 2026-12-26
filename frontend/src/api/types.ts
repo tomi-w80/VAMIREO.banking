@@ -142,6 +142,7 @@ export interface SystemSettings {
   /** Freie Liste der Links zu weiteren Anwendungen (TA-Q02). */
   app_links: AppLinkSetting[];
   audit_retention_months: number;
+  transfer_days: number;
   notification_retention_days: number;
   /** Zuletzt per E-Mail gemeldete Version (nur lesend). */
   release_notification: { version: string; notified_at: string; recipients: number } | null;
@@ -280,6 +281,7 @@ export interface Transaction {
   bank_reference: string | null;
   end_to_end_id: string | null;
   mandate_reference: string | null;
+  creditor_id: string | null;
   original_amount: string | null;
   card_last4: string | null;
   /** Eigene Angaben, auch bei importierten Buchungen änderbar. */
@@ -292,13 +294,95 @@ export interface Transaction {
     counterparty_name: string | null;
     purpose: string | null;
   } | null;
+  /** Immer mindestens einer; mehrere bedeuten eine aufgeteilte Buchung (B-C-04). */
+  parts: TransactionPart[];
   version: number;
+}
+export interface TransactionPart {
+  id: string;
+  amount: string;
+  category_id: string | null;
+  category_source: "manual" | "rule" | null;
+  /** Name fehlt bei Regeln, die die Person nicht sehen darf. */
+  rule: { id: string | null; name: string | null } | null;
+  note: string | null;
+  transfer: {
+    id: string;
+    account_id: string;
+    account_name: string;
+    status: "linked" | "expected";
+    source: "auto" | "manual" | "rule";
+    counter_transaction_id: string | null;
+    counter_created: boolean;
+  } | null;
 }
 export interface TransactionPage {
   items: Transaction[];
   total: number;
   sum_in: string;
   sum_out: string;
+  /** Umbuchungen zwischen den betrachteten Konten, nicht in den Summen enthalten (B-U-05). */
+  neutral: number;
+}
+export type Direction = "in" | "out";
+export interface Category {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  direction: Direction | "both";
+  color: string;
+  icon: string;
+  is_active: boolean;
+  version: number;
+  transactions: number;
+}
+export interface CategoryList {
+  categories: Category[];
+  complete: boolean;
+}
+export interface RuleData {
+  name: string;
+  is_active: boolean;
+  counterparty: string | null;
+  iban: string | null;
+  creditor_id: string | null;
+  text: string | null;
+  amount_min: string | null;
+  amount_max: string | null;
+  account_id: string | null;
+  direction: Direction | null;
+  category_id: string | null;
+  display_name: string | null;
+  transfer_account_id: string | null;
+  transfer_create: boolean;
+}
+export interface Rule extends RuleData {
+  id: string;
+  owner: string | null;
+  own: boolean;
+  editable: boolean;
+  version: number;
+}
+export interface RulePreview {
+  matching: number;
+  changing: number;
+  earlier: number;
+  manual: number;
+  samples: Transaction[];
+}
+export interface TransferSide {
+  part_id: string;
+  part_amount: string;
+  transaction: Transaction;
+}
+export interface TransferOverview {
+  proposals: { out: TransferSide; into: TransferSide; reason: string }[];
+  waiting: { transfer_id: string; side: TransferSide; account_id: string; can_create: boolean }[];
+}
+export interface Tasks {
+  unassigned: number;
+  proposals: number;
+  waiting: number;
 }
 export type ImportDecision = "import" | "merge" | "skip";
 export interface StatementImport {

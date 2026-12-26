@@ -1,6 +1,7 @@
 /**
- * Beträge werden als Text verarbeitet („-1234.50“), nie als Gleitkommazahl (B-K-06). Gerechnet wird nur auf
- * dem Server; hier wird ausschließlich dargestellt und die deutsche Eingabe umgewandelt.
+ * Beträge werden als Text verarbeitet („-1234.50“), nie als Gleitkommazahl (B-K-06). Verbindlich
+ * rechnet der Server; hier wird dargestellt, die deutsche Eingabe umgewandelt und beim Aufteilen in ganzen Cent
+ * (BigInt) der offene Rest gezeigt.
  */
 const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
 
@@ -25,6 +26,15 @@ export function parseMoney(input: string): string | null {
 
 /** Vorbelegung eines Eingabefelds: „-1234.50“ → „-1234,50“. */
 export const moneyInput = (value: string) => value.replace(".", ",");
+
+/** „-1234.50“ → -123450n */
+export const toCents = (value: string) => BigInt(value.replace(".", ""));
+
+/** -123450n → „-1234.50“ */
+export function fromCents(cents: bigint): string {
+  const digits = (cents < 0n ? -cents : cents).toString().padStart(3, "0");
+  return `${cents < 0n ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
 
 /** IBAN in Vierergruppen. */
 export const formatIban = (iban: string) => iban.replace(/(.{4})(?=.)/g, "$1 ");

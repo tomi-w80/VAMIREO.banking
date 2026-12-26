@@ -2,6 +2,39 @@
 
 Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Daten sind fiktiv (B-X-05).
 
+## Version 0.3.0 – 26.12.2026
+
+Lokale Ergebnisse. Zusätzlich ist die CI für Commit `436a4c7` vollständig grün
+([Lauf 51970842155](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/51970842155)): Jobs backend, frontend, e2e
+und images, darin Bau der ausgelieferten Images, Trivy, Sicherung mit Teilbeträgen und Umbuchungen sowie
+Parallelbetrieb.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend: pytest mit PostgreSQL 17, ClamAV und Test-AD (AD, Windows-Anmeldung und E-Mail: **Simulation**) | 308 bestanden, keiner übersprungen |
+| davon Kategorien, Regeln und Umbuchungen (`test_assignment.py`) | 39 bestanden |
+| ruff, ruff format, mypy (100 Dateien) | ohne Befund |
+| Migration von 0.2.0 mit 500 Buchungen, `alembic check` | Buchungen unverändert, je ein richtiger Teilbetrag, neue Rechte vergeben |
+| Oberfläche: ESLint, Prettier, TypeScript, Build; Vitest | ohne Befund; 58 bestanden |
+| `npm audit`, `pip-audit` (Abhängigkeiten der Anwendung) | ohne Befund |
+| Browser im Compose-Stack: Playwright (Chromium) mit axe, hell, dunkel und 360 px Breite | 16 bestanden |
+| Sicherung, Veränderung, Wiederherstellung | Buchungen, Teilbeträge und Umbuchungen identisch; Wiederherstellung 43 s |
+| Parallelbetrieb neben einem Fremdprojekt | bestanden |
+| Tempo mit 20.000 Umsätzen | Liste 0,1 s, offene Aufgaben 0,1 s, Regel testen 1,6 s; Import mit 31 Regeln: Vorschau 6 s, Übernahme 17 s |
+
+Für den lokalen Browsertest gelten dieselben Einschränkungen beim Bau der Images wie in 0.1.0.
+
+**Gefunden und behoben:** Mit Regeln dauerte die Übernahme von 20.000 Umsätzen 25 s, weil jede Buchung zweimal
+geschrieben wurde. Danach wurden die Tests zu Buchungen, Import und Zuordnung wiederholt.
+
+**Beobachtet:** Haben sehr viele Buchungen denselben Betrag (künstlicher Bestand mit nur 400 verschiedenen Beträgen in
+20.000 Umsätzen), dauert die Suche nach Umbuchungen rund 6 s.
+
+**Abnahmetests:** AT-10, AT-11, AT-12 und AT-14 bestanden; AT-08 auch für Umbuchungen und Regeln bestanden.
+
+**Nicht ausgeführt:** Umbuchungen an echten Kontoauszügen, Excel-Export und Monatsabrechnung der easybank an Originalen,
+echte Bankabrufe, echtes Active Directory, Installation als App, OWASP ZAP.
+
 ## Version 0.2.0 – 26.12.2026
 
 Lokale Ergebnisse. Zusätzlich ist die CI für Commit `ffb77dc` vollständig grün

@@ -3,6 +3,34 @@
 Alle wesentlichen Änderungen an VAMIREO.banking. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.3.0] – 2026-12-26
+
+### Hinzugefügt
+
+- Kategorien in zwei Ebenen mit Farbe und Symbol. 60 Kategorien sind angelegt und lassen sich umbenennen, verschieben,
+  zusammenführen, deaktivieren und ergänzen. Zuordnen geht direkt in der Umsatzliste, auch für mehrere Buchungen auf
+  einmal.
+- Buchungen in Teilbeträge aufteilen, jeder mit eigener Kategorie und Notiz.
+- Regeln ordnen neue Buchungen automatisch zu: Kategorie, eigener Name oder Umbuchung. Sie lassen sich vor dem Speichern
+  testen und nach einer Rückfrage auf vorhandene Buchungen anwenden. Von Hand vergebene Kategorien bleiben immer erhalten.
+- Umbuchungen zwischen eigenen Konten, zum Beispiel der Ausgleich der Kreditkarte, zählen in den Summen nicht mehr als
+  Ausgabe und Einnahme. Eindeutige Paare verknüpft die Anwendung selbst, andere schlägt sie vor. Fehlt eine Seite noch,
+  wartet die Umbuchung auf den nächsten Auszug.
+- Gegenbuchungen auf Wunsch automatisch anlegen, etwa vom Geldautomaten auf das Bargeldkonto.
+- Seite „Nicht zugeordnet“ und offene Aufgaben auf der Übersicht.
+- Umsatzliste: Filter nach Kategorie, Umbuchung und Betrag.
+- Einstellung, wie viele Tage zwischen beiden Seiten einer Umbuchung liegen dürfen (Standard 5).
+
+### Geändert
+
+- Die Gläubiger-ID von Lastschriften wird aus CAMT, MT940 und CSV übernommen.
+- Beim Zurücknehmen eines Imports nennt die Rückfrage auch Buchungen mit eigener Zuordnung.
+
+### Sicherheit
+
+- Sieht eine Person nur eines der beiden Konten, erscheint eine Umbuchung für sie als gewöhnliche Buchung ohne Hinweis
+  auf das andere Konto. Regeln, die ein nicht freigegebenes Konto nennen, bleiben verborgen.
+
 ## [0.2.0] – 2026-12-26
 
 ### Hinzugefügt

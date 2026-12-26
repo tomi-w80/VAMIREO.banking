@@ -1,26 +1,32 @@
-"""Buchungen: Liste, manuelle Erfassung und eigene Angaben (B-I-30, B-I-32, B-UI-04)."""
+"""Buchungen: Liste, manuelle Erfassung, eigene Angaben und Zuordnung (B-I-30, B-I-32, B-UI-04, B-C-01, B-C-04)."""
 
 import re
 import uuid
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
+from typing import cast
 
-from sqlalchemy import ColumnElement, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy.orm import Session, selectinload
 
 from app.authz.accounts import account_or_404, visible_accounts
 from app.authz.principal import Principal
 from app.core.errors import bad_request, conflict, not_found
-from app.models import Account, Transaction
+from app.core.ids import uuid7
+from app.models import Account, Category, Transaction, TransactionPart, Transfer
 from app.schemas.transactions import (
+    CategorizeOut,
     OwnData,
+    PartIn,
+    PartOut,
     Suggestion,
     TransactionCreate,
     TransactionIn,
     TransactionOut,
     TransactionPage,
 )
-from app.services import audit
+from app.services import audit, categories, rules, transfers
 
 ZERO = Decimal("0.00")
 
@@ -58,13 +64,15 @@ def list_transactions(
     date_to: date | None,
     direction: str | None,
     import_id: uuid.UUID | None,
+    category: str | None,
+    transfer: str | None,
+    amount_min: Decimal | None,
+    amount_max: Decimal | None,
     offset: int,
     limit: int,
 ) -> TransactionPage:
-    if account_id:
-        ids = [account_or_404(db, principal, account_id)[0].id]
-    else:
-        ids = [a.id for a, _ in db.execute(visible_accounts(principal)).tuples()]
+    visible = transfers.account_ids(db, principal)
+    ids = [account_or_404(db, principal, account_id)[0].id] if account_id else visible
     where: list[ColumnElement[bool]] = [Transaction.account_id.in_(ids)]
     if q and q.strip():
         where += [_search(word) for word in q.split()[:6]] if "," not in q else [_search(q.strip())]
@@ -76,26 +84,131 @@ def list_transactions(
         where.append(Transaction.amount > 0 if direction == "in" else Transaction.amount < 0)
     if import_id:
         where.append(Transaction.import_id == import_id)
-    total, sum_in, sum_out = db.execute(
+    if amount_min is not None:
+        where.append(func.abs(Transaction.amount) >= amount_min)
+    if amount_max is not None:
+        where.append(func.abs(Transaction.amount) <= amount_max)
+    # Bedingungen an den Teilbetrag: Summen zählen nur die Teilbeträge, auf die sie zutreffen
+    parts = part_conditions(db, category, transfer, visible)
+    of_transaction = TransactionPart.transaction_id == Transaction.id
+    neutral = _transfer_within(ids)
+    total, sum_in, sum_out, excluded = db.execute(
         select(
-            func.count(),
-            func.sum(Transaction.amount).filter(Transaction.amount > 0),
-            func.sum(Transaction.amount).filter(Transaction.amount < 0),
-        ).where(*where)
+            func.count(Transaction.id.distinct()),
+            func.sum(TransactionPart.amount).filter(TransactionPart.amount > 0, ~neutral),
+            func.sum(TransactionPart.amount).filter(TransactionPart.amount < 0, ~neutral),
+            func.count(Transaction.id.distinct()).filter(neutral),
+        )
+        .select_from(Transaction)
+        .join(TransactionPart, and_(of_transaction, *parts))
+        .where(*where)
     ).one()
+    if parts:
+        where.append(exists().where(of_transaction, *parts))
     items = db.scalars(
         select(Transaction)
         .where(*where)
+        .options(selectinload(Transaction.parts))
         .order_by(Transaction.booking_date.desc(), Transaction.id.desc())
         .offset(offset)
         .limit(limit)
     )
     return TransactionPage(
-        items=[TransactionOut.model_validate(t) for t in items],
+        items=to_out(db, principal, items.all()),
         total=total,
         sum_in=sum_in or ZERO,
         sum_out=sum_out or ZERO,
+        neutral=excluded,
     )
+
+
+def _transfer_within(account_ids: list[uuid.UUID]) -> ColumnElement[bool]:
+    """Zählregel (B-U-05): Umbuchung, deren beide Konten in der betrachteten Auswahl liegen."""
+    return exists().where(
+        Transfer.id == TransactionPart.transfer_id,
+        Transfer.out_account_id.in_(account_ids),
+        Transfer.in_account_id.in_(account_ids),
+    )
+
+
+def part_conditions(
+    db: Session, category: str | None, transfer: str | None, visible: list[uuid.UUID]
+) -> list[ColumnElement[bool]]:
+    """Filter nach Kategorie und Umbuchung. Nicht sichtbare Umbuchungen verhalten sich wie gewöhnliche Buchungen."""
+    out: list[ColumnElement[bool]] = []
+    if category == "none":
+        out += [TransactionPart.category_id.is_(None), ~_transfer_within(visible)]
+    elif category:
+        try:
+            wanted = uuid.UUID(category)
+        except ValueError:
+            raise bad_request("Unbekannte Kategorie.") from None
+        children = select(Category.id).where(Category.parent_id == wanted)
+        out.append(or_(TransactionPart.category_id == wanted, TransactionPart.category_id.in_(children)))
+    if transfer == "no":
+        out.append(~_transfer_within(visible))
+    elif transfer:
+        out.append(_transfer_within(visible))
+    return out
+
+
+def to_out(db: Session, principal: Principal, txs: Sequence[Transaction]) -> list[TransactionOut]:
+    """Ausgabe aus Sicht der Person: Umbuchungen und Regeln nur, soweit sie sie sehen darf (B-U-07, B-C-08)."""
+    parts = [p for t in txs for p in t.parts]
+    linked: dict[uuid.UUID, Transfer] = {}
+    sides: dict[uuid.UUID, dict[uuid.UUID, uuid.UUID]] = {}
+    names: dict[uuid.UUID, str] = {}
+    if wanted := {p.transfer_id for p in parts if p.transfer_id}:
+        names = {a.id: a.name for a, _ in db.execute(visible_accounts(principal)).tuples()}
+        linked = {
+            t.id: t
+            for t in db.scalars(select(Transfer).where(Transfer.id.in_(wanted)))
+            if t.out_account_id in names and t.in_account_id in names
+        }
+        stmt = select(TransactionPart.transfer_id, TransactionPart.id, TransactionPart.transaction_id)
+        for transfer_id, part_id, tx_id in db.execute(stmt.where(TransactionPart.transfer_id.in_(linked))).tuples():
+            sides.setdefault(cast(uuid.UUID, transfer_id), {})[part_id] = tx_id
+    known = {r.id: r.name for r in rules.visible_rules(db, principal)} if any(p.rule_id for p in parts) else {}
+
+    def part_out(p: TransactionPart) -> PartOut:
+        transfer = linked.get(p.transfer_id) if p.transfer_id else None
+        counter = next((t for i, t in sides[transfer.id].items() if i != p.id), None) if transfer else None
+        other = transfers.other_account(transfer, p) if transfer else None
+        return PartOut.model_validate(
+            {
+                "id": p.id,
+                "amount": p.amount,
+                "category_id": p.category_id,
+                "category_source": p.category_source,
+                "rule": {"id": p.rule_id, "name": known[p.rule_id]}
+                if p.rule_id in known
+                else {"id": None, "name": None}
+                if p.category_source == "rule"
+                else None,
+                "note": p.note,
+                "transfer": {
+                    "id": transfer.id,
+                    "account_id": other,
+                    "account_name": names[other],
+                    "status": "linked" if counter else "expected",
+                    "source": transfer.source,
+                    "counter_transaction_id": counter,
+                    "counter_created": counter is not None and counter == transfer.counter_transaction_id,
+                }
+                if transfer and other
+                else None,
+            }
+        )
+
+    fields = [f for f in TransactionOut.model_fields if f != "parts"]
+    return [
+        TransactionOut.model_validate({**{f: getattr(t, f) for f in fields}, "parts": [part_out(p) for p in t.parts]})
+        for t in txs
+    ]
+
+
+def one_out(db: Session, principal: Principal, tx: Transaction) -> TransactionOut:
+    return to_out(db, principal, [tx])[0]
 
 
 def suggestions(db: Session, principal: Principal, account_id: uuid.UUID) -> list[Suggestion]:
@@ -155,23 +268,33 @@ def _audit(db: Session, principal: Principal, action: str, tx: Transaction, **de
 def create(db: Session, principal: Principal, data: TransactionCreate) -> TransactionOut:
     account, _ = account_or_404(db, principal, data.account_id, "edit")
     require_active(account)
-    tx = Transaction(**data.model_dump(), source="manual", created_by=principal.user.id)
+    categories.assignable(db, data.category_id)
+    values = data.model_dump(exclude={"category_id", "transfer"})
+    tx = Transaction(id=uuid7(), **values, source="manual", created_by=principal.user.id)
+    _set_category(tx.parts[0], data.category_id)
     db.add(tx)
     db.flush()
+    if data.transfer:
+        transfers.lock(db)
+        transfers.connect(db, principal, tx, tx.parts[0], data.transfer.account_id, data.transfer.create)
+    else:
+        rules.assign_new(db, [tx])
     _audit(db, principal, "created", tx)
     db.commit()
-    return TransactionOut.model_validate(tx)
+    return one_out(db, principal, tx)
 
 
-def _save(db: Session, principal: Principal, tx: Transaction, values: dict[str, object]) -> TransactionOut:
-    changed = [k for k, v in values.items() if getattr(tx, k) != v]
+def _save(
+    db: Session, principal: Principal, tx: Transaction, values: dict[str, object], done: Sequence[str] = ()
+) -> TransactionOut:
+    changed = [*done, *(k for k, v in values.items() if getattr(tx, k) != v)]
     for k in changed:
         setattr(tx, k, values[k])
     if changed:
         db.flush()
         _audit(db, principal, "updated", tx, changed=sorted(changed))
         db.commit()
-    return TransactionOut.model_validate(tx)
+    return one_out(db, principal, tx)
 
 
 def update_manual(
@@ -180,7 +303,22 @@ def update_manual(
     tx, _ = _writable(db, principal, transaction_id, version)
     if tx.source != "manual":
         raise bad_request("Angaben aus einem Kontoauszug sind unveränderlich. Name und Notiz können Sie ergänzen.")
-    return _save(db, principal, tx, data.model_dump())
+    moved = (data.amount, data.booking_date) != (tx.amount, tx.booking_date)
+    if moved:
+        if data.amount != tx.amount and len(tx.parts) > 1:
+            raise bad_request(
+                "Die Buchung ist aufgeteilt. Bitte heben Sie die Aufteilung auf, bevor Sie den Betrag ändern.",
+                {"amount": "Buchung ist aufgeteilt"},
+            )
+        transfers.lock(db)
+        for part in tx.parts:
+            amount = data.amount if len(tx.parts) == 1 else part.amount
+            transfers.follow_change(db, tx, part, amount, data.booking_date)
+            part.amount = amount
+        tx.amount, tx.booking_date = data.amount, data.booking_date
+        transfers.match(db, [tx])
+        transfers.touch(tx)
+    return _save(db, principal, tx, data.model_dump(), ["amount", "booking_date"] if moved else ())
 
 
 def update_own(
@@ -195,5 +333,100 @@ def delete(db: Session, principal: Principal, transaction_id: uuid.UUID, version
     if tx.source != "manual":
         raise bad_request("Importierte Buchungen lassen sich nur mit dem ganzen Import zurücknehmen.")
     _audit(db, principal, "deleted", tx)
+    transfers.before_delete(db, [tx])
     db.delete(tx)
     db.commit()
+
+
+# ------------------------------------------------------------------------------------------------- Zuordnung
+
+
+def _set_category(part: TransactionPart, category_id: uuid.UUID | None) -> None:
+    """Kategorie von Hand setzen (B-C-06). Ohne Kategorie ist der Teilbetrag wieder offen für Regeln."""
+    if part.category_id != category_id or part.category_source == "rule":
+        part.category_id, part.rule_id = category_id, None
+        part.category_source = "manual" if category_id else None
+
+
+def _euro(value: Decimal) -> str:
+    return f"{value:,.2f} €".replace(",", "#").replace(".", ",").replace("#", ".")
+
+
+def set_parts(
+    db: Session, principal: Principal, transaction_id: uuid.UUID, version: int, wanted: list[PartIn]
+) -> TransactionOut:
+    """Kategorie, Aufteilung und Umbuchungen einer Buchung festlegen (B-C-01, B-C-04, B-U-08)."""
+    transfers.lock(db)
+    tx, _ = _writable(db, principal, transaction_id, version)
+    if difference := tx.amount - sum((p.amount for p in wanted), ZERO):
+        raise bad_request(
+            f"Die Teilbeträge ergeben nicht den Betrag der Buchung. Differenz: {_euro(difference)}.",
+            {"parts": "Summe stimmt nicht"},
+            code="sum",
+        )
+    current = {p.id: p for p in tx.parts}
+    kept = [p.id for p in wanted if p.id]
+    if len(set(kept)) != len(kept) or not set(kept) <= current.keys():
+        raise conflict(extra={"current_version": tx.version})
+    visible = set(transfers.account_ids(db, principal))
+    for part in [p for i, p in current.items() if i not in kept]:
+        transfers.release(db, tx, part, reject=False)
+        tx.parts.remove(part)
+    db.flush()
+    for position, data in enumerate(wanted, start=1):
+        old = current.get(data.id) if data.id else None
+        part = old or TransactionPart(id=uuid7(), amount=data.amount, position=position)
+        categories.assignable(db, data.category_id, part.category_id)
+        # Eine unverändert übernommene Zuordnung durch eine Regel bleibt als solche erkennbar
+        if data.category_id != part.category_id:
+            _set_category(part, data.category_id)
+        if old and data.amount != old.amount:
+            transfers.release(db, tx, old, reject=False)
+        part.position, part.amount, part.note = position, data.amount, data.note
+        if old is None:
+            tx.parts.append(part)
+        db.flush()
+        _set_transfer(db, principal, tx, part, data, visible)
+    transfers.touch(tx)
+    db.flush()
+    transfers.match(db, [tx])
+    _audit(db, principal, "assigned", tx, parts=len(wanted))
+    db.commit()
+    db.refresh(tx, ["parts"])
+    return one_out(db, principal, tx)
+
+
+def _set_transfer(
+    db: Session, principal: Principal, tx: Transaction, part: TransactionPart, data: PartIn, visible: set[uuid.UUID]
+) -> None:
+    transfer = db.get_one(Transfer, part.transfer_id) if part.transfer_id else None
+    seen = transfer is not None and {transfer.out_account_id, transfer.in_account_id} <= visible
+    target = data.transfer.account_id if data.transfer else None
+    if transfer and target is None:
+        # Von einer nicht sichtbaren Umbuchung weiß die Person nichts; sie bleibt unverändert bestehen
+        if seen:
+            transfers.release(db, tx, part, reject=True)
+        return
+    if target is None or (transfer and seen and transfers.other_account(transfer, part) == target):
+        return
+    if transfer:
+        transfers.release(db, tx, part, reject=seen)
+    transfers.connect(db, principal, tx, part, target, bool(data.transfer and data.transfer.create))
+
+
+def categorize(db: Session, principal: Principal, ids: list[uuid.UUID], category_id: uuid.UUID | None) -> CategorizeOut:
+    """Eine Kategorie für mehrere markierte Buchungen (B-UI-04)."""
+    categories.assignable(db, category_id)
+    txs = [get_transaction(db, principal, i, "edit") for i in dict.fromkeys(ids)]
+    changed = skipped = 0
+    for tx, account in txs:
+        require_active(account)
+        if len(tx.parts) != 1:
+            skipped += 1
+            continue
+        _set_category(tx.parts[0], category_id)
+        transfers.touch(tx)
+        changed += 1
+        _audit(db, principal, "assigned", tx, parts=1)
+    db.commit()
+    return CategorizeOut(changed=changed, skipped=skipped)

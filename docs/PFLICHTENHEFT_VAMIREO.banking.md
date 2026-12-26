@@ -1,6 +1,6 @@
 # Pflichtenheft – VAMIREO.banking
 
-**Fassung:** 0.2 · 26.12.2026  
+**Fassung:** 0.3 · 26.12.2026  
 **Adressat:** Claude Code  
 **Projektziel:** Eigenständige, selbst gehostete Finanzverwaltung für Haushalt und Familie im Browser, mit automatischem Bankabruf und Offline-Konten; funktional angelehnt an WISO Mein Geld  
 **Status:** Fachlicher Entwurf zur Abstimmung; keine Produktivfreigabe
@@ -315,6 +315,14 @@ Die Datenbank sichert zu: Teilbeträge ergeben den Umsatz, ein Teilbetrag gehör
 | OE-02a | Welche Easybank? | **26.12.2026:** easybank Deutschland, Kreditkarte (Abschnitt 6.5) |
 | OE-06 | Altdaten übernehmen? | **26.12.2026:** Bisher WISO Mein Geld; Übernahme nicht nötig, aber möglich (B-M-01 KANN) |
 
+Bei der Umsetzung von 0.3 festgelegt, jederzeit änderbar:
+
+- **B-U-05** gilt auch, solange eine Gegenbuchung nur erwartet wird. Sonst wäre die Abbuchung der Kreditkarte bis zum
+  nächsten Auszug eine Ausgabe.
+- **B-U-02:** höchstens fünf Tage Abstand, einstellbar von 1 bis 14.
+- **B-C-05:** Die erste passende Regel entscheidet allein. Regeln werden nicht kombiniert.
+- **B-C-02:** Kategorien pflegen nur Eltern; zuordnen darf jede Person mit der Stufe Bearbeiten.
+
 ### 16.2 Offen
 
 | Nr. | Frage | Vorschlag | Nötig bis |
@@ -345,3 +353,4 @@ Die Datenbank sichert zu: Teilbeträge ergeben den Umsatz, ein Teilbetrag gehör
 |---|---|---|
 | 0.1 | 26.12.2026 | Erster Entwurf |
 | 0.2 | 26.12.2026 | Entscheidungen zu PIN, Zwei-Faktor, easybank und Altdaten; Excel-Import und Profil easybank-Kreditkarte; Logo und Navigationsfarbe; Registrierung klargestellt |
+| 0.3 | 26.12.2026 | Festlegungen zu Umbuchungen, Regeln und Kategorien aus der Umsetzung von 0.3 (Abschnitt 16.1) |

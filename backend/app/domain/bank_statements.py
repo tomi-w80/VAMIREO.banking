@@ -64,6 +64,7 @@ class Entry:
     bank_reference: str | None = None  # starke Bankreferenz (CAMT AcctSvcrRef, CSV-Referenzspalte)
     end_to_end_id: str | None = None
     mandate_reference: str | None = None
+    creditor_id: str | None = None  # Gläubiger-Identifikationsnummer der Lastschrift
     pending: bool = False
     reversal: bool = False
     own_iban: str | None = None  # Auftragskonto laut Zeile (Tabelle)
@@ -86,6 +87,7 @@ class Entry:
             "bank_reference": self.bank_reference,
             "end_to_end_id": self.end_to_end_id,
             "mandate_reference": self.mandate_reference,
+            "creditor_id": self.creditor_id,
             "pending": self.pending,
             "reversal": self.reversal,
             "original_amount": self.original_amount,
@@ -426,6 +428,17 @@ def _fill_from_tx(entry: Entry, tx: Element, own_iban: str | None) -> None:
     e2e = _txt(tx, "Refs", "EndToEndId")
     entry.end_to_end_id = clean(e2e, 140) if e2e and e2e.upper() != "NOTPROVIDED" else None
     entry.mandate_reference = clean(_txt(tx, "Refs", "MndtId"), 140)
+    for party in ("Cdtr", "UltmtCdtr"):
+        entry.creditor_id = entry.creditor_id or creditor_or_none(
+            _txt(parties, party, "Id", "PrvtId", "Othr", "Id")
+            or _txt(parties, party, "Pty", "Id", "PrvtId", "Othr", "Id")
+        )
+
+
+def creditor_or_none(value: str | None) -> str | None:
+    """Gläubiger-ID, z. B. DE98ZZZ09999999999: Land, Prüfziffern, Geschäftsbereich, nationale Kennung."""
+    text = "".join((value or "").split()).upper()
+    return text if re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9]{1,28}", text) else None
 
 
 def check_entry(entry: Entry) -> None:
@@ -556,6 +569,7 @@ def _parse_86(entry: Entry, raw: str) -> None:
         eref = tags.get("EREF")
         entry.end_to_end_id = clean(eref, 140) if eref and eref.upper() != "NOTPROVIDED" else None
         entry.mandate_reference = clean(tags.get("MREF"), 140)
+        entry.creditor_id = creditor_or_none(tags.get("CRED"))
         if not entry.counterparty_iban:
             entry.counterparty_iban = iban_or_none(tags.get("IBAN"))
     else:

@@ -22,7 +22,7 @@ from app.schemas.accounts import (
     PersonOut,
     SharedAccount,
 )
-from app.services import audit, files
+from app.services import audit, files, transfers
 
 _FIELDS = tuple(AccountIn.model_fields)
 
@@ -167,6 +167,8 @@ def delete_account(db: Session, principal: Principal, account_id: uuid.UUID, ver
     audit.record(db, "account.deleted", principal.actor, object_type="account", object_id=account.id)
     file_ids = list(db.scalars(select(StatementImport.id).where(StatementImport.account_id == account.id)))
     db.delete(account)
+    db.flush()
+    transfers.cleanup(db)
     db.commit()
     for file_id in file_ids:
         files.remove(file_id)

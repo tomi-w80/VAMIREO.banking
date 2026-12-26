@@ -13,6 +13,17 @@ export const ACCOUNT_TYPES: { value: string; label: string }[] = [
   { value: "bargeld", label: "Bargeld" },
   { value: "sonstiges", label: "Sonstiges" },
 ];
+/** Farben für Konten und Kategorien. */
+export const COLORS = [
+  ["blau", "Blau"],
+  ["tuerkis", "Türkis"],
+  ["gruen", "Grün"],
+  ["gelb", "Gelb"],
+  ["orange", "Orange"],
+  ["rot", "Rot"],
+  ["violett", "Violett"],
+  ["grau", "Grau"],
+].map(([value, label]) => ({ value: value!, label: label! }));
 export const typeLabel = (t: string) => ACCOUNT_TYPES.find((x) => x.value === t)?.label ?? t;
 
 export const LEVEL_LABELS: Record<AccountLevel, string> = {

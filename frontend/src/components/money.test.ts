@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatIban, formatMoney, isNegative, moneyInput, parseMoney } from "./money";
+import { formatIban, formatMoney, fromCents, isNegative, moneyInput, parseMoney, toCents } from "./money";
 
 const plain = (s: string) => s.replace(/\u00a0/g, " ");
 
 describe("Beträge (B-K-06)", () => {
+  it("rechnet beim Aufteilen in ganzen Cent", () => {
+    for (const v of ["0.00", "-0.05", "0.30", "-1234.50", "999999999999.99"])
+      expect(fromCents(toCents(v))).toBe(v);
+    expect(fromCents(toCents("0.30") - toCents("0.10") - toCents("0.20"))).toBe("0.00");
+  });
   it("wandelt deutsche Eingaben ohne Gleitkommazahlen um", () => {
     const cases: [string, string | null][] = [
       ["1.234,56", "1234.56"],

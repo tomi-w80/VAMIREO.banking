@@ -120,9 +120,13 @@ jobs:
           q() { $C exec -T db psql -U banking_owner -d banking -tAc "$1"; }
           SUM="SELECT md5(coalesce(string_agg(c::text, '|' ORDER BY c.id), '')) FROM accounts c"
           TX="SELECT count(*) || md5(coalesce(string_agg(t::text, '|' ORDER BY t.id), '')) FROM transactions t"
+          PARTS="SELECT count(*) || md5(coalesce(string_agg(p::text, '|' ORDER BY p.id), '')) FROM transaction_parts p"
+          LINKS="SELECT count(*) || md5(coalesce(string_agg(t::text, '|' ORDER BY t.id), '')) FROM transfers t"
           $C exec -T backend sh -c 'echo fiktiv > /data/documents/ci-probe.txt'
           before=$(q "$SUM"); test "$(q 'SELECT count(*) FROM accounts')" -gt 0
           txbefore=$(q "$TX"); test "$(q 'SELECT count(*) FROM transactions')" -gt 0
+          partsbefore=$(q "$PARTS"); test "$(q 'SELECT count(*) FROM transaction_parts')" -gt "$(q 'SELECT count(*) FROM transactions')"
+          linksbefore=$(q "$LINKS"); test "$(q 'SELECT count(*) FROM transfers')" -gt 0
           scripts/backup.sh
           F=$(ls -t backups/*.tar.gpg | head -1)
           q "UPDATE accounts SET name = 'GEAENDERT'" >/dev/null
@@ -132,6 +136,8 @@ jobs:
           scripts/restore.sh --yes "$F"
           test "$(q "$SUM")" = "$before"
           test "$(q "$TX")" = "$txbefore"
+          test "$(q "$PARTS")" = "$partsbefore"
+          test "$(q "$LINKS")" = "$linksbefore"
           $C exec -T backend sh -c 'test "$(cat /data/documents/ci-probe.txt)" = fiktiv && test ! -e /data/documents/verschoben.txt'
           curl -fsS http://127.0.0.1:8491/api/health/ready >/dev/null
       - name: Parallelbetrieb (TA-G04)

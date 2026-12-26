@@ -2,15 +2,15 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.2.0 |
-| Grundlagen | `PFLICHTENHEFT_VAMIREO.banking.md` 0.2; [VAMIREO.sys](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md) 1.3 |
+| Stand | 26.12.2026, Version 0.3.0 |
+| Grundlagen | `PFLICHTENHEFT_VAMIREO.banking.md` 0.3; [VAMIREO.sys](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md) 1.3 |
 
 **Status:** „umgesetzt, getestet“ heißt durch einen automatischen Test belegt, „umgesetzt“ nur durchgesehen, „teilweise“ mit
 Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsysteme. Texte sind gekürzt; maßgeblich ist die Quelle.
 
 ## 1. Fachliche Anforderungen
 
-57 offen, 16 teilweise, 8 umgesetzt, 30 umgesetzt, getestet.
+40 offen, 17 teilweise, 8 umgesetzt, 46 umgesetzt, getestet.
 
 | ID | Anforderung | Stufe | Umsetzung | Nachweis | Status |
 |---|---|---|---|---|---|
@@ -22,9 +22,9 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-G-06 | Ausgehende Verbindungen nur zu den bestätigten FinTS-Adressen der eingerichteten Banken sowie zu selbst … | MUSS | keine Verbindung zu Banken in 0.1; keine externen Dateien in der Oberfläche | E2E (keine externen Anfragen) | teilweise |
 | B-UI-01 | VAMIREO-Schale mit den Reitern banking und sys, installierbar als App (PWA), hell und dunkel, nutzbar auf PC, … | MUSS | Schale, Marineblau mit Türkis (OE-11 noch zu bestätigen), hell/dunkel, ab 360 px | E2E mit axe; Gerätetests ausstehend | teilweise |
 | B-UI-06 | Produktlogo ist `assets/branding/vamireo-banking-logo-original.png`. Es wird unverändert verwendet; … | MUSS | Original unverändert, Zuschnitt und Symbole per Skript | test_branding_returns_original_logo; E2E | umgesetzt, getestet |
-| B-UI-02 | Navigation, sichtbar je nach Recht: | MUSS | Übersicht, Konten, Haushalt; übrige Punkte mit ihrer Phase | nav.test.ts | teilweise |
-| B-UI-03 | Die Startseite zeigt alle für die Person sichtbaren Konten nach Gruppen mit Saldo und Stand, die Gesamtsumme, … | MUSS | Konten nach Gruppen mit Saldo und Gesamtsumme; Hinweise und Aufgaben mit 0.2 bis 0.5 | E2E Eltern, Kind | teilweise |
-| B-UI-04 | Umsatzliste über ein, mehrere oder alle sichtbaren Konten mit Volltextsuche und Filtern nach Zeitraum, Konto, … | MUSS | Liste über alle sichtbaren Konten, Suche, Konto, Zeitraum, Ein-/Ausgang; Kategorie, Betragsspanne und Umbuchung mit 0.3 | test_search_and_filters; E2E | teilweise |
+| B-UI-02 | Navigation, sichtbar je nach Recht: | MUSS | Übersicht, Konten, Zuordnung, Haushalt; übrige Punkte mit ihrer Phase | nav.test.ts | teilweise |
+| B-UI-03 | Die Startseite zeigt alle für die Person sichtbaren Konten nach Gruppen mit Saldo und Stand, die Gesamtsumme, … | MUSS | Konten nach Gruppen mit Saldo und Gesamtsumme; offene Aufgaben der Zuordnung; weitere Hinweise mit 0.4 und 0.5 | E2E Eltern, Kind | teilweise |
+| B-UI-04 | Umsatzliste über ein, mehrere oder alle sichtbaren Konten mit Volltextsuche und Filtern nach Zeitraum, Konto, … | MUSS | Liste über alle sichtbaren Konten, Suche, Filter, Kategorie in der Zeile, Mehrfachauswahl; Filter nach Status mit 0.4 | test_search_and_filters, test_bulk_category_and_filters; E2E | teilweise |
 | B-UI-05 | Bei jedem Saldo steht, wann und woraus er stammt: von der Bank gemeldet, aus einem Auszug oder berechnet. | MUSS | Herkunft „Anfangssaldo“ oder „Berechnet“; von der Bank gemeldet ab 0.4 | test_manual_bookings_change_the_balance; E2E | teilweise |
 | B-R-01 | Eine Installation entspricht einem Haushalt mit mehreren Personen, jede mit eigenem Benutzerkonto. Lokale … | MUSS | Rollenzuweisung haushaltsweit, lokale Konten | test_admin.py | umgesetzt, getestet |
 | B-R-02 | Zugriff wird je Person und Konto vergeben. Die Stufen bauen aufeinander auf: | MUSS | `account_access`, `app/authz/accounts.py` | test_levels_build_on_each_other | umgesetzt, getestet |
@@ -72,8 +72,8 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-I-23 | Erstes Profil: Kreditkarte der easybank Deutschland (Abschnitt 6.5). | MUSS | Transaktionsansicht als PDF, am Original des Auftraggebers geprüft; Monatsabrechnung offen | test_easybank_pdf_from_upload_to_balance; E2E | teilweise |
 | B-I-24 | Ein PDF ohne passendes Profil kann trotzdem als Auszug am Konto abgelegt und von Hand gebucht werden. | MUSS | Ablage am Konto, Handbuchung | test_pdf_without_profile_is_filed; E2E | umgesetzt, getestet |
 | B-I-25 | Texterkennung für eingescannte Auszüge, lokal auf dem Server. | KANN | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
-| B-I-30 | In Offline-Konten Buchungen anlegen, ändern und löschen: Datum, Betrag, Einnahme/Ausgabe/Umbuchung, … | MUSS | Erfassen, Ändern, Löschen mit Vorschlägen; Kategorie und Umbuchung mit 0.3 | test_manual_bookings_change_the_balance; E2E | teilweise |
-| B-I-31 | Kommt später ein passender Umsatz per Import, schlägt die Anwendung vor, beide zusammenzuführen. Kategorie … | MUSS | Zusammenführen vorgeschlagen, Notiz bleibt; Kategorie mit 0.3 | test_manual_booking_is_merged_and_restored_on_revert; E2E | umgesetzt, getestet |
+| B-I-30 | In Offline-Konten Buchungen anlegen, ändern und löschen: Datum, Betrag, Einnahme/Ausgabe/Umbuchung, … | MUSS | Erfassen, Ändern, Löschen mit Vorschlägen, Kategorie und Umbuchung | test_manual_bookings_change_the_balance; E2E | teilweise |
+| B-I-31 | Kommt später ein passender Umsatz per Import, schlägt die Anwendung vor, beide zusammenzuführen. Kategorie … | MUSS | Zusammenführen vorgeschlagen, Notiz und Kategorie bleiben | test_manual_booking_is_merged_and_restored_on_revert, test_merging_keeps_the_assignment; E2E | umgesetzt, getestet |
 | B-I-32 | Abgerufene und importierte Umsätze behalten ihre Originaldaten. Änderbar sind nur eigene Angaben wie … | MUSS | nur eigener Name und Notiz änderbar | test_own_data_only_on_imported_bookings | umgesetzt, getestet |
 | B-I-33 | Wiederkehrende Buchungen als Vorlage mit Intervall, zum Beispiel Taschengeld in bar. | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
 | B-I-34 | Bestandsabgleich für Bargeld: gezählten Betrag eingeben, Differenz als eigene, gekennzeichnete Buchung … | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
@@ -83,28 +83,28 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-I-43 | Umsätze mit Status „vorgemerkt“ werden wie in B-F-12 behandelt. | MUSS | gekennzeichnet, nicht gebucht; Kategorien ab 0.3 | test_credit_card_excel | umgesetzt, getestet |
 | B-I-44 | Bei Fremdwährung zählt der Euro-Betrag; der Originalbetrag bleibt als Information sichtbar. | MUSS | Euro-Betrag zählt, Originalbetrag sichtbar | test_easybank_excel_layout | umgesetzt, getestet |
 | B-I-45 | Mehrere Karten in einer Datei gehören zum selben Konto. Gespeichert werden je Umsatz höchstens die letzten … | MUSS | nur letzte vier Stellen, auch in Texten | test_easybank_excel_layout, test_full_card_numbers_are_never_kept | umgesetzt, getestet |
-| B-I-46 | Der Einzug der Abrechnung vom Girokonto wird als Umbuchung erkannt (Abschnitt 7), damit die Kartenumsätze … | MUSS | Phase 0.3 (Umbuchungen) | – | offen |
+| B-I-46 | Der Einzug der Abrechnung vom Girokonto wird als Umbuchung erkannt (Abschnitt 7), damit die Kartenumsätze … | MUSS | Regel mit Gegenkonto, Verknüpfung mit der Gutschrift im Kartenauszug | AT-10: test_card_settlement_waits_for_the_later_statement | umgesetzt, getestet |
 | B-I-47 | Saldenkontrolle mit den Angaben der Datei; enthält der Verfügungsrahmen vorgemerkte Umsätze, werden diese … | MUSS | Verfügungsrahmen minus Kreditrahmen, vorgemerkte herausgerechnet | test_pending_bookings_are_taken_out_of_the_available_credit, test_credit_card_excel | umgesetzt, getestet |
 | B-I-48 | Für die Tests im Repository werden künstliche Dateien mit gleichem Aufbau erstellt; Musterdateien des … | MUSS | `backend/tests/statements`, frei erfunden | Review | umgesetzt |
-| B-U-01 | Beide Seiten bleiben als eigene Buchungen auf ihren Konten erhalten und werden verknüpft. Salden ändern sich … | MUSS | Phase 0.3 | – | offen |
-| B-U-02 | Automatische Erkennung anhand von entgegengesetzt gleichem Betrag, eigener IBAN der Gegenseite, Datum im … | MUSS | Phase 0.3 | – | offen |
-| B-U-03 | Ist erst eine Seite vorhanden, etwa weil der Auszug des Offline-Kontos noch fehlt, heißt der Zustand … | MUSS | Phase 0.3 | – | offen |
-| B-U-04 | Für Offline-Konten ohne Auszüge, zum Beispiel Bargeld, legt die Anwendung die Gegenbuchung auf Wunsch selbst … | MUSS | Phase 0.3 | – | offen |
-| B-U-05 | Zählregel für Auswertungen: Liegen beide Konten in der betrachteten Auswahl, ist die Umbuchung neutral, zählt … | MUSS | Phase 0.3 | – | offen |
-| B-U-06 | Jede Seite kann eine eigene Kategorie tragen, die nur wirkt, wenn die Umbuchung nach B-U-05 zählt. | MUSS | Phase 0.3 | – | offen |
-| B-U-07 | Sieht eine Person das Gegenkonto nicht, erscheint die Buchung für sie wie eine gewöhnliche Buchung mit den … | MUSS | Phase 0.3 | – | offen |
-| B-U-08 | Teilbeträge einer geteilten Buchung können Umbuchung sein, zum Beispiel eine Kreditrate aus Tilgung … | MUSS | Phase 0.3 | – | offen |
-| B-U-09 | Eine Sammelbuchung mit mehreren Gegenbuchungen verknüpfen. Eine Differenz, etwa eine Gebühr, wird als eigener … | SOLL | Phase 0.3 | – | offen |
-| B-C-01 | Jeder Buchung kann eine Kategorie zugeordnet werden. Buchungen ohne Kategorie sind gültig und stehen unter … | MUSS | Phase 0.3 | – | offen |
-| B-C-02 | Gemeinsamer Kategorienbaum des Haushalts mit zwei Ebenen (Haupt- und Unterkategorie), Richtung Einnahme, … | MUSS | Phase 0.3 | – | offen |
-| B-C-03 | Kategorien umbenennen, verschieben, zusammenführen und deaktivieren. Verwendete Kategorien werden nicht … | MUSS | Phase 0.3 | – | offen |
-| B-C-04 | Buchung in beliebig viele Teilbeträge mit eigener Kategorie und Notiz aufteilen. Die Summe muss centgenau … | MUSS | Phase 0.3 | – | offen |
-| B-C-05 | Regeln ordnen neue Buchungen automatisch zu. Bedingungen: Gegenseite, IBAN, Gläubiger-ID, Text, Betrag oder … | MUSS | Phase 0.3 | – | offen |
-| B-C-06 | Von Hand gesetzte Kategorien werden nie durch Regeln überschrieben. Bei jeder Buchung ist erkennbar, ob die … | MUSS | Phase 0.3 | – | offen |
-| B-C-07 | Nach einer Zuordnung von Hand bietet die Anwendung an, daraus eine Regel zu erstellen. | MUSS | Phase 0.3 | – | offen |
-| B-C-08 | Regeln wirken nur auf Konten, die ihr Ersteller bearbeiten darf, und sind für andere nur sichtbar, soweit sie … | MUSS | Phase 0.3 | – | offen |
-| B-C-09 | Schlagwörter zusätzlich zur Kategorie, zum Beispiel „Urlaub 2027“. | SOLL | Phase 0.3 | – | offen |
-| B-C-10 | Belege (PDF, Bild) an Buchungen anhängen. | SOLL | Phase 0.3 | – | offen |
+| B-U-01 | Beide Seiten bleiben als eigene Buchungen auf ihren Konten erhalten und werden verknüpft. Salden ändern sich … | MUSS | Verknüpfung über Teilbeträge; Salden unverändert | test_unique_iban_match_links_and_ambiguity_is_only_proposed | umgesetzt, getestet |
+| B-U-02 | Automatische Erkennung anhand von entgegengesetzt gleichem Betrag, eigener IBAN der Gegenseite, Datum im … | MUSS | IBAN eindeutig verknüpft, sonst Vorschlag; Abstand einstellbar; Ablehnung gemerkt | test_unique_iban_match…, test_rejected_and_dissolved…, test_transfer_window…; E2E | umgesetzt, getestet |
+| B-U-03 | Ist erst eine Seite vorhanden, etwa weil der Auszug des Offline-Kontos noch fehlt, heißt der Zustand … | MUSS | Zustand „Gegenbuchung erwartet“, Verknüpfung beim Import | AT-10: test_card_settlement_waits_for_the_later_statement | umgesetzt, getestet |
+| B-U-04 | Für Offline-Konten ohne Auszüge, zum Beispiel Bargeld, legt die Anwendung die Gegenbuchung auf Wunsch selbst … | MUSS | Gegenbuchung auf Wunsch oder per Regel | test_cash_withdrawal_rule_creates_the_counter_booking_once, test_counter_booking_follows… | umgesetzt, getestet |
+| B-U-05 | Zählregel für Auswertungen: Liegen beide Konten in der betrachteten Auswahl, ist die Umbuchung neutral, zählt … | MUSS | Zählregel in Umsatzliste und Summen; Auswertungen mit 0.5 | AT-11: test_pocket_money…; test_split_loan_payment…; E2E | teilweise |
+| B-U-06 | Jede Seite kann eine eigene Kategorie tragen, die nur wirkt, wenn die Umbuchung nach B-U-05 zählt. | MUSS | eigene Kategorie je Seite | test_pocket_money_is_neutral_for_parents_and_income_for_the_child | umgesetzt, getestet |
+| B-U-07 | Sieht eine Person das Gegenkonto nicht, erscheint die Buchung für sie wie eine gewöhnliche Buchung mit den … | MUSS | Umbuchung nur sichtbar, wenn beide Konten sichtbar sind | test_pocket_money…, test_child_can_change…, test_assignment_follows…; E2E Kind | umgesetzt, getestet |
+| B-U-08 | Teilbeträge einer geteilten Buchung können Umbuchung sein, zum Beispiel eine Kreditrate aus Tilgung … | MUSS | Umbuchung je Teilbetrag | AT-12: test_split_loan_payment_into_repayment_and_interest | umgesetzt, getestet |
+| B-U-09 | Eine Sammelbuchung mit mehreren Gegenbuchungen verknüpfen. Eine Differenz, etwa eine Gebühr, wird als eigener … | SOLL | Phase 0.6 | – | offen |
+| B-C-01 | Jeder Buchung kann eine Kategorie zugeordnet werden. Buchungen ohne Kategorie sind gültig und stehen unter … | MUSS | Kategorie je Teilbetrag, Seite „Nicht zugeordnet“ | test_bulk_category_and_filters; E2E | umgesetzt, getestet |
+| B-C-02 | Gemeinsamer Kategorienbaum des Haushalts mit zwei Ebenen (Haupt- und Unterkategorie), Richtung Einnahme, … | MUSS | zwei Ebenen, 60 Kategorien als Startbestand | test_default_categories_have_two_levels, test_category_tree_is_maintained; E2E | umgesetzt, getestet |
+| B-C-03 | Kategorien umbenennen, verschieben, zusammenführen und deaktivieren. Verwendete Kategorien werden nicht … | MUSS | ändern, zusammenführen, deaktivieren; Anzahl nur für sichtbare Konten | test_used_categories_are_merged…, test_category_counts_only_cover_visible_accounts; E2E | umgesetzt, getestet |
+| B-C-04 | Buchung in beliebig viele Teilbeträge mit eigener Kategorie und Notiz aufteilen. Die Summe muss centgenau … | MUSS | Teilbeträge, Summenprüfung in Dienst und Datenbank | test_split_loan_payment…, test_database_rejects_a_wrong_sum; E2E | umgesetzt, getestet |
+| B-C-05 | Regeln ordnen neue Buchungen automatisch zu. Bedingungen: Gegenseite, IBAN, Gläubiger-ID, Text, Betrag oder … | MUSS | alle Bedingungen, Reihenfolge, Test, Anwenden nach Rückfrage | test_rule_conditions, test_rule_order_can_be_changed, test_manual_category…; E2E | umgesetzt, getestet |
+| B-C-06 | Von Hand gesetzte Kategorien werden nie durch Regeln überschrieben. Bei jeder Buchung ist erkennbar, ob die … | MUSS | Herkunft je Teilbetrag, Anzeige in der Buchung | AT-14: test_manual_category_is_never_overwritten | umgesetzt, getestet |
+| B-C-07 | Nach einer Zuordnung von Hand bietet die Anwendung an, daraus eine Regel zu erstellen. | MUSS | „Regel daraus erstellen“ nach dem Zuordnen und in der Buchung | rules.test.ts; E2E | umgesetzt, getestet |
+| B-C-08 | Regeln wirken nur auf Konten, die ihr Ersteller bearbeiten darf, und sind für andere nur sichtbar, soweit sie … | MUSS | Prüfung bei jeder Anwendung, Sichtbarkeit nach Konten | test_rules_stay_within_the_accounts…, test_foreign_rules_are_hidden… | umgesetzt, getestet |
+| B-C-09 | Schlagwörter zusätzlich zur Kategorie, zum Beispiel „Urlaub 2027“. | SOLL | Phase 0.6 | – | offen |
+| B-C-10 | Belege (PDF, Bild) an Buchungen anhängen. | SOLL | Phase 0.6 | – | offen |
 | B-A-01 | Einnahmen und Ausgaben je Monat, Jahr und freiem Zeitraum, mit Vergleich zum Vorzeitraum. | MUSS | Phase 0.5 | – | offen |
 | B-A-02 | Summen je Haupt- und Unterkategorie mit Diagramm und Tabelle, aufklappbar bis zur einzelnen Buchung. | MUSS | Phase 0.5 | – | offen |
 | B-A-03 | Verlauf von Kontoständen und Gesamtsaldo. Zeiträume ohne gesicherte Daten sind als Lücke erkennbar. | MUSS | Phase 0.5 | – | offen |

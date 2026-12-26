@@ -2,12 +2,12 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.2.0 |
+| Version | 0.3.0 |
 | Stand | 26.12.2026 |
 | Zielgruppe | alle Personen des Haushalts |
 
-> **Stand 0.2.0:** Sie können Konten führen und freigeben, von Hand buchen und Kontoauszüge importieren. Kategorien und
-> Umbuchungen folgen mit Version 0.3, der Abruf bei der Bank mit 0.4. Die Anwendung ist **nicht produktionsbereit**.
+> **Stand 0.3.0:** Sie können Konten führen und freigeben, von Hand buchen, Kontoauszüge importieren und Buchungen
+> zuordnen. Der Abruf bei der Bank folgt mit Version 0.4. Die Anwendung ist **nicht produktionsbereit**.
 
 Personen und Rollen richtet die Systemadministration ein (Administrationshandbuch). Beide Handbücher finden Sie auch in
 der Anwendung im Profilmenü unter **Info und Handbuch**.
@@ -33,7 +33,8 @@ ersetzt einmal den Code aus der App.
 
 Die **Übersicht** und **Konten → Kontenliste** zeigen alle Konten, die Sie sehen dürfen, nach Gruppen. Unter jedem Saldo
 steht, woher er stammt. Er ist der Anfangssaldo oder daraus und den Buchungen berechnet. Der **Gesamtsaldo** zählt nur Konten, die Sie sehen, die
-aktiv sind und die zum Gesamtsaldo zählen.
+aktiv sind und die zum Gesamtsaldo zählen. **Offene Aufgaben** nennt Buchungen ohne Kategorie und Umbuchungen, die auf Sie
+warten.
 
 ### 2.2 Konto anlegen
 
@@ -62,13 +63,18 @@ Buchungen und Auszüge und lässt sich nicht rückgängig machen. Die Rückfrage
 
 Die letzten Umsätze stehen auf der Seite des Kontos, alle unter **Konten → Umsätze**. Die Suche findet Namen, Texte,
 Notizen, IBANs und Beträge (`12,50`). Mehrere Wörter müssen alle vorkommen. Die Summen gelten für alle gefundenen
-Umsätze, nicht nur für die angezeigte Seite.
+Umsätze, nicht nur für die angezeigte Seite. Umbuchungen zwischen den angezeigten Konten zählen darin nicht mit.
+
+Zusätzlich lässt sich nach Konto, Art, Zeitraum, Kategorie, Umbuchung und Betrag filtern. Eine Hauptkategorie schließt
+ihre Unterkategorien ein.
 
 ### 3.2 Von Hand buchen
 
 **Buchung erfassen** auf der Seite des Kontos oder unter Umsätze (Stufe Bearbeiten). Wählen Sie Ausgabe oder Einnahme,
 geben Sie den Betrag ohne Vorzeichen an und sagen Sie, an wen, von wem oder wofür. Frühere Namen werden vorgeschlagen.
-Ein Tipp auf die Buchung öffnet sie zum Ändern oder Löschen.
+Ohne Kategorie entscheiden Ihre Regeln. Ein Tipp auf die Buchung öffnet sie zum Ändern oder Löschen.
+
+Mit **Umbuchung** erfassen Sie beide Seiten in einem Schritt, zum Beispiel vom Girokonto auf das Bargeldkonto.
 
 ### 3.3 Eigener Name und Notiz
 
@@ -115,7 +121,7 @@ Verwendungszweck. Stehen Ausgaben ohne Minus in der Datei, setzen Sie **Vorzeich
 ### 4.3 Import zurücknehmen
 
 Unter **Auszüge importieren** die Datei öffnen und **Import zurücknehmen** wählen. Die Rückfrage nennt, was entfernt wird
-und wo eigene Namen oder Notizen verloren gehen. Zusammengeführte Buchungen werden wieder zu Ihren Handbuchungen. Danach
+und wo eigene Namen, Notizen oder Zuordnungen verloren gehen. Zusammengeführte Buchungen werden wieder zu Ihren Handbuchungen. Danach
 steht die Vorschau erneut bereit, oder Sie verwerfen die Datei.
 
 ### 4.4 easybank-Kreditkarte
@@ -132,7 +138,69 @@ steht die Vorschau erneut bereit, oder Sie verwerfen die Datei.
   oder der Anfangssaldo stimmt nicht.
 - Die Monatsabrechnung als PDF hat einen anderen Aufbau und wird bisher nur abgelegt.
 
-## 5. Personen und Freigaben
+## 5. Buchungen zuordnen
+
+### 5.1 Kategorie vergeben
+
+Wählen Sie die Kategorie direkt in der Zeile der Umsatzliste. **Zuordnung → Nicht zugeordnet** zeigt alles, was noch offen
+ist. Mit **Mehrere auswählen** ordnen Sie viele Buchungen auf einmal zu. Mit der Tastatur wird erst mit der Eingabetaste
+oder beim Verlassen des Feldes gespeichert.
+
+### 5.2 Aufteilen
+
+Buchung öffnen und **Buchung aufteilen** wählen, zum Beispiel für einen Einkauf aus Lebensmitteln und Drogerie. Jeder
+Teilbetrag hat eine eigene Kategorie und Notiz. Speichern geht erst, wenn der ganze Betrag verteilt ist. Um die Aufteilung
+aufzuheben, entfernen Sie die Teilbeträge bis auf einen.
+
+### 5.3 Regeln
+
+**Zuordnung → Regeln**. Am einfachsten öffnen Sie eine Buchung und wählen **Regel daraus erstellen**.
+
+| Teil | Möglichkeiten |
+|---|---|
+| Wenn | Gegenseite, Text, Ausgabe oder Einnahme, Konto, Betrag, IBAN, Gläubiger-ID. Alles Angegebene muss zutreffen |
+| Dann | Kategorie, eigener Name, Umbuchung mit einem eigenen Konto |
+
+- Bei Gegenseite und Text trennen Sie mehrere Möglichkeiten mit Semikolon: `Markt; Bäckerei`. Groß- und Kleinschreibung
+  spielen keine Rolle.
+- **Testen** zeigt vor dem Speichern, welche vorhandenen Buchungen passen.
+- Neue und importierte Buchungen werden von oben nach unten geprüft, die **erste passende** Regel entscheidet.
+- Vorhandene Buchungen ändern sich nur, wenn Sie die Rückfrage bestätigen. Kategorien, die jemand von Hand vergeben hat,
+  und aufgeteilte Buchungen bleiben immer unverändert.
+- Eine Regel wirkt nur auf Konten, die die Person bearbeiten darf, die sie angelegt hat.
+
+### 5.4 Umbuchungen
+
+Eine Umbuchung verschiebt Geld zwischen eigenen Konten: Ausgleich der Kreditkarte, Sparrate, Geldautomat, Taschengeld. Sie
+zählt weder als Einnahme noch als Ausgabe, solange beide Konten in der Ansicht enthalten sind. Betrachten Sie nur eines
+der Konten, zählt sie dort ganz normal. Kontostände ändern sich durch das Verknüpfen nie.
+
+- **Automatisch:** Steht bei der Buchung die IBAN eines Ihrer Konten und passt genau eine Gegenbuchung, wird verknüpft.
+  Tragen Sie deshalb bei allen Konten die IBAN ein.
+- **Vorschläge** unter **Zuordnung → Umbuchungen**: gleicher Betrag, höchstens fünf Tage Abstand (Standardwert). Sie
+  entscheiden mit **Verknüpfen** oder **Keine Umbuchung**. Abgelehntes erscheint nicht wieder.
+- **Gegenbuchung erwartet:** Die andere Seite fehlt noch, etwa weil der Auszug erst später kommt. Sie wird beim Import von
+  selbst verknüpft.
+- **Von Hand:** Buchung öffnen und bei **Umbuchung mit** das andere Konto wählen. Für Konten ohne Auszug, zum Beispiel
+  Bargeld, legt die Anwendung die Gegenbuchung auf Wunsch an.
+- **Aufheben:** Buchung öffnen und „Keine Umbuchung“ wählen.
+
+**Beispiel easybank-Kreditkarte:** Legen Sie eine Regel an. Wenn die Gegenseite „easybank“ enthält und es eine Ausgabe ist,
+dann als Umbuchung mit der Kreditkarte führen. Die monatliche Abbuchung zählt danach nicht mehr zusätzlich zu den
+einzelnen Einkäufen. „Gegenbuchung anlegen“ lassen Sie aus, denn die Gutschrift steht in der Umsatzliste der Karte.
+
+**Beispiel Kreditrate:** Teilen Sie die Rate auf. Die Tilgung ist eine Umbuchung mit dem Darlehenskonto, die Zinsen
+erhalten die Kategorie „Kreditzinsen“.
+
+### 5.5 Kategorien pflegen
+
+**Zuordnung → Kategorien** (Ändern: Rolle Eltern). Kategorien haben zwei Ebenen und gelten für den ganzen Haushalt.
+
+- **Zusammenführen** überträgt alle Buchungen und Regeln auf eine andere Kategorie. Das lässt sich nicht rückgängig machen.
+- **Deaktivieren** nimmt eine Kategorie aus der Auswahl; bisherige Buchungen behalten sie.
+- **Löschen** geht nur, solange sie nirgends verwendet wird.
+
+## 6. Personen und Freigaben
 
 **Haushalt → Personen und Freigaben** (Rolle Eltern)
 
@@ -142,15 +210,17 @@ Wählen Sie je Person und Konto die Stufe. Die Änderung gilt sofort.
 |---|---|
 | Kein Zugriff | Das Konto ist für die Person nirgends erkennbar |
 | Sehen | Saldo, Umsätze, Kontodaten und importierte Dateien |
-| Bearbeiten | zusätzlich buchen und Auszüge importieren |
+| Bearbeiten | zusätzlich buchen, Auszüge importieren und Buchungen zuordnen |
 | Verwalten | zusätzlich Kontodaten ändern, archivieren und löschen |
 
 - **Eltern** sehen und verwalten alle Konten, auch künftige. Das lässt sich nur über die Rolle ändern.
 - **Mitlesen** erlaubt höchstens Sehen.
+- **Umbuchungen:** Sieht eine Person nur eines der beiden Konten, ist es für sie eine gewöhnliche Buchung. Taschengeld ist
+  beim Kind also eine Einnahme, ohne dass Ihr Konto erkennbar wird. Den Verwendungszweck der Bank sieht das Kind aber.
 - **„Was sieht …?“** zeigt genau die Kontenliste, die diese Person selbst sieht.
 - Dieselbe Einstellung finden Sie auf der Seite jedes Kontos unter „Wer sieht dieses Konto?“.
 
-## 6. Oberfläche und Einstellungen
+## 7. Oberfläche und Einstellungen
 
 - **Links** steht die Navigation, auf dem Smartphone hinter der Schaltfläche oben links. Der Reiter **sys** erscheint nur
   mit Verwaltungsrechten. Unten können Links zu anderen VAMIREO-Anwendungen stehen.
@@ -160,13 +230,13 @@ Wählen Sie je Person und Konto die Stufe. Die Änderung gilt sofort.
   bisherigen Codes werden dabei ungültig.
 - Alles ist mit der Tastatur bedienbar.
 
-## 7. Info und Handbuch
+## 8. Info und Handbuch
 
 Im Profilmenü unter **Info und Handbuch** stehen die installierte Version mit allen Änderungen und die Handbücher mit
 Suche und Druckansicht. Nach einem Update erhalten Sie einmal eine E-Mail mit den Neuerungen, wenn der E-Mail-Versand
 eingerichtet und Ihre Adresse hinterlegt ist.
 
-## 8. Als App installieren
+## 9. Als App installieren
 
 | Gerät | So geht es |
 |---|---|
@@ -177,7 +247,7 @@ eingerichtet und Ihre Adresse hinterlegt ist.
 Die App braucht eine Verbindung zum Server. Kontodaten werden nicht auf dem Gerät gespeichert. Die Installation wurde
 noch nicht auf allen Geräten geprüft.
 
-## 9. Sicherheit
+## 10. Sicherheit
 
 - Geben Sie Passwörter, Codes, PIN und TAN niemals weiter, auch nicht an die Administration.
 - Nutzen Sie die Anwendung im Heimnetz oder über VPN.

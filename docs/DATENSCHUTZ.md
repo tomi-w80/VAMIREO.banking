@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.2.0 |
+| Stand | 26.12.2026, Version 0.3.0 |
 | Einordnung | Verwaltung der eigenen Finanzen im Haushalt. Ob weitergehende Pflichten gelten, etwa bei anderer Nutzung, prüft der Betreiber. |
 
 ## 1. Grundsätze
@@ -23,6 +23,7 @@
 | Sitzungen, Anmeldeversuche | Zeitpunkte, Token, Benutzername und IP nur als Hash | `sessions`, `login_attempts` |
 | Konten | Bezeichnung, Bank, Inhaber, IBAN, letzte vier Kartenziffern, Saldo | `accounts` |
 | Umsätze | Datum, Betrag, Gegenseite mit IBAN, Verwendungszweck, eigene Namen und Notizen | `transactions` |
+| Zuordnung | Kategorien, Teilbeträge mit Notiz, Regeln mit Ersteller, Umbuchungen | `transaction_parts`, `categories`, `rules`, `transfers`, `transfer_rejections` |
 | Kontoauszüge | Originaldatei, gelesene Umsätze der Vorschau, Prüfsumme, wer und wann | Volume `documents`, `statement_imports`, `statement_import_rows` |
 | Freigaben | Person, Konto, Stufe | `account_access` |
 | E-Mails, Benachrichtigungen | Empfänger, Text, Status | `email_messages`, `notifications` |
