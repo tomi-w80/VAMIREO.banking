@@ -81,7 +81,7 @@ erDiagram
 | Tabelle | Inhalt | Regeln |
 |---|---|---|
 | `transactions` | Buchungstag, Wertstellung, Betrag, Gegenseite, Texte, Referenzen, Originalbetrag, letzte vier Kartenziffern; getrennt davon eigener Name und Notiz | `source` `manual` oder `import`; Originaldaten importierter Buchungen sind über die Schnittstelle nicht änderbar (B-I-32); Bankreferenz je Konto eindeutig; `manual_data` bewahrt die Handbuchung beim Zusammenführen |
-| `statement_imports` | Datei, Format, Prüfsumme, Zustand, Zuordnung, Ergebnis der Prüfung | `preview` → `applied` und zurück; PDF nur `filed` |
+| `statement_imports` | Datei, Format, Prüfsumme, Zustand, Zuordnung, Ergebnis der Prüfung | `preview` → `applied` und zurück; PDF ohne Leseprofil `filed` |
 | `statement_import_rows` | gelesene Umsätze mit Ergebnis des Abgleichs und Entscheidung | nur Arbeitsstand der Vorschau |
 | `import_profiles` | Spaltenzuordnung je Konto und Format | wird bei der Übernahme gespeichert |
 

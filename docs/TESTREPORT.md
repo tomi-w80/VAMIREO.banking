@@ -4,13 +4,13 @@ Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Da
 
 ## Version 0.2.0 – 26.12.2026
 
-Lokale Ergebnisse. Das Ergebnis der CI steht nach dem ersten Lauf hier.
+Lokale Ergebnisse. Das Ergebnis der CI steht nach dem Lauf hier.
 
 | Prüfung | Ergebnis |
 |---|---|
-| Backend: pytest mit PostgreSQL 17, ClamAV und Test-AD (AD, Windows-Anmeldung und E-Mail: **Simulation**) | 258 bestanden, keiner übersprungen |
-| davon Buchungen und Import (`test_transactions.py`), Dateien lesen (`test_statements.py`) | 25 und 35 bestanden |
-| ruff, ruff format, mypy (93 Dateien) | ohne Befund |
+| Backend: pytest mit PostgreSQL 17, ClamAV und Test-AD (AD, Windows-Anmeldung und E-Mail: **Simulation**) | 268 bestanden, keiner übersprungen |
+| davon Buchungen und Import (`test_transactions.py`), Dateien lesen (`test_statements.py`) | 27 und 43 bestanden |
+| ruff, ruff format, mypy (94 Dateien) | ohne Befund |
 | Migration von 0.1.0, `alembic check` | ohne Abweichung |
 | Oberfläche: ESLint, Prettier, TypeScript; Vitest | ohne Befund; 49 bestanden |
 | `npm audit`, `pip-audit` (Abhängigkeiten der Anwendung) | ohne Befund |
@@ -21,11 +21,14 @@ Lokale Ergebnisse. Das Ergebnis der CI steht nach dem ersten Lauf hier.
 
 Für den lokalen Browsertest gelten dieselben Einschränkungen beim Bau der Images wie in 0.1.0.
 
-**Abnahmetests:** AT-13 bestanden; AT-08 auch für Umsätze und Importe bestanden; AT-07 teilweise (Abweichung wird
-angezeigt und verlangt eine Bestätigung, geprüft mit CSV und CAMT, noch nicht mit PDF).
+**easybank:** Das Leseprofil wurde an einer Original-Transaktionsansicht des Auftraggebers geprüft (eine Seite, sechs
+Umsätze, alle Angaben vollständig). Die Datei ist nicht Teil des Repositorys; die automatischen Tests verwenden eine
+frei erfundene PDF-Datei im gleichen Aufbau.
 
-**Nicht ausgeführt:** AT-06 (keine Musterdateien der easybank; ihr Excel-Aufbau ist nur mit einer künstlichen Datei
-geprüft), echte Kontoauszüge anderer Banken, echte Bankabrufe, echtes Active Directory, Installation als App, OWASP ZAP.
+**Abnahmetests:** AT-07 und AT-13 bestanden; AT-08 auch für Umsätze und Importe bestanden; AT-06 teilweise (zwei
+Transaktionsansichten nacheinander ohne Dubletten, noch keine Monatsabrechnung).
+
+**Nicht ausgeführt:** Excel-Export und Monatsabrechnung der easybank an Originalen, mehrseitige Originale, echte Kontoauszüge anderer Banken, echte Bankabrufe, echtes Active Directory, Installation als App, OWASP ZAP.
 
 ## Version 0.1.0 – 26.12.2026
 

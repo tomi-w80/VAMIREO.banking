@@ -15,6 +15,7 @@ from zipfile import BadZipFile
 
 from openpyxl import load_workbook
 
+from app.domain import pdf_tables
 from app.domain.bank_statements import (
     CENT,
     MAX_ENTRIES,
@@ -70,9 +71,9 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     ),
     "counterparty_iban": ("kontonummeriban", "ibanzahlungsbeteiligter", "ibangegenkonto", "gegenkontoiban", "iban"),
     "counterparty_bic": ("bicswiftcode", "biczahlungsbeteiligter", "bicswiftcodezahlungsbeteiligter", "bic"),
-    "purpose": ("verwendungszweck", "verwendungszweck1", "vwz", "beschreibung", "text"),
+    "purpose": ("verwendungszweck", "verwendungszweck1", "vwz", "beschreibung", "details", "text"),
     "purpose2": ("verwendungszweck2",),
-    "booking_text": ("buchungstext", "umsatzart", "vorgang"),
+    "booking_text": ("buchungstext", "umsatzart", "vorgang", "typ"),
     "reference": ("referenznummer",),
     "end_to_end_id": ("kundenreferenzendtoend", "endtoendreferenz", "endezuendereferenz", "kundenreferenz"),
     "mandate_reference": ("mandatsreferenz",),
@@ -82,9 +83,13 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "original_amount": ("originalbetrag", "betraginfremdwaehrung", "fremdwaehrungsbetrag"),
     "card": ("kartennummer",),
 }  # fmt: skip
-_WEAK = {"name", "datum", "info", "status", "text", "wert", "soll", "haben", "buchung"}
+_WEAK = {"name", "datum", "info", "status", "text", "wert", "soll", "haben", "buchung", "typ", "details"}
 DEFAULT_PENDING = ("vorgemerkt", "vormerkung", "nicht gebucht", "pending")
 DATE_FORMATS = ("%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d", "%d/%m/%Y")
+
+
+class UnknownLayoutError(StatementFormatError):
+    """PDF ohne passendes Leseprofil."""
 
 
 @dataclass
@@ -181,7 +186,27 @@ def read_xlsx(data: bytes, sheet: str | None = None) -> Table:
         book.close()
 
 
+#: Pflichtspalten der „Transaktionsansicht“ der easybank (B-I-23), Schreibweise wie in ``norm_header``
+_EASYBANK_PDF = {"referenznummer", "buchungsdatum", "buchungsdatum2", "betrag", "beschreibung", "status", "details"}
+
+
+def read_pdf(data: bytes) -> Table:
+    """Einziges Leseprofil ist die „Transaktionsansicht“ der easybank; andere PDF werden nur abgelegt (B-I-24)."""
+    rows = pdf_tables.extract(data)
+    if not rows or not any(len(r) == 1 and norm_header(r[0]) == "transaktionsansicht" for r in rows[:5]):
+        raise UnknownLayoutError
+    found = {norm_header(h) for h in headers_of(list(rows[header_score(list(map(list, rows)))[0] - 1]))}
+    if not found >= _EASYBANK_PDF:
+        raise UnknownLayoutError(
+            "Die PDF-Datei sieht aus wie eine Transaktionsansicht der easybank, ihr Aufbau hat sich aber geändert. "
+            "Sie wurde nur abgelegt."
+        )
+    return Table([list(r) for r in rows])
+
+
 def read_table(kind: str, data: bytes, mapping: dict[str, Any]) -> Table:
+    if kind == "pdf":
+        return read_pdf(data)
     if kind == "xlsx":
         return read_xlsx(data, mapping.get("sheet") or None)
     return read_csv(data, mapping.get("delimiter") or None)
@@ -228,6 +253,13 @@ def suggest_columns(headers: list[str]) -> dict[str, str]:
             if name in normalized and normalized[name] not in columns.values():
                 columns[key] = normalized[name]
                 break
+    # Kreditkarte der easybank (B-I-41): zuerst Belegdatum, dann Buchungstag, beide als „Buchungsdatum“ überschrieben.
+    # „Beschreibung“ nennt den Händler, „Details“ dessen vollständige Angabe.
+    if "buchungsdatum2" in normalized and columns.get("booking_date") == normalized.get("buchungsdatum"):
+        columns["booking_date"], columns["value_date"] = normalized["buchungsdatum2"], normalized["buchungsdatum"]
+    if columns.get("purpose") == normalized.get("beschreibung", "") and "details" in normalized:
+        columns.setdefault("counterparty_name", normalized["beschreibung"])
+        columns["purpose"] = normalized["details"]
     if "amount" in columns:
         columns.pop("debit", None)
         columns.pop("credit", None)
@@ -274,7 +306,9 @@ def _reference(cell: Cell) -> str | None:
         return None
     if isinstance(cell, str) and re.fullmatch(r"\s*\d+([.,]\d+)?E\+?\d+\s*", cell, re.I):
         return None
-    return clean(text(cell), 140)
+    value = text(cell)
+    # Lange Nummern bricht das PDF in schmalen Spalten um
+    return clean("".join(value.split()) if re.fullmatch(r"[\d\s]+", value) else value, 140)
 
 
 def _last4(value: str) -> str | None:
@@ -343,7 +377,41 @@ def parse_table(kind: str, data: bytes, mapping: dict[str, Any]) -> TableResult:
         result.warnings.append("Bitte mindestens die Spalten für Buchungstag und Betrag zuordnen.")
         return result
     _read_rows(result, table.rows, index)
+    _read_preamble(result, table.rows[: header_row - 1])
     return result
+
+
+_MONTHS = ("jan", "feb", "mae", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez")
+
+
+def _written_date(cell: Cell) -> date | None:
+    """Auch „26 Dez 26“ und „3. März 2026“."""
+    m = re.fullmatch(r"(\d{1,2})\.? ([a-zäA-ZÄ]{3,9})\.? (\d{4}|\d{2})", " ".join(text(cell).split()))
+    if not m or norm_header(m[2])[:3] not in (*_MONTHS, "mrz"):
+        return _parse_date(cell, "auto")
+    month = 3 if norm_header(m[2]) == "mrz" else _MONTHS.index(norm_header(m[2])[:3]) + 1
+    try:
+        return date(int(m[3]) + (2000 if len(m[3]) == 2 else 0), month, int(m[1]))
+    except ValueError:
+        return None
+
+
+def _read_preamble(result: TableResult, rows: list[list[Cell]]) -> None:
+    """Angaben über der Tabelle: IBAN des Kontos und bei Kreditkarten der Kontostand (B-I-47)."""
+    info: dict[str, Cell] = {}
+    for row in rows:
+        cells = [c for c in row if text(c)]
+        if len(cells) == 2:
+            info.setdefault(norm_header(text(cells[0])), cells[1])
+    stmt = result.statements[0]
+    stmt.account_iban = stmt.account_iban or iban_or_none(text(info.get("iban", "")))
+    limit, available = (parse_amount(info.get(k, "")) for k in ("kreditrahmen", "verfuegungsrahmen"))
+    day = _written_date(info.get("stand", ""))
+    if limit is not None and available is not None and day:
+        # Vorgemerkte Umsätze mindern den Verfügungsrahmen, sind aber noch nicht gebucht
+        pending = sum((e.amount for e in result.entries if e.pending and e.amount), Decimal(0))
+        stmt.closing_balance, stmt.closing_date = available - limit - pending, day
+        stmt.closing_derived = True
 
 
 def _read_rows(result: TableResult, rows: list[list[Cell]], index: dict[str, int]) -> None:
@@ -362,7 +430,8 @@ def _read_rows(result: TableResult, rows: list[list[Cell]], index: dict[str, int
         return clean(text(cell(row, key)), limit)
 
     for line_no, row in enumerate(rows[m["header_row"] :], start=m["header_row"] + 1):
-        if not any(text(c) for c in row):
+        # Leere Zeilen und die auf jeder Seite wiederholte Kopfzeile überspringen
+        if not any(text(c) for c in row) or row == rows[m["header_row"] - 1]:
             continue
         if len(result.entries) >= MAX_ENTRIES:
             raise StatementFormatError(f"Die Datei enthält mehr als {MAX_ENTRIES} Umsätze; bitte aufteilen.")
@@ -392,6 +461,8 @@ def _read_rows(result: TableResult, rows: list[list[Cell]], index: dict[str, int
         e.end_to_end_id = e2e if e2e and e2e.upper() != "NOTPROVIDED" else None
         e.mandate_reference = value(row, "mandate_reference")
         e.original_amount = value(row, "original_amount", 40)
+        if amount is not None and parse_amount(e.original_amount or "", dec) == amount:
+            e.original_amount = None  # derselbe Betrag in Euro
         e.card_last4 = _last4(text(cell(row, "card")))
         status = (value(row, "status") or "").casefold()
         e.pending = any(v in status for v in pending_values)

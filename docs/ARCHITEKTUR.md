@@ -77,7 +77,8 @@ backend/app/
 ├── authn/               Anmeldung, Sitzungen, CSRF
 ├── authz/               Rechtekatalog, Principal, Sichtbarkeit der Konten (accounts.py)
 ├── domain/              reine Fachfunktionen ohne Datenbank: iban.py, statement_files.py (Dateityp),
-│                        bank_statements.py (CAMT, MT940), statement_tables.py (CSV, Excel)
+│                        bank_statements.py (CAMT, MT940), statement_tables.py (CSV, Excel, easybank-PDF),
+│                        pdf_tables.py (PDF-Tabellen, eigener Prozess)
 ├── services/            Anwendungslogik: accounts, transactions, imports, files (Ablage), outbox (queue_mail), organization, settings, ldap …
 ├── models/              SQLAlchemy-Modelle (siehe DATENMODELL.md)
 ├── workers/             Celery-Aufgaben und Zeitplan
@@ -86,7 +87,7 @@ backend/app/
 
 - **Rechteprüfung:** Jeder interne Endpunkt hängt an `require(...)` aus `app/authz`; `tests/api/test_policy_coverage.py` schlägt fehl, wenn ein Endpunkt ohne Prüfung hinzukommt.
 - **Sichtbarkeit der Konten:** Alle Zugriffe laufen über `visible_accounts` und `account_or_404` in `app/authz/accounts.py`. Dort werden Rolle und Freigabe zusammengeführt; nicht sichtbare Konten liefern dieselbe Antwort wie nicht vorhandene (B-R-06). Umsätze und Importe bauen auf derselben Abfrage auf, spätere Auswertungen und Exporte ebenso.
-- **Dateiimport:** Typ nach Inhalt erkennen → Virenprüfung im Arbeitsspeicher → lesen → Vorschau in der Datenbank, Datei verschlüsselt ablegen. Eine Datei mit Virenfund wird **abgewiesen und nicht aufbewahrt**; eine Quarantäne entfällt deshalb. XML ohne DTD und Entitäten (`defusedxml`), Excel nur Werte, ZIP und Tabellen mit Größengrenzen.
+- **Dateiimport:** Typ nach Inhalt erkennen → Virenprüfung im Arbeitsspeicher → lesen → Vorschau in der Datenbank, Datei verschlüsselt ablegen. Eine Datei mit Virenfund wird **abgewiesen und nicht aufbewahrt**; eine Quarantäne entfällt deshalb. XML ohne DTD und Entitäten (`defusedxml`), Excel nur Werte, ZIP und Tabellen mit Größengrenzen. PDF liest ein eigener Prozess ohne Umgebungsvariablen, mit höchstens 40 Sekunden, 512 MB und 200 Seiten.
 - **Anmeldung:** Eine Sitzung durchläuft Stufen (Code eingeben → Passwort ändern → Zwei-Faktor einrichten → vollständig). Vor der letzten Stufe liefert der Server keine Rechte und keine Daten (B-X-02).
 - **E-Mail:** transaktionale Outbox (`email_messages`); fachliche Module rufen nur `queue_mail(template_key, recipient, context, related, idempotency_key)` auf (TA-M04).
 

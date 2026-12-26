@@ -3,6 +3,7 @@
  * VAMIREO-Anwendungen, Benachrichtigungen und Barrierefreiheit (axe). Nur fiktive Daten.
  */
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { axe, watchProblems } from "./helpers";
 import { totp } from "./totp";
@@ -387,6 +388,18 @@ test("Unbekannte Spalten zuordnen, PDF ablegen, falsche Datei ablehnen (B-I-10, 
   ]);
   await expect(page.getByRole("alert")).toContainText("bild.png");
   await expect(page.getByRole("link", { name: "auszug.pdf" })).toBeVisible();
+  await expect(page.locator(".import-list li")).toHaveCount(3);
+
+  // Transaktionsansicht der easybank als PDF (frei erfunden, erzeugt aus backend/tests/statements)
+  await page
+    .getByLabel("Dateien", { exact: true })
+    .setInputFiles(fileURLToPath(new URL("../fixtures/easybank-fiktiv.pdf", import.meta.url)));
+  await expect(page.locator(".import-rows > li")).toHaveCount(3);
+  await expect(page.locator(".import-rows > li").last()).toContainText("-1.019,99");
+  await expect(page.locator("main")).toContainText("3 Umsätze liegen nicht nach dem Anfangssaldo");
+  await axe(page, "Vorschau easybank-PDF");
+  await page.getByRole("button", { name: "Verwerfen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bestätigen" }).click();
   await expect(page.locator(".import-list li")).toHaveCount(3);
 });
 

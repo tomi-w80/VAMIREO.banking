@@ -95,7 +95,7 @@ export function ImportDetailPage() {
           {t}
         </Alert>
       ))}
-      {imp.status === "preview" &&
+      {imp.status !== "applied" &&
         imp.warnings.map((t) => (
           <Alert key={t} kind="warn">
             {t}
@@ -104,8 +104,8 @@ export function ImportDetailPage() {
 
       {imp.status === "filed" && (
         <Alert>
-          Das PDF ist beim Konto abgelegt. Seine Umsätze werden nicht ausgelesen; bitte erfassen Sie sie von
-          Hand oder importieren Sie zusätzlich die CSV- oder Excel-Datei.
+          Das PDF ist beim Konto abgelegt. Seine Umsätze lassen sich nicht auslesen; bitte erfassen Sie sie
+          von Hand oder importieren Sie zusätzlich die CSV- oder Excel-Datei.
         </Alert>
       )}
 
@@ -264,10 +264,12 @@ function Totals({ imp }: { imp: ImportDetail }) {
           <dd>
             <Money value={b.computed} />{" "}
             {b.ok ? (
-              <span className="badge ok">stimmt mit der Datei überein</span>
+              <span className="badge ok">
+                {b.derived ? "stimmt mit dem Verfügungsrahmen überein" : "stimmt mit der Datei überein"}
+              </span>
             ) : (
               <span className="badge err">
-                laut Datei <Money value={b.file} />
+                {b.derived ? "laut Verfügungsrahmen" : "laut Datei"} <Money value={b.file} />
               </span>
             )}
           </dd>

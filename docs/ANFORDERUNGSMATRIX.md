@@ -10,7 +10,7 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 
 ## 1. Fachliche Anforderungen
 
-61 offen, 16 teilweise, 8 umgesetzt, 26 umgesetzt, getestet.
+57 offen, 16 teilweise, 8 umgesetzt, 30 umgesetzt, getestet.
 
 | ID | Anforderung | Stufe | Umsetzung | Nachweis | Status |
 |---|---|---|---|---|---|
@@ -58,18 +58,18 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-F-15 | Simulationsadapter für Entwicklung und CI, überall als „Simulation“ gekennzeichnet. | MUSS | Phase 0.4 | – | offen |
 | B-F-16 | Elektronische Kontoauszüge als PDF abrufen, soweit die Bank das über FinTS anbietet, und am Konto ablegen. | SOLL | Phase 0.4 | – | offen |
 | B-I-01 | Ablauf: Datei wählen → Konto und Format erkennen → Vorschau mit neuen, bereits vorhandenen und fehlerhaften … | MUSS | Vorschau vor jeder Übernahme, mehrere Dateien, Konto anhand der IBAN | test_import_detects_account_and_books_only_after_confirmation; E2E | umgesetzt, getestet |
-| B-I-02 | Formate: PDF, CSV, Excel (XLSX), CAMT (052/053, auch als ZIP) und MT940. Aus Excel-Dateien werden nur Werte … | MUSS | CSV, XLSX, CAMT, ZIP, MT940; PDF nur als Ablage, Auslesen mit 0.2.1 | test_statements.py | teilweise |
-| B-I-03 | Dubletten werden auch bei überlappenden Zeiträumen erkannt und zwischen Abruf, CSV, PDF und Handbuchung. … | MUSS | Referenz, Fingerabdruck, Tag und Betrag, Handbuchung; Abruf ab 0.4, PDF ab 0.2.1 | test_second_import_with_overlap_creates_no_duplicates, test_two_equal_bookings_on_one_day_are_both_kept | teilweise |
+| B-I-02 | Formate: PDF, CSV, Excel (XLSX), CAMT (052/053, auch als ZIP) und MT940. Aus Excel-Dateien werden nur Werte … | MUSS | CSV, XLSX, CAMT, ZIP, MT940, PDF mit Leseprofil | test_statements.py | umgesetzt, getestet |
+| B-I-03 | Dubletten werden auch bei überlappenden Zeiträumen erkannt und zwischen Abruf, CSV, PDF und Handbuchung. … | MUSS | Referenz, Fingerabdruck, Tag und Betrag, Handbuchung; Abruf ab 0.4 | test_second_import_with_overlap_creates_no_duplicates, test_two_equal_bookings_on_one_day_are_both_kept, test_easybank_pdf_from_upload_to_balance | teilweise |
 | B-I-04 | Originaldatei unverändert und verschlüsselt ablegen, mit Prüfsumme, Zeitpunkt und Person. Jede importierte … | MUSS | AES-256-GCM, SHA-256, Verweis je Buchung, ClamAV | test_import_detects_account_and_books_only_after_confirmation, test_infected_file_is_rejected | umgesetzt, getestet |
 | B-I-05 | Ein Import lässt sich als Ganzes zurücknehmen. Wurden Buchungen inzwischen kategorisiert, geteilt oder … | MUSS | Rücknahme mit Angabe der Folgen; Kategorien und Teilungen ab 0.3 | test_manual_booking_is_merged_and_restored_on_revert, test_own_data_only_on_imported_bookings; E2E | umgesetzt, getestet |
 | B-I-06 | Überwachter Ordner auf dem Server je Konto: Eine abgelegte Datei wird eingelesen und als Aufgabe zur Prüfung … | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
 | B-I-07 | Erinnerung, wenn für ein Offline-Konto der erwartete monatliche Auszug fehlt. | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
 | B-I-10 | Importprofil je Bank: Trennzeichen bzw. Tabellenblatt, Zeichensatz, Kopfzeile, Datums- und Zahlenformat, … | MUSS | Vorschlag, Zuordnung, Format, Vorzeichenregel | test_statements.py, test_mapping_is_remembered_and_changed_layout_stops_the_import; E2E | umgesetzt, getestet |
 | B-I-11 | Profile werden gespeichert und beim nächsten Import automatisch erkannt. Ändert die Bank ihr Format, bricht … | MUSS | je Konto und Format gespeichert | test_mapping_is_remembered_and_changed_layout_stops_the_import | umgesetzt, getestet |
-| B-I-20 | PDF-Kontoauszüge mit Textebene über ein Leseprofil je Bank und Layout auswerten: Auszugsnummer, Zeitraum, … | MUSS | Phase 0.2.1, wartet auf Musterdateien | – | offen |
-| B-I-21 | Kontrollrechnung: Anfangssaldo + Umsätze = Endsaldo. Geht sie nicht auf, wird die Abweichung angezeigt und … | MUSS | Salden aus CAMT und MT940, Abweichung nur mit Bestätigung; PDF mit 0.2.1 | test_unreadable_rows_and_wrong_balances_need_confirmation | teilweise |
-| B-I-22 | Erkannte Umsätze sind in der Vorschau neben dem PDF korrigierbar. Korrekturen sind gekennzeichnet. | MUSS | Phase 0.2.1 | – | offen |
-| B-I-23 | Erstes Profil: Kreditkarte der easybank Deutschland (Abschnitt 6.5). | MUSS | Phase 0.2.1, wartet auf Musterdateien | – | offen |
+| B-I-20 | PDF-Kontoauszüge mit Textebene über ein Leseprofil je Bank und Layout auswerten: Auszugsnummer, Zeitraum, … | MUSS | Leseprofil „Transaktionsansicht“ mit mehrzeiligen Texten und mehreren Seiten; Auszüge mit Anfangssaldo und Nummer offen | test_easybank_pdf_is_read_completely | teilweise |
+| B-I-21 | Kontrollrechnung: Anfangssaldo + Umsätze = Endsaldo. Geht sie nicht auf, wird die Abweichung angezeigt und … | MUSS | Salden aus CAMT, MT940 und easybank; Abweichung nur mit Bestätigung | test_unreadable_rows_and_wrong_balances_need_confirmation, test_easybank_pdf_from_upload_to_balance | umgesetzt, getestet |
+| B-I-22 | Erkannte Umsätze sind in der Vorschau neben dem PDF korrigierbar. Korrekturen sind gekennzeichnet. | MUSS | spätere Korrekturversion; Unlesbares wird angezeigt und nicht übernommen | test_nothing_in_a_pdf_is_lost_silently | offen |
+| B-I-23 | Erstes Profil: Kreditkarte der easybank Deutschland (Abschnitt 6.5). | MUSS | Transaktionsansicht als PDF, am Original des Auftraggebers geprüft; Monatsabrechnung offen | test_easybank_pdf_from_upload_to_balance; E2E | teilweise |
 | B-I-24 | Ein PDF ohne passendes Profil kann trotzdem als Auszug am Konto abgelegt und von Hand gebucht werden. | MUSS | Ablage am Konto, Handbuchung | test_pdf_without_profile_is_filed; E2E | umgesetzt, getestet |
 | B-I-25 | Texterkennung für eingescannte Auszüge, lokal auf dem Server. | KANN | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
 | B-I-30 | In Offline-Konten Buchungen anlegen, ändern und löschen: Datum, Betrag, Einnahme/Ausgabe/Umbuchung, … | MUSS | Erfassen, Ändern, Löschen mit Vorschlägen; Kategorie und Umbuchung mit 0.3 | test_manual_bookings_change_the_balance; E2E | teilweise |
@@ -77,14 +77,14 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-I-32 | Abgerufene und importierte Umsätze behalten ihre Originaldaten. Änderbar sind nur eigene Angaben wie … | MUSS | nur eigener Name und Notiz änderbar | test_own_data_only_on_imported_bookings | umgesetzt, getestet |
 | B-I-33 | Wiederkehrende Buchungen als Vorlage mit Intervall, zum Beispiel Taschengeld in bar. | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
 | B-I-34 | Bestandsabgleich für Bargeld: gezählten Betrag eingeben, Differenz als eigene, gekennzeichnete Buchung … | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
-| B-I-40 | Umsatzexport (Excel oder CSV) und Monatsabrechnung (PDF) desselben Zeitraums führen zum gleichen Ergebnis … | MUSS | Phase 0.2.1, wartet auf Musterdateien | – | offen |
-| B-I-41 | Bedeutung der beiden Spalten „Buchungsdatum“ anhand der Musterdateien festlegen (Belegdatum und Buchungstag) … | MUSS | beide Werte gespeichert; Bedeutung vorläufig, bis Musterdateien vorliegen | test_easybank_excel_layout (künstliche Datei) | teilweise |
+| B-I-40 | Umsatzexport (Excel oder CSV) und Monatsabrechnung (PDF) desselben Zeitraums führen zum gleichen Ergebnis … | MUSS | Transaktionsansicht umgesetzt; Monatsabrechnung wartet auf Musterdatei | test_easybank_pdf_from_upload_to_balance | teilweise |
+| B-I-41 | Bedeutung der beiden Spalten „Buchungsdatum“ anhand der Musterdateien festlegen (Belegdatum und Buchungstag) … | MUSS | erstes Datum Beleg, zweites Buchungstag; beide gespeichert | test_easybank_pdf_is_read_completely, test_easybank_excel_layout | umgesetzt, getestet |
 | B-I-42 | Referenznummern, die Excel als Zahl gespeichert und dadurch gekürzt hat, gelten nicht als eindeutig; dann … | MUSS | gekürzte Nummern gelten nicht als Referenz | test_easybank_excel_layout, test_credit_card_excel | umgesetzt, getestet |
 | B-I-43 | Umsätze mit Status „vorgemerkt“ werden wie in B-F-12 behandelt. | MUSS | gekennzeichnet, nicht gebucht; Kategorien ab 0.3 | test_credit_card_excel | umgesetzt, getestet |
 | B-I-44 | Bei Fremdwährung zählt der Euro-Betrag; der Originalbetrag bleibt als Information sichtbar. | MUSS | Euro-Betrag zählt, Originalbetrag sichtbar | test_easybank_excel_layout | umgesetzt, getestet |
 | B-I-45 | Mehrere Karten in einer Datei gehören zum selben Konto. Gespeichert werden je Umsatz höchstens die letzten … | MUSS | nur letzte vier Stellen, auch in Texten | test_easybank_excel_layout, test_full_card_numbers_are_never_kept | umgesetzt, getestet |
 | B-I-46 | Der Einzug der Abrechnung vom Girokonto wird als Umbuchung erkannt (Abschnitt 7), damit die Kartenumsätze … | MUSS | Phase 0.3 (Umbuchungen) | – | offen |
-| B-I-47 | Saldenkontrolle mit den Angaben der Datei; enthält der Verfügungsrahmen vorgemerkte Umsätze, werden diese … | MUSS | Phase 0.2.1, wartet auf Musterdateien | – | offen |
+| B-I-47 | Saldenkontrolle mit den Angaben der Datei; enthält der Verfügungsrahmen vorgemerkte Umsätze, werden diese … | MUSS | Verfügungsrahmen minus Kreditrahmen, vorgemerkte herausgerechnet | test_pending_bookings_are_taken_out_of_the_available_credit, test_credit_card_excel | umgesetzt, getestet |
 | B-I-48 | Für die Tests im Repository werden künstliche Dateien mit gleichem Aufbau erstellt; Musterdateien des … | MUSS | `backend/tests/statements`, frei erfunden | Review | umgesetzt |
 | B-U-01 | Beide Seiten bleiben als eigene Buchungen auf ihren Konten erhalten und werden verknüpft. Salden ändern sich … | MUSS | Phase 0.3 | – | offen |
 | B-U-02 | Automatische Erkennung anhand von entgegengesetzt gleichem Betrag, eigener IBAN der Gegenseite, Datum im … | MUSS | Phase 0.3 | – | offen |

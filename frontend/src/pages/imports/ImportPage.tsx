@@ -68,8 +68,9 @@ export function ImportPage() {
       ) : (
         <section className="card" aria-label="Dateien wählen">
           <p className="muted">
-            CSV, Excel (XLSX), CAMT (auch als ZIP) und MT940, je Datei bis 10 MB. PDF-Auszüge werden beim
-            Konto abgelegt, ihre Umsätze aber noch nicht ausgelesen. Sie sehen immer zuerst eine Vorschau.
+            CSV, Excel (XLSX), CAMT (auch als ZIP) und MT940, je Datei bis 10 MB. Als PDF wird die
+            „Transaktionsansicht“ der easybank-Kreditkarte gelesen; andere PDF-Auszüge werden nur beim Konto
+            abgelegt. Sie sehen immer zuerst eine Vorschau.
           </p>
           <SelectField
             label="Konto"

@@ -40,6 +40,7 @@ from app.services import audit, files
 from app.services.transactions import require_active
 
 ZERO = Decimal("0.00")
+#: Formate mit Spaltenzuordnung durch die Person
 TABLES = ("csv", "xlsx")
 #: So viele Tage dürfen manuelle Buchung und Umsatz der Bank auseinanderliegen (B-I-31)
 MATCH_DAYS = 5
@@ -87,9 +88,11 @@ def _touch(imp: StatementImport) -> None:
 
 def _parse(kind: str, data: bytes, own_iban: str | None, mapping: dict[str, Any] | None) -> bs.ParseResult:
     try:
-        if kind in TABLES:
+        if kind in (*TABLES, "pdf"):
             return statement_tables.parse_table(kind, data, mapping or {})
         return bs.parse(data, kind, own_iban=own_iban)
+    except statement_tables.UnknownLayoutError:
+        raise
     except bs.StatementFormatError as exc:
         raise bad_request(str(exc), code="unreadable") from None
 
@@ -239,7 +242,7 @@ def _analyze(db: Session, imp: StatementImport, account: Account, result: bs.Par
     errors, warnings = _account_problems(account, result.statements)
     summary: dict[str, Any] = {"needs_mapping": False, "headers": [], "sheets": []}
     if isinstance(result, statement_tables.TableResult):
-        imp.mapping = result.mapping
+        imp.mapping = result.mapping if imp.format in TABLES else None
         summary.update(needs_mapping=result.needs_mapping, headers=result.headers, sheets=result.sheets)
         if result.needs_mapping:
             warnings = []
@@ -310,15 +313,19 @@ def upload(
         raise bad_request(str(exc), code="unreadable") from None
     files.check_virus(data)
     result: bs.ParseResult | None = None
-    if kind == "pdf":
+    notes: list[str] = []
+    try:
+        result = _parse(kind, data, account.iban if account else None, None)
+    except statement_tables.UnknownLayoutError as exc:
+        # PDF ohne Leseprofil: nur ablegen (B-I-24)
+        notes = [str(exc)] if str(exc) else []
         if account is None:
             raise bad_request(
                 "Bei PDF-Dateien wählen Sie bitte das Konto aus.",
                 {"account_id": "Bitte Konto wählen"},
                 code="account_unknown",
-            )
+            ) from None
     else:
-        result = _parse(kind, data, account.iban if account else None, None)
         account = account or _detect_account(db, principal, result)
         if kind in TABLES:
             profile = db.get(ImportProfile, (account.id, kind))
@@ -335,7 +342,7 @@ def upload(
         file_name=_file_name(file_name),
         file_sha256=hashlib.sha256(data).hexdigest(),
         file_size=len(data),
-        summary={},
+        summary={"warnings": notes},
         created_by=principal.user.id,
     )
     db.add(imp)
@@ -503,7 +510,9 @@ def _balance(
         extra = ZERO
     computed = account.opening_balance + (db.scalar(stmt) or ZERO) + extra
     in_file = Decimal(last["closing_balance"])
-    return BalanceCheck(date=day, file=in_file, computed=computed, ok=computed == in_file)
+    return BalanceCheck(
+        date=day, file=in_file, computed=computed, ok=computed == in_file, derived=bool(last.get("closing_derived"))
+    )
 
 
 def _problems(db: Session, imp: StatementImport, account: Account, rows: list[StatementImportRow]) -> list[str]:

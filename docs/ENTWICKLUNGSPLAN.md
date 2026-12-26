@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Aktueller Projektstatus | Phase 0.2 (Buchungen, Dateiimport) umgesetzt, ohne PDF-Leseprofil; **nicht produktionsbereit** |
+| Aktueller Projektstatus | Phase 0.2 (Buchungen, Dateiimport) umgesetzt; **nicht produktionsbereit** |
 | Stand | 26.12.2026, Version 0.2.0 |
 | Grundlage | Pflichtenheft Abschnitt 14 |
 
@@ -11,8 +11,8 @@
 | Version | Inhalt | Voraussetzung | Stand |
 |---|---|---|---|
 | 0.1.x | Grundausstattung, Personen und Kontenfreigaben, Konten, ADR Bankanbindung | Pflichtenheft | umgesetzt |
-| 0.2.0 | Offline-Konten: manuelle Buchungen, Import von CSV, Excel, CAMT und MT940, Ablage von PDF | – | umgesetzt |
-| 0.2.1 | PDF-Leseprofil und geprüfter Excel-Export der easybank-Kreditkarte | Musterdateien (OE-02) | offen |
+| 0.2.0 | Offline-Konten: manuelle Buchungen, Import von CSV, Excel, CAMT, MT940 und der easybank-Transaktionsansicht (PDF), Ablage anderer PDF | – | umgesetzt |
+| 0.2.x | Monatsabrechnung (PDF) und Excel-Export der easybank-Kreditkarte an Originalen | Musterdateien (OE-02) | offen |
 | 0.3.x | Kategorien, Aufteilung, Regeln, Umbuchungen | – | offen |
 | 0.4.x | FinTS: Harzer Volksbank, danach Postbank | Produktnummer (OE-03), Freigabe Echttest | offen |
 | 0.5.x | Auswertungen, Export, Budgets, Benachrichtigungen | – | offen |
@@ -22,8 +22,10 @@
 
 ## 2. In 0.2.0 noch nicht enthalten
 
-- **PDF auslesen (B-I-20, B-I-22, B-I-23) und easybank geprüft (B-I-40, B-I-41, B-I-47):** wartet auf Musterdateien. Der
-  Excel-Export der easybank ist nur mit einer künstlichen Datei nach der Beschreibung im Pflichtenheft getestet.
+- **Monatsabrechnung und Excel-Export der easybank (B-I-40):** wartet auf Musterdateien. Der Excel-Export ist nur mit
+  einer künstlichen Datei getestet. Ob die Transaktionsansicht über mehrere Seiten gleich aufgebaut ist, zeigt erst ein
+  längeres Original; Unlesbares fällt in der Vorschau auf.
+- **Umsätze in der Vorschau korrigieren (B-I-22):** Unlesbare Zeilen sind bis dahin von Hand zu buchen.
 - **SOLL-Punkte des Imports:** überwachter Ordner (B-I-06), Erinnerung an fehlende Auszüge (B-I-07), Vorlagen für
   wiederkehrende Buchungen (B-I-33), Kassensturz (B-I-34).
 - **Filter nach Kategorie, Betragsspanne und Umbuchung (B-UI-04):** mit 0.3.

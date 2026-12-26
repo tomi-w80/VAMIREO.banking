@@ -91,19 +91,20 @@ scripts/check-parallel.sh -f compose.yaml -f compose.test.yaml
 
 | Bereich | Tests | Anforderungen |
 |---|---|---|
-| Dateien lesen und schädliche Dateien abweisen | `tests/unit/test_statements.py` | B-I-02, B-I-10, B-I-41 bis B-I-45, TA-X02 |
-| Buchungen, Abgleich, Übernahme, Rücknahme, Rechte | `tests/api/test_transactions.py` | B-I-01 bis B-I-05, B-I-11, B-I-21, B-I-24, B-I-30 bis B-I-32, B-M-02, AT-08, AT-13, Teil von AT-07 |
+| Dateien lesen und schädliche Dateien abweisen | `tests/unit/test_statements.py` | B-I-02, B-I-10, B-I-20, B-I-23, B-I-41 bis B-I-45, B-I-47, TA-X02 |
+| Buchungen, Abgleich, Übernahme, Rücknahme, Rechte | `tests/api/test_transactions.py` | B-I-01 bis B-I-05, B-I-11, B-I-21, B-I-24, B-I-30 bis B-I-32, B-M-02, AT-07, AT-08, AT-13, Teil von AT-06 |
 | Virenprüfung mit EICAR und ohne Scanner | `test_infected_file_is_rejected`, `test_scanner_unavailable_stores_nothing` | B-I-04, TA-X02 |
 | Ende-zu-Ende mit axe, dunkel und 360 px | `e2e/tests/grundausstattung.spec.ts` | B-I-01, B-I-05, B-I-10, B-I-24, B-I-31 |
 
 Die übrigen API-Tests zum Import nehmen das Ergebnis des Virenscanners als „sauber“ an. Künstliche Auszüge stehen in
-`backend/tests/statements`; der Aufbau der easybank-Datei folgt dem Pflichtenheft und ist nicht an einem Original geprüft.
+`backend/tests/statements`; die easybank-PDF ist einem
+Original des Auftraggebers nachgebildet, die Excel-Datei nur der Beschreibung im Pflichtenheft.
 
 ## 6. Spätere Phasen
 
 | Phase | Tests |
 |---|---|
-| 0.2.1 | AT-06, AT-07 mit PDF |
+| 0.2.x | AT-06 vollständig |
 | 0.3 | AT-10, AT-11, AT-12, AT-14 |
 | 0.4 | AT-03, AT-04, AT-05, AT-18 mit Simulation; AT-01 und AT-02 echt durch den Auftraggeber |
 | 0.9 | AT-16 vollständig, OWASP ZAP, Gerätetests |

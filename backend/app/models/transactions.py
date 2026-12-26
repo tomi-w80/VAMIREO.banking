@@ -76,7 +76,7 @@ class StatementImport(Base):
     __table_args__ = (
         CheckConstraint(check_in("format", IMPORT_FORMATS), name="format"),
         CheckConstraint(check_in("status", IMPORT_STATUS), name="status"),
-        CheckConstraint("(format = 'pdf') = (status = 'filed')", name="pdf_filed"),
+        CheckConstraint("status <> 'filed' OR format = 'pdf'", name="filed_only_pdf"),
         Index("ix_statement_imports_account_id", "account_id"),
     )
     id: Mapped[uuid.UUID] = uuid_pk()

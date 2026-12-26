@@ -102,6 +102,7 @@ class Statement:
     opening_date: date | None = None
     closing_balance: Decimal | None = None
     closing_date: date | None = None
+    closing_derived: bool = False  # aus Kreditrahmen und Verfügungsrahmen berechnet statt ausgewiesen
     entry_sum: Decimal = Decimal("0.00")  # Summe der gebuchten Umsätze dieses Auszugs
     entry_count: int = 0
 
@@ -127,6 +128,7 @@ class Statement:
             "opening_date": d(self.opening_date),
             "closing_balance": m(self.closing_balance),
             "closing_date": d(self.closing_date),
+            "closing_derived": self.closing_derived,
             "entry_sum": str(self.entry_sum),
             "entry_count": self.entry_count,
             "balance_ok": self.balance_ok,

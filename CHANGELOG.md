@@ -15,7 +15,8 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
   der Bank zusammengeführt, und jeder Import lässt sich als Ganzes zurücknehmen.
 - Kontrolle des Kontostands gegen den Endsaldo der Datei. Abweichungen und unlesbare Zeilen sind vor der Übernahme
   ausdrücklich zu bestätigen.
-- PDF-Auszüge lassen sich beim Konto ablegen. Ihre Umsätze werden noch nicht ausgelesen.
+- easybank-Kreditkarte: Die „Transaktionsansicht“ aus dem Online-Banking wird als PDF gelesen. Der Kontostand wird mit
+  Kreditrahmen und Verfügungsrahmen abgeglichen. Andere PDF-Auszüge lassen sich beim Konto ablegen.
 
 ### Geändert
 
@@ -27,6 +28,7 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
 - Jede Importdatei wird vor dem Speichern auf Viren geprüft und verschlüsselt abgelegt. Ist der Virenscanner nicht
   erreichbar, wird keine Datei angenommen.
+- PDF-Dateien werden in einem eigenen Prozess mit begrenzter Zeit und begrenztem Speicher gelesen.
 - Dateien mit Makros oder eingebetteten Definitionen werden abgelehnt, vollständige Kartennummern in Texten gekürzt.
 
 ## [0.1.0] – 2026-12-26

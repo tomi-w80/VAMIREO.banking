@@ -86,7 +86,8 @@ in der Liste ersetzt, und eine **Notiz** ergänzen.
 |---|---|
 | CSV, Excel (XLSX) | Spalten werden vorgeschlagen und lassen sich zuordnen |
 | CAMT (auch ZIP), MT940 | werden ohne Zuordnung gelesen |
-| PDF | wird nur beim Konto **abgelegt**; Umsätze bitte von Hand buchen oder zusätzlich CSV/Excel importieren |
+| PDF der easybank-Kreditkarte | „Transaktionsansicht“ aus dem Online-Banking, siehe 4.4 |
+| andere PDF | werden nur beim Konto **abgelegt**; Umsätze bitte von Hand buchen oder zusätzlich CSV/Excel importieren |
 
 Gibt es mehrere Formate, nehmen Sie CAMT: Es enthält Salden und eindeutige Referenzen. Je Datei sind 10 MB und
 20.000 Umsätze möglich.
@@ -116,6 +117,20 @@ Verwendungszweck. Stehen Ausgaben ohne Minus in der Datei, setzen Sie **Vorzeich
 Unter **Auszüge importieren** die Datei öffnen und **Import zurücknehmen** wählen. Die Rückfrage nennt, was entfernt wird
 und wo eigene Namen oder Notizen verloren gehen. Zusammengeführte Buchungen werden wieder zu Ihren Handbuchungen. Danach
 steht die Vorschau erneut bereit, oder Sie verwerfen die Datei.
+
+### 4.4 easybank-Kreditkarte
+
+1. Legen Sie einmalig ein Konto der Art **Kreditkarte** an und tragen Sie die IBAN ein, die oben in der PDF-Datei steht.
+   Den Anfangssaldo entnehmen Sie der letzten Abrechnung, bei offenem Betrag mit Minus.
+2. Speichern Sie im Online-Banking die Umsatzliste („Transaktionsansicht“) als PDF und importieren Sie sie. Das Konto wird
+   erkannt.
+
+- Der Buchungstag ist das zweite „Buchungsdatum“ der Bank; das erste, der Tag des Einkaufs, steht als Wertstellung dabei.
+- „Noch nicht abgerechnet“ heißt gebucht, aber noch nicht in einer Monatsabrechnung. Diese Umsätze werden übernommen.
+- Jeder Umsatz hat eine Referenznummer. Überschneiden sich zwei Dateien, wird deshalb nichts doppelt gebucht.
+- Der Kontostand wird mit „Verfügungsrahmen minus Kreditrahmen“ verglichen. Weicht er ab, fehlen meist ältere Umsätze,
+  oder der Anfangssaldo stimmt nicht.
+- Die Monatsabrechnung als PDF hat einen anderen Aufbau und wird bisher nur abgelegt.
 
 ## 5. Personen und Freigaben
 

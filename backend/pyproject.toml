@@ -26,6 +26,7 @@ dependencies = [
   # Kontoauszüge: CAMT ohne DTD, Entitäten und externe Verweise lesen (TA-X02), Excel nur Werte (B-I-02)
   "defusedxml==0.7.1",
   "openpyxl==3.1.5",
+  "pdfminer.six==20260107",
 ]
 
 [project.optional-dependencies]

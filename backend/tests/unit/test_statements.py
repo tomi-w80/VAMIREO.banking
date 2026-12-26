@@ -10,12 +10,22 @@ import pytest
 from app.domain import bank_statements as bs
 from app.domain import statement_files as sf
 from app.domain import statement_tables as st
-from tests.statements import EASYBANK_ROWS, IBAN, MT940, camt053, easybank_xlsx, volksbank_csv
+from tests.statements import (
+    EASYBANK_ROWS,
+    IBAN,
+    MT940,
+    PDF_HEAD,
+    PDF_ROWS,
+    camt053,
+    easybank_pdf,
+    easybank_xlsx,
+    volksbank_csv,
+)
 
 
 def read(data: bytes, mapping=None):  # noqa: ANN001, ANN201
     kind = sf.detect(data)
-    return st.parse_table(kind, data, mapping or {}) if kind in ("csv", "xlsx") else bs.parse(data, kind)
+    return st.parse_table(kind, data, mapping or {}) if kind in ("csv", "xlsx", "pdf") else bs.parse(data, kind)
 
 
 def test_volksbank_csv_is_mapped_without_help() -> None:
@@ -63,7 +73,7 @@ def test_easybank_excel_layout() -> None:
     assert r.headers.count("Buchungsdatum (2)") == 1
     a, b, pending, payment = r.entries
     assert (a.amount, a.bank_reference, a.card_last4) == (Decimal("-42.90"), "REF-0001", "1234")
-    assert a.booking_date and a.value_date and {a.booking_date, a.value_date} == {date(2026, 1, 3), date(2026, 1, 5)}
+    assert a.booking_date and a.value_date and (a.value_date, a.booking_date) == (date(2026, 1, 3), date(2026, 1, 5))
     assert (b.amount, b.original_amount, b.card_last4) == (Decimal("-19.99"), "21,50 USD", "5678")
     assert pending.pending and not payment.pending
     # von Excel gekürzte Referenz gilt nicht als eindeutig (B-I-42)
@@ -148,3 +158,59 @@ def test_formulas_are_never_evaluated() -> None:
     row = ("REF-9", "03.01.2026", "05.01.2026", "=1+1", "Formel", "Berechnet", "", "")
     entry = read(easybank_xlsx([row])).entries[0]
     assert entry.amount is None and entry.errors
+
+
+def test_easybank_pdf_is_read_completely() -> None:
+    r = read(easybank_pdf())
+    assert r.format == "pdf" and not r.needs_mapping and not r.warnings
+    a, b, c = r.entries
+    # zuerst Belegdatum, dann Buchungstag (B-I-41)
+    assert (a.value_date, a.booking_date, a.amount) == (date(2026, 1, 24), date(2026, 1, 25), Decimal("-7.10"))
+    assert (a.counterparty_name, a.purpose) == ("Markt", "MARKT Musterstadt DE")
+    assert (a.bank_reference, a.card_last4, a.original_amount) == ("70000000000000000000001", "1234", None)
+    assert (b.amount, b.card_last4) == (Decimal("-14.54"), "5678")
+    # „noch nicht abgerechnet“ heißt gebucht, aber noch nicht in einer Monatsabrechnung
+    assert not any(e.pending or e.errors for e in r.entries)
+    assert (c.amount, c.original_amount) == (Decimal("-1019.99"), "-1.100,00 USD")
+    s = r.statements[0]
+    assert (s.account_iban, s.closing_balance, s.closing_date) == (IBAN, Decimal("-1041.63"), date(2026, 1, 26))
+    assert s.closing_derived
+
+
+def test_pending_bookings_are_taken_out_of_the_available_credit() -> None:
+    pending = [*PDF_ROWS[0][:6], "Vorgemerkt", *PDF_ROWS[0][7:]]
+    s = read(easybank_pdf([pending, *PDF_ROWS[1:]])).statements[0]
+    assert s.closing_balance == Decimal("-1034.53")
+
+
+def test_nothing_in_a_pdf_is_lost_silently() -> None:
+    broken = [*PDF_ROWS[0][:3], "unleserlich", *PDF_ROWS[0][4:]]
+    r = read(easybank_pdf([broken, *PDF_ROWS[1:]], extra="Text neben der Tabelle"))
+    assert [bool(e.errors) for e in r.entries] == [True, False, False, True]
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (easybank_pdf(title="Kontoauszug"), "^$"),
+        (easybank_pdf(head=[*PDF_HEAD[:3], "Summe", *PDF_HEAD[4:]]), "Aufbau"),
+        (b"%PDF-1.4 kaputt", "^$"),
+        (easybank_pdf()[:900], "^$"),
+    ],
+)
+def test_unknown_or_changed_pdf_layouts_are_not_guessed(data: bytes, message: str) -> None:
+    with pytest.raises(st.UnknownLayoutError, match=message):
+        read(data)
+
+
+def test_pdf_reader_is_limited_in_time_and_sees_no_secrets(monkeypatch, tmp_path) -> None:  # noqa: ANN001
+    from app.domain import pdf_tables
+
+    script = tmp_path / "leser.py"
+    script.write_text("import os, json; print(json.dumps([sorted(k for k in os.environ if 'BANKING' in k)]))")
+    monkeypatch.setenv("BANKING_GEHEIM", "x")
+    monkeypatch.setattr(pdf_tables, "__file__", str(script))
+    assert pdf_tables.extract(b"") == [[]]
+    script.write_text("while True: pass")
+    monkeypatch.setattr(pdf_tables, "TIMEOUT_SECONDS", 1)
+    assert pdf_tables.extract(b"") is None

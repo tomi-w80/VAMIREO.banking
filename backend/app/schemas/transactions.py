@@ -177,6 +177,8 @@ class BalanceCheck(BaseModel):
     file: Decimal
     computed: Decimal
     ok: bool
+    # Endsaldo ist aus Kreditrahmen und Verfügungsrahmen berechnet
+    derived: bool
 
 
 class ImportOut(BaseModel):

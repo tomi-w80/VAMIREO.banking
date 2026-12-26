@@ -46,7 +46,7 @@ def upgrade() -> None:
         sa.Column("applied_by", sa.UUID(), nullable=True),
         sa.Column("applied_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("version", sa.Integer(), nullable=False),
-        sa.CheckConstraint("(format = 'pdf') = (status = 'filed')", name=op.f("ck_statement_imports_pdf_filed")),
+        sa.CheckConstraint("status <> 'filed' OR format = 'pdf'", name=op.f("ck_statement_imports_filed_only_pdf")),
         sa.CheckConstraint(
             "format IN ('csv', 'xlsx', 'camt.052', 'camt.053', 'camt.054', 'mt940', 'pdf')",
             name=op.f("ck_statement_imports_format"),

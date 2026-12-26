@@ -32,7 +32,7 @@ def easybank_xlsx(rows, extra_rows=()):  # noqa: ANN001, ANN201
     ws.title = "Umsätze"
     ws.append(["Kreditkarte Muster"])
     ws.append(["Kreditrahmen", 3000])
-    ws.append(["Verfügungsrahmen", 2700.5])
+    ws.append(["Verfügungsrahmen", 2932.11])  # 3000 − 62,89 Kontostand − 5,00 vorgemerkt
     ws.append(["Stand", "31.01.2026"])
     ws.append([])
     ws.append(["Referenznummer", "Buchungsdatum", "Buchungsdatum", "Betrag", "Beschreibung", "Status", "Kartennummer",
@@ -95,3 +95,78 @@ MT940 = b""":20:STARTUMS\r
 :62F:C260131EUR1057,10\r
 -\r
 """
+
+
+# ------------------------------------------------------------------------------------------- easybank als PDF
+
+PDF_HEAD = ["Referenznummer", "Buchungsdatum", "Buchungsdatum", "Betrag", "Beschreibung", "Typ", "Status",
+            "Kartennummer", "Originalbetrag", "Details"]  # fmt: skip
+_X = [20, 125, 185, 245, 285, 345, 390, 440, 530, 600, 740]
+
+
+def easybank_pdf_row(ref, receipt, day, amount, shop, status="noch nicht abgerechnet", card="1234", original=None):  # noqa: ANN001, ANN201
+    """Zeile der „Transaktionsansicht“; lange Angaben brechen wie im Original in der Zelle um."""
+    wrapped = amount.replace(" ", "\n") if len(amount) > 7 else amount
+    return [ref, receipt, day, wrapped, shop, "Belastung", status.replace("nicht ", "nicht\n"), f"400000******{card}",
+            original or amount, f"{shop.upper()}\nMusterstadt\nDE"]  # fmt: skip
+
+
+PDF_ROWS = [
+    easybank_pdf_row("70000000000000000000001", "24.01.2026", "25.01.2026", "-7,10 €", "Markt"),
+    easybank_pdf_row("70000000000000000000002", "23.01.2026", "24.01.2026", "-14,54 €", "Apotheke", card="5678"),
+    easybank_pdf_row("70000000000000000000003", "20.01.2026", "21.01.2026", "-1.019,99 €", "Buchladen", "abgerechnet",
+                     original="-1.100,00 USD"),
+]  # fmt: skip
+
+
+def easybank_pdf(rows=PDF_ROWS, head=PDF_HEAD, title="Transaktionsansicht", available="1.958,37", per_page=2, extra=""):  # noqa: ANN001, ANN201
+    """Künstliche PDF im Aufbau der Transaktionsansicht, die Kopfzeile wiederholt sich auf jeder Seite."""
+
+    def show(x, y, value):  # noqa: ANN001, ANN202
+        raw = value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        return f"BT /F1 6 Tf {x} {y} Td ({raw}) Tj ET\n"
+
+    pages = []
+    chunks = [rows[i : i + per_page] for i in range(0, len(rows), per_page)] or [[]]
+    for number, chunk in enumerate(chunks, start=1):
+        out, y = "", 560
+        if number == 1:
+            out += show(380, 575, title)
+            info = [("Kontonummer", "0532013000"), ("IBAN", IBAN), ("Kreditrahmen", "3.000,00"),
+                    ("Verfügungsrahmen", available), ("Status", "Aktiv"), ("Stand", "26 Jan 26")]  # fmt: skip
+            for i, (k, v) in enumerate(info):
+                out += show(30, 560 - 12 * i, k) + show(350, 560 - 12 * i, v)
+            y = 470
+        for row in [head, *chunk]:
+            height = 8 * max(c.count("\n") + 1 for c in row) + 8
+            for x0, x1, cell in zip(_X, _X[1:], row, strict=False):
+                out += f"{x0} {y - height} {x1 - x0} {height} re S\n"
+                for i, line in enumerate(cell.split("\n")):
+                    out += show(x0 + 3, y - 10 - 8 * i, line)
+            y -= height
+        out += show(380, 20, f"Seite {number} von {len(chunks)}")
+        if extra and number == len(chunks):
+            out += show(30, 40, extra)
+        pages.append(out.encode("cp1252"))
+    kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(len(pages)))
+    objects = [b"<</Type/Catalog/Pages 2 0 R>>",
+               f"<</Type/Pages/Kids[{kids}]/Count {len(pages)}>>".encode(),
+               b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"]  # fmt: skip
+    for i, content in enumerate(pages):
+        objects.append(
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 842 595]/Resources<</Font<</F1 3 0 R>>>>/Contents %d 0 R>>"
+            % (5 + 2 * i)
+        )
+        objects.append(b"<</Length %d>>stream\n" % len(content) + content + b"\nendstream")
+    data, offsets = b"%PDF-1.4\n", []
+    for i, obj in enumerate(objects, start=1):
+        offsets.append(len(data))
+        data += b"%d 0 obj\n" % i + obj + b"\nendobj\n"
+    xref = b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    size = len(objects) + 1
+    return (
+        data
+        + b"xref\n0 %d\n0000000000 65535 f \n" % size
+        + xref
+        + (b"trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (size, len(data)))
+    )

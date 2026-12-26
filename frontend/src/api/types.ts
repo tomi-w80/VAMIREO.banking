@@ -361,7 +361,7 @@ export interface ImportDetail extends StatementImport {
   counts: Record<string, number>;
   sum_in: string;
   sum_out: string;
-  balance: { date: string; file: string; computed: string; ok: boolean } | null;
+  balance: { date: string; file: string; computed: string; ok: boolean; derived: boolean } | null;
   revert: { removed: number; restored: number; with_own_data: number } | null;
   rows: ImportRow[];
 }

@@ -5,7 +5,17 @@ from sqlalchemy import select
 
 from tests.api.test_accounts import API, OTHER_IBAN, account_body, create, family, names, share  # noqa: F401
 from tests.conftest import EICAR, clamav_available
-from tests.statements import EASYBANK_ROWS, IBAN, MT940, camt053, easybank_xlsx, volksbank_csv
+from tests.statements import (
+    EASYBANK_ROWS,
+    IBAN,
+    MT940,
+    PDF_HEAD,
+    PDF_ROWS,
+    camt053,
+    easybank_pdf,
+    easybank_xlsx,
+    volksbank_csv,
+)
 
 ROWS = [("05.01.2026", "Supermarkt Beispiel", "Einkauf", "-42,90"), ("15.01.2026", "Muster AG", "Erstattung", "100,00")]
 
@@ -294,7 +304,13 @@ def test_unreadable_rows_and_wrong_balances_need_confirmation(mum, giro):
     assert apply(mum, bad).status_code == 400
     # stimmiger Auszug braucht keine Bestätigung
     good = preview(mum, camt053([("2026-01-25", "-1.00", "A", "x", "R9")], opening="1057.20"))
-    assert good["balance"] == {"date": "2026-01-31", "file": "1056.20", "computed": "1056.20", "ok": True}
+    assert good["balance"] == {
+        "date": "2026-01-31",
+        "file": "1056.20",
+        "computed": "1056.20",
+        "ok": True,
+        "derived": False,
+    }
     assert good["problems"] == [] and apply(mum, good).status_code == 200
 
 
@@ -327,6 +343,8 @@ def test_credit_card_excel(mum):
     card = create(mum, "Kreditkarte", type="kreditkarte", opening_balance="-300.00")
     imp = preview(mum, easybank_xlsx(EASYBANK_ROWS), card)
     assert imp["format"] == "xlsx" and actions(imp) == ["new", "new", "pending", "new"]
+    # Kontostand aus Kredit- und Verfügungsrahmen, vorgemerkter Umsatz herausgerechnet (B-I-47)
+    assert (imp["balance"]["file"], imp["balance"]["ok"]) == ("-62.89", True)
     assert apply(mum, imp).status_code == 200
     assert balance(mum, card)["balance"] == "-62.89"
     assert actions(preview(mum, easybank_xlsx(EASYBANK_ROWS), card)) == [
@@ -355,6 +373,33 @@ def test_pdf_without_profile_is_filed(mum, giro):
     assert r.status_code == 201 and (r.json()["status"], r.json()["file_name"]) == ("filed", "auszug.pdf")
     assert apply(mum, r.json()).status_code == 409
     assert mum.client.get(f"{API}/imports/{r.json()['id']}/file").content == PDF_BYTES
+
+
+@pytest.mark.at("AT-07")
+def test_easybank_pdf_from_upload_to_balance(mum):
+    card = create(mum, "Kreditkarte", type="kreditkarte", iban=IBAN, opening_balance="0.00")
+    imp = preview(mum, easybank_pdf())  # Konto anhand der IBAN erkannt
+    assert (imp["account_id"], imp["format"], imp["status"]) == (card["id"], "pdf", "preview")
+    assert actions(imp) == ["new"] * 3 and imp["mapping"] is None
+    assert imp["balance"]["ok"] and imp["balance"]["derived"] and imp["problems"] == []
+    done = apply(mum, imp)
+    assert done.status_code == 200, done.text
+    assert balance(mum, card)["balance"] == "-1041.63"
+    # derselbe Umsatz später mit anderem Status: gleiche Referenz, keine Dublette (AT-06)
+    billed = [[*r[:6], "abgerechnet", *r[7:]] for r in PDF_ROWS]
+    assert actions(preview(mum, easybank_pdf(billed))) == ["duplicate"] * 3
+    # unlesbare Zeile und abweichender Kontostand: nur mit Bestätigung
+    broken = preview(mum, easybank_pdf([[*PDF_ROWS[0][:3], "?", *PDF_ROWS[0][4:]]], available="1,00"))
+    assert actions(broken) == ["error"] and len(broken["problems"]) == 2
+    r = mum.client.post(f"{API}/imports/{imp['id']}/revert", json={"version": done.json()["version"]})
+    assert r.status_code == 200 and actions(r.json()) == ["new"] * 3
+
+
+@pytest.mark.at("AT-07")
+def test_changed_pdf_layout_is_filed_with_a_message(mum, giro):
+    imp = preview(mum, easybank_pdf(head=["Nummer", *PDF_HEAD[1:]]), giro)
+    assert imp["status"] == "filed" and "Aufbau" in imp["warnings"][0]
+    assert listing(mum)["total"] == 0
 
 
 def test_deleting_an_account_removes_bookings_and_files(mum, giro, documents_dir):

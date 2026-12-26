@@ -11,6 +11,8 @@ backups/
 *.mt940
 Umsätze*.xlsx
 Umsaetze*.xlsx
+*.pdf
+!e2e/fixtures/easybank-fiktiv.pdf
 
 deploy/test-ad/certs/
 e2e/.state/
