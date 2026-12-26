@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
+  AccountAlert,
   AccountList,
   CategoryList,
   Connection,
@@ -34,6 +35,7 @@ export const BOOKING_DATA = [
   ["categories"],
   ["transfers"],
   ["tasks"],
+  ["reports"],
 ];
 export const useCategories = () =>
   useQuery({ queryKey: ["categories"], queryFn: () => api.get<CategoryList>("/categories") });
@@ -54,6 +56,20 @@ export const useImports = (accountId?: string) =>
   useQuery({
     queryKey: ["imports", "list", accountId ?? "all"],
     queryFn: () => api.get<StatementImport[]>(`/imports${accountId ? `?account_id=${accountId}` : ""}`),
+  });
+
+/** Auswertung; beim Wechsel des Filters bleibt die alte Ansicht stehen, bis die neue da ist. */
+export const useReport = <T>(path: string, enabled = true) =>
+  useQuery({
+    queryKey: ["reports", path],
+    queryFn: () => api.get<T>(path),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+export const useAccountAlert = (id: string) =>
+  useQuery({
+    queryKey: ["account-alert", id],
+    queryFn: () => api.get<AccountAlert>(`/accounts/${id}/alert`),
   });
 
 /** Mutation mit anschließender Aktualisierung der angegebenen Abfragen. */

@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { useAction } from "../api/hooks";
 import type { NotificationPreference } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { moneyInput, parseMoney } from "../components/money";
 import { Avatar } from "../components/shell/Topbar";
 import { useTheme } from "../components/shell/theme";
 import { Alert, ErrorAlert, Field } from "../components/ui";
@@ -56,38 +57,90 @@ export function AccountPage() {
   );
 }
 
-/** E-Mail zusätzlich zur Glocke, je Art wählbar (TA-K04, B-N-01). */
+/** Hinweise in der Glocke und auf Wunsch per E-Mail, je Art einstellbar (TA-K04, B-N-01, B-N-02). */
 function NotificationCard({ hasMail }: { hasMail: boolean }) {
   const q = useQuery({
     queryKey: ["notification-preferences"],
     queryFn: () => api.get<NotificationPreference[]>("/notifications/preferences"),
   });
-  const save = useAction(
-    (v: { type: string; email: boolean }) =>
-      api.put(`/notifications/preferences/${v.type}`, { email: v.email }),
-    [["notification-preferences"]],
-  );
   if (q.data?.length === 0) return null;
   return (
     <section className="card" aria-labelledby="benachrichtigungen">
-      <h2 id="benachrichtigungen">Benachrichtigungen per E-Mail</h2>
+      <h2 id="benachrichtigungen">Benachrichtigungen</h2>
       <p className="muted">
-        In der Glocke erscheinen Hinweise immer. E-Mails enthalten keine Kontonummern, Beträge oder Namen.
+        Hinweise erscheinen in der Glocke, auf Wunsch auch per E-Mail. E-Mails enthalten keine Kontonummern,
+        Beträge oder Namen. Kontostand und fällige Auszüge stellen Sie auf der Seite des Kontos ein.
       </p>
       {!hasMail && <Alert>Für Sie ist keine E-Mail-Adresse hinterlegt.</Alert>}
-      <ErrorAlert error={q.error ?? save.error} />
-      {q.data?.map((p) => (
-        <label className="check" key={p.type}>
+      <ErrorAlert error={q.error} />
+      <ul className="plain notice-list">
+        {q.data?.map((p) => (
+          <PreferenceRow key={p.type} p={p} hasMail={hasMail} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function PreferenceRow({ p, hasMail }: { p: NotificationPreference; hasMail: boolean }) {
+  const [text, setText] = useState(p.amount ? moneyInput(p.amount) : "");
+  const [error, setError] = useState<string>();
+  const save = useAction(
+    (v: Partial<NotificationPreference>) =>
+      api.put(`/notifications/preferences/${p.type}`, {
+        email: p.email,
+        enabled: p.enabled,
+        amount: p.amount,
+        ...v,
+      }),
+    [["notification-preferences"]],
+  );
+  const applyAmount = () => {
+    const amount = text.trim() ? parseMoney(text) : null;
+    const ok = !text.trim() || (amount !== null && !amount.startsWith("-") && /[1-9]/.test(amount));
+    setError(ok ? undefined : "Betrag über 0, zum Beispiel 500,00");
+    if (ok && amount !== p.amount) save.mutate({ amount });
+  };
+  return (
+    <li>
+      <strong>{p.label}</strong>
+      {p.type === "large_debit" && (
+        <Field
+          label="Ab Betrag in Euro"
+          inputMode="decimal"
+          autoComplete="off"
+          value={text}
+          error={error}
+          hint="Leer: kein Hinweis"
+          onChange={(e) => setText(e.target.value)}
+          onBlur={applyAmount}
+          onKeyDown={(e) => e.key === "Enter" && applyAmount()}
+        />
+      )}
+      {p.optional && (
+        <label className="check">
           <input
             type="checkbox"
-            checked={p.email}
-            disabled={!hasMail || save.isPending}
-            onChange={(e) => save.mutate({ type: p.type, email: e.target.checked })}
+            aria-label={`${p.label}: Glocke`}
+            checked={p.enabled}
+            disabled={save.isPending}
+            onChange={(e) => save.mutate({ enabled: e.target.checked })}
           />
-          <span>{p.label}</span>
+          <span>Glocke</span>
         </label>
-      ))}
-    </section>
+      )}
+      <label className="check">
+        <input
+          type="checkbox"
+          aria-label={`${p.label}: E-Mail`}
+          checked={p.email && p.enabled}
+          disabled={!hasMail || !p.enabled || save.isPending}
+          onChange={(e) => save.mutate({ email: e.target.checked })}
+        />
+        <span>E-Mail</span>
+      </label>
+      <ErrorAlert error={save.error} />
+    </li>
   );
 }
 

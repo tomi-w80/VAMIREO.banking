@@ -572,4 +572,104 @@ export interface NotificationPreference {
   type: string;
   label: string;
   email: boolean;
+  /** Einstellbarer Hinweis (B-N-02) */
+  optional: boolean;
+  enabled: boolean;
+  amount: string | null;
+}
+
+// ------------------------------------------------------------------------------------------ Auswertungen
+export interface ReportAccount {
+  id: string;
+  name: string;
+  color: string;
+  archived: boolean;
+  simulated: boolean;
+}
+export interface Report {
+  accounts: ReportAccount[];
+  date_from: string;
+  date_to: string;
+}
+export interface Flow {
+  date_from: string;
+  date_to: string;
+  income: string;
+  expense: string;
+  balance: string;
+}
+export interface Cashflow extends Report {
+  unit: "month" | "year";
+  total: Flow;
+  periods: Flow[];
+  comparison: { current: Flow; previous: Flow; incomplete: string[] };
+  unassigned: number;
+}
+export interface CategorySum {
+  /** Kategorie, „none“ oder „transfer“ */
+  key: string;
+  name: string;
+  amount: string;
+  opposite: string;
+  previous: string;
+  transactions: number;
+  children: CategorySum[];
+  exact: boolean;
+}
+export interface CategoryReport extends Report {
+  direction: "in" | "out";
+  total: string;
+  previous_total: string;
+  compare_from: string;
+  compare_to: string;
+  rows: CategorySum[];
+}
+export interface Wealth extends Report {
+  unit: "day" | "month";
+  points: { day: string; total: string | null; uncertain: string[] }[];
+  series: { account_id: string; values: (string | null)[] }[];
+}
+export interface Budget {
+  category_id: string;
+  amount: string;
+  spent: string;
+  remaining: string;
+  exceeded: boolean;
+  since: string;
+}
+export interface BudgetList {
+  month: string;
+  household: boolean;
+  can_edit: boolean;
+  accounts: ReportAccount[];
+  items: Budget[];
+  total: string;
+  total_spent: string;
+}
+export interface Recurring {
+  key: string;
+  account_id: string;
+  name: string;
+  category_id: string | null;
+  interval: "weekly" | "monthly" | "quarterly" | "halfyearly" | "yearly";
+  amount: string;
+  last_date: string;
+  next_date: string;
+  count: number;
+  neutral: boolean;
+  hidden: boolean;
+}
+export interface Forecast extends Report {
+  weeks: number;
+  start: string;
+  end: string;
+  lowest: { day: string; total: string };
+  points: { day: string; total: string }[];
+  events: { day: string; key: string; name: string; account_id: string; amount: string; neutral: boolean }[];
+  by_account: { account_id: string; balance: string; end: string; lowest: string; lowest_day: string }[];
+  recurring: Recurring[];
+}
+export interface AccountAlert {
+  balance_below: string | null;
+  statement_days: number | null;
 }

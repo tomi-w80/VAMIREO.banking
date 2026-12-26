@@ -14,9 +14,9 @@ export function CategoryIcon({ category, size = 18 }: { category: Category | und
   );
 }
 
-function Options({ current }: { current: string }) {
+function Options({ current, only }: { current: string; only?: (c: Category) => boolean }) {
   const all = useCategories().data?.categories ?? [];
-  return selectableTree(all, current).map(({ main, children }) =>
+  return selectableTree(only ? all.filter(only) : all, current).map(({ main, children }) =>
     children.length === 0 ? (
       <option key={main.id} value={main.id}>
         {main.name}
@@ -40,6 +40,7 @@ export function CategoryField({
   onChange,
   empty = "Keine Kategorie",
   extra,
+  only,
   hint,
   error,
 }: {
@@ -49,6 +50,8 @@ export function CategoryField({
   empty?: string;
   /** Weitere Einträge nach dem leeren, z. B. „Nicht zugeordnet“ im Filter. */
   extra?: { value: string; label: string }[];
+  /** Schränkt die Auswahl ein */
+  only?: (c: Category) => boolean;
   hint?: string;
   error?: string;
 }) {
@@ -69,7 +72,7 @@ export function CategoryField({
             {o.label}
           </option>
         ))}
-        <Options current={value} />
+        <Options current={value} only={only} />
       </select>
       {(error ?? hint) && (
         <span id={`${id}-hint`} className={error ? "error" : "hint"}>
