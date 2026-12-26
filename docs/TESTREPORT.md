@@ -4,7 +4,10 @@ Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Da
 
 ## Version 0.3.0 – 26.12.2026
 
-Lokale Ergebnisse; die CI ist noch nachzutragen.
+Lokale Ergebnisse. Zusätzlich ist die CI für Commit `436a4c7` vollständig grün
+([Lauf 51970842155](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/51970842155)): Jobs backend, frontend, e2e
+und images, darin Bau der ausgelieferten Images, Trivy, Sicherung mit Teilbeträgen und Umbuchungen sowie
+Parallelbetrieb.
 
 | Prüfung | Ergebnis |
 |---|---|
