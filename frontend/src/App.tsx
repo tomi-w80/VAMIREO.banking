@@ -13,6 +13,9 @@ import { OrganizationPage } from "./pages/admin/OrganizationPage";
 import { AccountDetailPage, NewAccountPage } from "./pages/accounts/AccountDetailPage";
 import { AccountsPage } from "./pages/accounts/AccountsPage";
 import { HouseholdPage } from "./pages/accounts/HouseholdPage";
+import { ImportDetailPage } from "./pages/imports/ImportDetailPage";
+import { ImportPage } from "./pages/imports/ImportPage";
+import { TransactionsPage } from "./pages/transactions/TransactionsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { RolesPage } from "./pages/admin/RolesPage";
 import { SettingsPage } from "./pages/admin/SettingsPage";
@@ -70,6 +73,30 @@ export function App() {
           element={
             <Guard perm="accounts.read">
               <AccountDetailPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="umsaetze"
+          element={
+            <Guard perm="accounts.read">
+              <TransactionsPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="import"
+          element={
+            <Guard perm="accounts.write">
+              <ImportPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="import/:id"
+          element={
+            <Guard perm="accounts.read">
+              <ImportDetailPage />
             </Guard>
           }
         />

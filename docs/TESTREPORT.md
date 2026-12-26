@@ -2,6 +2,31 @@
 
 Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Daten sind fiktiv (B-X-05).
 
+## Version 0.2.0 – 26.12.2026
+
+Lokale Ergebnisse. Das Ergebnis der CI steht nach dem ersten Lauf hier.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend: pytest mit PostgreSQL 17, ClamAV und Test-AD (AD, Windows-Anmeldung und E-Mail: **Simulation**) | 258 bestanden, keiner übersprungen |
+| davon Buchungen und Import (`test_transactions.py`), Dateien lesen (`test_statements.py`) | 25 und 35 bestanden |
+| ruff, ruff format, mypy (93 Dateien) | ohne Befund |
+| Migration von 0.1.0, `alembic check` | ohne Abweichung |
+| Oberfläche: ESLint, Prettier, TypeScript; Vitest | ohne Befund; 49 bestanden |
+| `npm audit`, `pip-audit` (Abhängigkeiten der Anwendung) | ohne Befund |
+| Browser im Compose-Stack: Playwright (Chromium) mit axe, hell, dunkel und 360 px Breite | 12 bestanden |
+| Sicherung, Löschen der Buchungen und Dateien, Wiederherstellung | Konten, Buchungen und Dateien identisch; Wiederherstellung 42 s |
+| Parallelbetrieb neben einem Fremdprojekt | bestanden |
+| Tempo mit 20.000 Umsätzen in einer Datei | Vorschau 6 s, Übernahme 9 s, Suche 0,1 s |
+
+Für den lokalen Browsertest gelten dieselben Einschränkungen beim Bau der Images wie in 0.1.0.
+
+**Abnahmetests:** AT-13 bestanden; AT-08 auch für Umsätze und Importe bestanden; AT-07 teilweise (Abweichung wird
+angezeigt und verlangt eine Bestätigung, geprüft mit CSV und CAMT, noch nicht mit PDF).
+
+**Nicht ausgeführt:** AT-06 (keine Musterdateien der easybank; ihr Excel-Aufbau ist nur mit einer künstlichen Datei
+geprüft), echte Kontoauszüge anderer Banken, echte Bankabrufe, echtes Active Directory, Installation als App, OWASP ZAP.
+
 ## Version 0.1.0 – 26.12.2026
 
 Lokale Ergebnisse. Zusätzlich ist die CI für Commit `bff3d87` vollständig grün

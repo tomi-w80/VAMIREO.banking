@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.1.0 |
+| Stand | 26.12.2026, Version 0.2.0 |
 | Quelle der Wahrheit | `backend/app/authz/permissions.py`, `backend/app/authz/accounts.py` |
 | Anforderungen | B-R-01 bis B-R-08, TA-A03, TA-A04, TA-P01, TA-R03, TA-S02 |
 
@@ -13,10 +13,10 @@ Eine Person darf etwas mit einem Konto nur, wenn **beides** passt:
 1. **Rolle** (vergibt die Systemadministration): Was darf die Person grundsätzlich?
 2. **Freigabe je Konto** (vergeben die Eltern): Welche Konten sieht sie und mit welcher Stufe?
 
-| Stufe | Darf in 0.1.0 | Kommt später dazu |
+| Stufe | Darf in 0.2.0 | Kommt später dazu |
 |---|---|---|
-| Sehen | Saldo und Kontodaten | Umsätze, Belege, Auswertungen |
-| Bearbeiten | wie Sehen | Buchungen, Kategorien, Import, Umbuchungen |
+| Sehen | Saldo, Umsätze, Kontodaten, importierte Dateien herunterladen | Auswertungen |
+| Bearbeiten | Buchungen erfassen, ändern, löschen; Auszüge importieren und zurücknehmen | Kategorien, Umbuchungen |
 | Verwalten | Kontodaten ändern, archivieren, löschen; mit dem Recht „Freigeben“ auch freigeben | – |
 
 ## 2. Rollen
@@ -59,6 +59,7 @@ Ohne `accounts.write` wirkt jede Freigabe höchstens als „Sehen“, auch eine 
 | Regel | Test |
 |---|---|
 | Fremde Konten nicht erkennbar (AT-08) | `test_unshared_account_is_indistinguishable_from_missing`, E2E „Kind“ |
+| Umsätze und Importe folgen der Freigabe, IBAN-Erkennung verrät keine fremden Konten | `test_bookings_and_imports_follow_the_account_access` |
 | Eltern sehen neue Konten (AT-09) | `test_parents_see_every_account_including_future_ones` |
 | Systemadministration ohne Konten (AT-15) | `test_system_administration_has_no_access_to_accounts` |
 | Stufen und Deckelung | `test_levels_build_on_each_other`, `test_read_only_role_caps_the_level` |

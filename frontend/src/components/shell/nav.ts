@@ -21,8 +21,7 @@ export type NavEntry = NavLeaf | NavGroup;
 export const isGroup = (e: NavEntry): e is NavGroup => "items" in e;
 
 /**
- * Fachlicher Bereich „banking“ (B-UI-02). Weitere Punkte (Umsätze, Kontenabruf, Import, Kategorien,
- * Auswertungen …) kommen erst mit ihrer Umsetzung hinzu; es gibt keine Platzhalter (TA-G09).
+ * Fachlicher Bereich „banking“ (B-UI-02). Weitere Punkte (Kontenabruf, Kategorien, Auswertungen …) kommen erst mit ihrer Umsetzung hinzu; es gibt keine Platzhalter (TA-G09).
  */
 export const WORK_NAV: NavEntry[] = [
   { to: "/", label: "Übersicht", icon: "home" },
@@ -36,6 +35,13 @@ export const WORK_NAV: NavEntry[] = [
         label: "Kontenliste",
         perm: "accounts.read",
         match: (p) => p.startsWith("/konten/"),
+      },
+      { to: "/umsaetze", label: "Umsätze", perm: "accounts.read" },
+      {
+        to: "/import",
+        label: "Auszüge importieren",
+        perm: "accounts.write",
+        match: (p) => p.startsWith("/import/"),
       },
     ],
   },

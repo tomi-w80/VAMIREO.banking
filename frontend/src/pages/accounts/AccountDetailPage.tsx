@@ -5,14 +5,19 @@ import { api } from "../../api/client";
 import { useAccounts, useAction, useHousehold } from "../../api/hooks";
 import type { Account } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import { formatDate } from "../../components/format";
 import { formatIban } from "../../components/money";
 import { Alert, ErrorAlert, Loading, useConfirm } from "../../components/ui";
+import { TransactionPanel } from "../transactions/TransactionPanel";
 import { AccessSelect } from "./AccessSelect";
 import { AccountForm } from "./AccountForm";
-import { LEVEL_LABELS, Money, typeLabel } from "./common";
+import { LEVEL_LABELS, Money, balanceOrigin, typeLabel } from "./common";
 
 const REFRESH = [["accounts"], ["household"]];
+
+const deletionScope = (n: number) =>
+  n === 0
+    ? "Das Konto, seine Dateien und alle Freigaben werden"
+    : `Das Konto mit ${n === 1 ? "1 Buchung" : `${n} Buchungen`}, seinen Dateien und allen Freigaben wird`;
 
 function useGroups(): string[] {
   const names = useAccounts().data?.accounts.map((a) => a.group_name) ?? [];
@@ -50,6 +55,7 @@ export function AccountDetailPage() {
   const groups = useGroups();
   const { confirm, element } = useConfirm();
   const [message, setMessage] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
   const q = useQuery({ queryKey: ["accounts", id], queryFn: () => api.get<Account>(`/accounts/${id}`) });
   const update = useAction((v: object) => api.put<Account>(`/accounts/${id}`, v), REFRESH);
   const archive = useAction(
@@ -92,7 +98,7 @@ export function AccountDetailPage() {
           <div className="stat-value">
             <Money value={a.balance} />
           </div>
-          <div className="small muted">Anfangssaldo vom {formatDate(a.balance_date)}</div>
+          <div className="small muted">{balanceOrigin(a)}</div>
         </div>
         {!manage && (
           <dl className="facts">
@@ -117,7 +123,15 @@ export function AccountDetailPage() {
           </dl>
         )}
       </section>
+      <TransactionPanel account={a} />
       {manage && (
+        <p>
+          <button className="btn" aria-expanded={settings} onClick={() => setSettings(!settings)}>
+            {settings ? "Kontodaten und Freigaben ausblenden" : "Kontodaten und Freigaben bearbeiten"}
+          </button>
+        </p>
+      )}
+      {manage && settings && (
         <>
           <AccountForm
             key={a.version}
@@ -164,7 +178,7 @@ export function AccountDetailPage() {
                   disabled={remove.isPending}
                   onClick={async () => {
                     const ok = await confirm(
-                      `„${a.name}“ endgültig löschen? Das Konto und alle Freigaben werden für alle Personen entfernt. Das lässt sich nicht rückgängig machen.`,
+                      `„${a.name}“ endgültig löschen? ${deletionScope(a.transactions)} für alle Personen entfernt. Das lässt sich nicht rückgängig machen.`,
                     );
                     if (ok)
                       remove.mutate(a.version, {

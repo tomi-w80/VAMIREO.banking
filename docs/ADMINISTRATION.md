@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.1.0 |
+| Version | 0.2.0 |
 | Stand | 26.12.2026 |
 | Umfang | Benutzer, Rollen, Organisation, Verzeichnisdienst und Windows-Anmeldung, E-Mail-Versand, Versandprotokoll, E-Mail-Vorlagen, Einstellungen, Audit-Protokoll, Systeminformationen, Update-Mitteilungen |
 
@@ -185,7 +185,7 @@ Am Seitenende: **Logo hochladen** (PNG, JPEG oder WebP, höchstens 1 MB; SVG wir
 
 **sys → Anbindungen → E-Mail-Vorlagen** (Ansehen `config.templates.read`, Ändern `config.templates.manage`)
 
-- Version 0.1.0 enthält die interne Vorlage **„Benachrichtigung per E-Mail“**.
+- Die Anwendung enthält die interne Vorlage **„Benachrichtigung per E-Mail“**.
 - Platzhalter in doppelten geschweiften Klammern: `{{vorname}}`, `{{nachname}}`, `{{haushalt}}` sowie nur intern `{{betreff}}`, `{{hinweis}}`, `{{link}}`. Unbekannte Platzhalter, unzulässige Platzhalter und fehlende Pflichtplatzhalter werden beim Speichern abgewiesen. Werte werden beim Einsetzen maskiert; Vorlagen können keinen Code ausführen.
 - **Vorschau mit Beispieldaten** zeigt den eingegebenen Text mit fiktiven Werten.
 - Jede Änderung erhöht die Version; versendete Nachrichten merken sich die verwendete Version.
@@ -254,10 +254,20 @@ VAMIREO.banking informiert alle Personen per E-Mail, sobald eine neue Version l�
 
 ## 14. Datensicherung
 
-Sicherung, Wiederherstellung, Update und Deinstallation laufen über die Skripte in `scripts/`; siehe `INSTALLATION.md` Abschnitt 5. Die Sicherung ist verschlüsselt und enthält alle Konten und Freigaben, aber nicht die Schlüssel aus `secrets/`.
+Sicherung, Wiederherstellung, Update und Deinstallation laufen über die Skripte in `scripts/`; siehe `INSTALLATION.md` Abschnitt 5. Die Sicherung ist verschlüsselt und enthält alle Konten, Umsätze, importierten Dateien und Freigaben, aber nicht die Schlüssel aus `secrets/`.
 
-## 15. Noch nicht enthalten
+## 15. Kontoauszüge und Virenscanner
 
-- Verwaltung von Bankzugängen (Phase 0.4), Importprofile (0.2).
+- Kontoauszüge importieren die Personen selbst; die Administration sieht weder Dateien noch Umsätze.
+- Meldet jemand „Der Virenscanner ist gerade nicht erreichbar“, prüfen Sie den Dienst `clamav`. Nach der Installation und
+  nach einem Neustart braucht er einige Minuten. Ohne ihn wird keine Datei angenommen.
+- Bei „Datei zu groß“ oder Fehler 413 begrenzt meist der vorgelagerte Reverse-Proxy die Größe (`INSTALLATION.md`
+  Abschnitt 3.5). Nötig sind 12 MB.
+- Im Audit-Protokoll stehen Hochladen, Übernahme, Rücknahme und Verwerfen mit Kennung und Anzahl, ohne Dateinamen und
+  Beträge.
+
+## 16. Noch nicht enthalten
+
+- Verwaltung von Bankzugängen (Phase 0.4).
 - Gemeinsame Anmeldung über den VAMIREO-Anmeldedienst (OpenID Connect), sobald dieser verfügbar ist.
 - E-Mail-Benachrichtigungen je Art abschaltbar (mit den ersten fachlichen E-Mails).

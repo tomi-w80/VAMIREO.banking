@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.1.0 |
+| Stand | 26.12.2026, Version 0.2.0 |
 | Grundlagen | `PFLICHTENHEFT_VAMIREO.banking.md` 0.2; [VAMIREO.sys](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md) 1.3 |
 
 **Status:** „umgesetzt, getestet“ heißt durch einen automatischen Test belegt, „umgesetzt“ nur durchgesehen, „teilweise“ mit
@@ -10,7 +10,7 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 
 ## 1. Fachliche Anforderungen
 
-80 offen, 12 teilweise, 7 umgesetzt, 12 umgesetzt, getestet.
+61 offen, 16 teilweise, 8 umgesetzt, 26 umgesetzt, getestet.
 
 | ID | Anforderung | Stufe | Umsetzung | Nachweis | Status |
 |---|---|---|---|---|---|
@@ -24,23 +24,23 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-UI-06 | Produktlogo ist `assets/branding/vamireo-banking-logo-original.png`. Es wird unverändert verwendet; … | MUSS | Original unverändert, Zuschnitt und Symbole per Skript | test_branding_returns_original_logo; E2E | umgesetzt, getestet |
 | B-UI-02 | Navigation, sichtbar je nach Recht: | MUSS | Übersicht, Konten, Haushalt; übrige Punkte mit ihrer Phase | nav.test.ts | teilweise |
 | B-UI-03 | Die Startseite zeigt alle für die Person sichtbaren Konten nach Gruppen mit Saldo und Stand, die Gesamtsumme, … | MUSS | Konten nach Gruppen mit Saldo und Gesamtsumme; Hinweise und Aufgaben mit 0.2 bis 0.5 | E2E Eltern, Kind | teilweise |
-| B-UI-04 | Umsatzliste über ein, mehrere oder alle sichtbaren Konten mit Volltextsuche und Filtern nach Zeitraum, Konto, … | MUSS | Phase 0.2 | – | offen |
-| B-UI-05 | Bei jedem Saldo steht, wann und woraus er stammt: von der Bank gemeldet, aus einem Auszug oder berechnet. | MUSS | Herkunft „Anfangssaldo vom …“; weitere Quellen ab 0.2 | E2E | teilweise |
+| B-UI-04 | Umsatzliste über ein, mehrere oder alle sichtbaren Konten mit Volltextsuche und Filtern nach Zeitraum, Konto, … | MUSS | Liste über alle sichtbaren Konten, Suche, Konto, Zeitraum, Ein-/Ausgang; Kategorie, Betragsspanne und Umbuchung mit 0.3 | test_search_and_filters; E2E | teilweise |
+| B-UI-05 | Bei jedem Saldo steht, wann und woraus er stammt: von der Bank gemeldet, aus einem Auszug oder berechnet. | MUSS | Herkunft „Anfangssaldo“ oder „Berechnet“; von der Bank gemeldet ab 0.4 | test_manual_bookings_change_the_balance; E2E | teilweise |
 | B-R-01 | Eine Installation entspricht einem Haushalt mit mehreren Personen, jede mit eigenem Benutzerkonto. Lokale … | MUSS | Rollenzuweisung haushaltsweit, lokale Konten | test_admin.py | umgesetzt, getestet |
 | B-R-02 | Zugriff wird je Person und Konto vergeben. Die Stufen bauen aufeinander auf: | MUSS | `account_access`, `app/authz/accounts.py` | test_levels_build_on_each_other | umgesetzt, getestet |
 | B-R-03 | Vorgesehene Rollen; sie sind anpassbar: | MUSS | Standardrollen in `permissions.py` | test_accounts.py, test_authorization.py | umgesetzt, getestet |
 | B-R-04 | Ein neues Konto sehen zunächst nur die Person, die es angelegt hat, und Personen mit dem Recht „Alle Konten“. … | MUSS | Freigabe nur für die anlegende Person | test_parents_see_every_account_including_future_ones, test_sharing_role_without_all_accounts_stays_within_own_accounts | umgesetzt, getestet |
 | B-R-05 | Freigabe und Bankzugang sind getrennt. Beispiel: Das Konto eines Kindes wird über den VR-NetKey eines … | MUSS | Freigabe ist vom Konto her angelegt; Bankzugänge mit 0.4 | – | offen |
-| B-R-06 | Nicht freigegebene Konten sind nirgends erkennbar: weder in Listen, Summen, Suche, Umbuchungen, Regeln, … | MUSS | gilt für alle Funktionen von 0.1; Restpunkt doppelte IBAN in `ROLLEN_RECHTE.md` Abschnitt 4 | test_unshared_account_is_indistinguishable_from_missing; E2E Kind | umgesetzt, getestet |
+| B-R-06 | Nicht freigegebene Konten sind nirgends erkennbar: weder in Listen, Summen, Suche, Umbuchungen, Regeln, … | MUSS | gilt für alle Funktionen bis 0.2; Restpunkt doppelte IBAN in `ROLLEN_RECHTE.md` Abschnitt 4 | test_unshared_account_is_indistinguishable_from_missing, test_bookings_and_imports_follow_the_account_access; E2E Kind | umgesetzt, getestet |
 | B-R-07 | Änderungen an Freigaben gelten sofort und stehen im Audit-Protokoll. Mindestens eine Person mit „Alle Konten“ … | MUSS | sofort wirksam, Audit, Schutz der letzten Person | test_revoking_access_works_immediately_and_is_audited, test_last_person_with_all_accounts_is_protected | umgesetzt, getestet |
 | B-R-08 | Eltern können die Ansicht einer Person prüfen („Was sieht …?“), ohne deren Konto zu benutzen. | SOLL | „Was sieht …?“ | test_view_as_shows_exactly_what_the_person_sees; E2E | umgesetzt, getestet |
 | B-K-01 | Zwei Arten der Kontoführung: | MUSS | Kennzeichen entsteht mit dem Bankabruf (0.4) | – | offen |
 | B-K-02 | Kontoarten: Girokonto, Tagesgeld/Sparkonto, Festgeld, Kreditkarte, Darlehen, Bausparen, Bargeld, Sonstiges. | MUSS | acht Kontoarten | test_account_input_is_validated | umgesetzt, getestet |
-| B-K-03 | Angaben: Bezeichnung, Bank, Inhaber, IBAN oder Kartenkennung (nur letzte vier Stellen), Kontoart, … | MUSS | alle Angaben; Fremdwährungsbetrag mit den Umsätzen (0.2) | test_accounts.py | teilweise |
+| B-K-03 | Angaben: Bezeichnung, Bank, Inhaber, IBAN oder Kartenkennung (nur letzte vier Stellen), Kontoart, … | MUSS | alle Angaben; Originalbetrag am Umsatz | test_accounts.py, test_credit_card_excel | umgesetzt, getestet |
 | B-K-04 | Ein Konto kann ohne Verlust von Umsätzen, Kategorien und Freigaben zwischen offline und online wechseln, wenn … | MUSS | Phase 0.4 | – | offen |
 | B-K-05 | Dasselbe Konto (gleiche IBAN) existiert nur einmal, auch wenn es über mehrere Zugänge erreichbar ist. | MUSS | eindeutiger Index; Zuordnung mehrerer Zugänge mit 0.4 | test_iban_is_unique_and_normalized | umgesetzt, getestet |
-| B-K-06 | Beträge als `Decimal` bzw. `numeric`, nie als Gleitkommazahl. Der berechnete Saldo wird mit dem Saldo der … | MUSS | `numeric(14,2)`, Beträge als Text; Saldenvergleich ab 0.2 | test_account_input_is_validated, money.test.ts | teilweise |
-| B-K-07 | Archivieren erhält alle Daten. Endgültiges Löschen verlangt die Stufe Verwalten, eine Bestätigung mit Angabe … | MUSS | Archivieren, Wiederherstellen, Löschen mit Rückfrage; Buchungen und Umbuchungen ab 0.2/0.3 | test_archive_restore_delete; E2E | teilweise |
+| B-K-06 | Beträge als `Decimal` bzw. `numeric`, nie als Gleitkommazahl. Der berechnete Saldo wird mit dem Saldo der … | MUSS | `numeric(14,2)`, Beträge als Text; Vergleich mit dem Endsaldo der Datei, mit der Bank ab 0.4 | test_unreadable_rows_and_wrong_balances_need_confirmation, money.test.ts | teilweise |
+| B-K-07 | Archivieren erhält alle Daten. Endgültiges Löschen verlangt die Stufe Verwalten, eine Bestätigung mit Angabe … | MUSS | Archivieren, Wiederherstellen, Löschen mit Zahl der Buchungen; Umbuchungen ab 0.3 | test_archive_restore_delete, test_deleting_an_account_removes_bookings_and_files; E2E | teilweise |
 | B-F-01 | Abruf über FinTS 3.0 mit PIN/TAN. Kein Auslesen von Bank-Webseiten und kein Umgehen von Freigaben. | MUSS | Phase 0.4 | – | offen |
 | B-F-02 | Einrichten eines Zugangs: Bank wählen, Kennung und PIN eingeben, TAN-Verfahren und gegebenenfalls Gerät … | MUSS | Phase 0.4 | – | offen |
 | B-F-03 | Je gemeldetem Konto ist sichtbar, was die Bank dafür anbietet (Saldo, Umsätze, nichts). Konten ohne abrufbare … | MUSS | Phase 0.4 | – | offen |
@@ -57,35 +57,35 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-F-14 | Bankbibliothek hinter einer eigenen Adapter-Schnittstelle. Ausgangspunkt ist die Entscheidung aus … | MUSS | ADR 0001 vorgeschlagen; Umsetzung 0.4 | – | teilweise |
 | B-F-15 | Simulationsadapter für Entwicklung und CI, überall als „Simulation“ gekennzeichnet. | MUSS | Phase 0.4 | – | offen |
 | B-F-16 | Elektronische Kontoauszüge als PDF abrufen, soweit die Bank das über FinTS anbietet, und am Konto ablegen. | SOLL | Phase 0.4 | – | offen |
-| B-I-01 | Ablauf: Datei wählen → Konto und Format erkennen → Vorschau mit neuen, bereits vorhandenen und fehlerhaften … | MUSS | Phase 0.2 | – | offen |
-| B-I-02 | Formate: PDF, CSV, Excel (XLSX), CAMT (052/053, auch als ZIP) und MT940. Aus Excel-Dateien werden nur Werte … | MUSS | Phase 0.2 | – | offen |
-| B-I-03 | Dubletten werden auch bei überlappenden Zeiträumen erkannt und zwischen Abruf, CSV, PDF und Handbuchung. … | MUSS | Phase 0.2 | – | offen |
-| B-I-04 | Originaldatei unverändert und verschlüsselt ablegen, mit Prüfsumme, Zeitpunkt und Person. Jede importierte … | MUSS | Phase 0.2 | – | offen |
-| B-I-05 | Ein Import lässt sich als Ganzes zurücknehmen. Wurden Buchungen inzwischen kategorisiert, geteilt oder … | MUSS | Phase 0.2 | – | offen |
-| B-I-06 | Überwachter Ordner auf dem Server je Konto: Eine abgelegte Datei wird eingelesen und als Aufgabe zur Prüfung … | SOLL | Phase 0.2 | – | offen |
-| B-I-07 | Erinnerung, wenn für ein Offline-Konto der erwartete monatliche Auszug fehlt. | SOLL | Phase 0.2 | – | offen |
-| B-I-10 | Importprofil je Bank: Trennzeichen bzw. Tabellenblatt, Zeichensatz, Kopfzeile, Datums- und Zahlenformat, … | MUSS | Phase 0.2 | – | offen |
-| B-I-11 | Profile werden gespeichert und beim nächsten Import automatisch erkannt. Ändert die Bank ihr Format, bricht … | MUSS | Phase 0.2 | – | offen |
-| B-I-20 | PDF-Kontoauszüge mit Textebene über ein Leseprofil je Bank und Layout auswerten: Auszugsnummer, Zeitraum, … | MUSS | Phase 0.2 | – | offen |
-| B-I-21 | Kontrollrechnung: Anfangssaldo + Umsätze = Endsaldo. Geht sie nicht auf, wird die Abweichung angezeigt und … | MUSS | Phase 0.2 | – | offen |
-| B-I-22 | Erkannte Umsätze sind in der Vorschau neben dem PDF korrigierbar. Korrekturen sind gekennzeichnet. | MUSS | Phase 0.2 | – | offen |
-| B-I-23 | Erstes Profil: Kreditkarte der easybank Deutschland (Abschnitt 6.5). | MUSS | Phase 0.2 | – | offen |
-| B-I-24 | Ein PDF ohne passendes Profil kann trotzdem als Auszug am Konto abgelegt und von Hand gebucht werden. | MUSS | Phase 0.2 | – | offen |
-| B-I-25 | Texterkennung für eingescannte Auszüge, lokal auf dem Server. | KANN | Phase 0.2 | – | offen |
-| B-I-30 | In Offline-Konten Buchungen anlegen, ändern und löschen: Datum, Betrag, Einnahme/Ausgabe/Umbuchung, … | MUSS | Phase 0.2 | – | offen |
-| B-I-31 | Kommt später ein passender Umsatz per Import, schlägt die Anwendung vor, beide zusammenzuführen. Kategorie … | MUSS | Phase 0.2 | – | offen |
-| B-I-32 | Abgerufene und importierte Umsätze behalten ihre Originaldaten. Änderbar sind nur eigene Angaben wie … | MUSS | Phase 0.2 | – | offen |
-| B-I-33 | Wiederkehrende Buchungen als Vorlage mit Intervall, zum Beispiel Taschengeld in bar. | SOLL | Phase 0.2 | – | offen |
-| B-I-34 | Bestandsabgleich für Bargeld: gezählten Betrag eingeben, Differenz als eigene, gekennzeichnete Buchung … | SOLL | Phase 0.2 | – | offen |
-| B-I-40 | Umsatzexport (Excel oder CSV) und Monatsabrechnung (PDF) desselben Zeitraums führen zum gleichen Ergebnis … | MUSS | Phase 0.2 | – | offen |
-| B-I-41 | Bedeutung der beiden Spalten „Buchungsdatum“ anhand der Musterdateien festlegen (Belegdatum und Buchungstag) … | MUSS | Phase 0.2 | – | offen |
-| B-I-42 | Referenznummern, die Excel als Zahl gespeichert und dadurch gekürzt hat, gelten nicht als eindeutig; dann … | MUSS | Phase 0.2 | – | offen |
-| B-I-43 | Umsätze mit Status „vorgemerkt“ werden wie in B-F-12 behandelt. | MUSS | Phase 0.2 | – | offen |
-| B-I-44 | Bei Fremdwährung zählt der Euro-Betrag; der Originalbetrag bleibt als Information sichtbar. | MUSS | Phase 0.2 | – | offen |
-| B-I-45 | Mehrere Karten in einer Datei gehören zum selben Konto. Gespeichert werden je Umsatz höchstens die letzten … | MUSS | Phase 0.2 | – | offen |
-| B-I-46 | Der Einzug der Abrechnung vom Girokonto wird als Umbuchung erkannt (Abschnitt 7), damit die Kartenumsätze … | MUSS | Phase 0.2 | – | offen |
-| B-I-47 | Saldenkontrolle mit den Angaben der Datei; enthält der Verfügungsrahmen vorgemerkte Umsätze, werden diese … | MUSS | Phase 0.2 | – | offen |
-| B-I-48 | Für die Tests im Repository werden künstliche Dateien mit gleichem Aufbau erstellt; Musterdateien des … | MUSS | Phase 0.2 | – | offen |
+| B-I-01 | Ablauf: Datei wählen → Konto und Format erkennen → Vorschau mit neuen, bereits vorhandenen und fehlerhaften … | MUSS | Vorschau vor jeder Übernahme, mehrere Dateien, Konto anhand der IBAN | test_import_detects_account_and_books_only_after_confirmation; E2E | umgesetzt, getestet |
+| B-I-02 | Formate: PDF, CSV, Excel (XLSX), CAMT (052/053, auch als ZIP) und MT940. Aus Excel-Dateien werden nur Werte … | MUSS | CSV, XLSX, CAMT, ZIP, MT940; PDF nur als Ablage, Auslesen mit 0.2.1 | test_statements.py | teilweise |
+| B-I-03 | Dubletten werden auch bei überlappenden Zeiträumen erkannt und zwischen Abruf, CSV, PDF und Handbuchung. … | MUSS | Referenz, Fingerabdruck, Tag und Betrag, Handbuchung; Abruf ab 0.4, PDF ab 0.2.1 | test_second_import_with_overlap_creates_no_duplicates, test_two_equal_bookings_on_one_day_are_both_kept | teilweise |
+| B-I-04 | Originaldatei unverändert und verschlüsselt ablegen, mit Prüfsumme, Zeitpunkt und Person. Jede importierte … | MUSS | AES-256-GCM, SHA-256, Verweis je Buchung, ClamAV | test_import_detects_account_and_books_only_after_confirmation, test_infected_file_is_rejected | umgesetzt, getestet |
+| B-I-05 | Ein Import lässt sich als Ganzes zurücknehmen. Wurden Buchungen inzwischen kategorisiert, geteilt oder … | MUSS | Rücknahme mit Angabe der Folgen; Kategorien und Teilungen ab 0.3 | test_manual_booking_is_merged_and_restored_on_revert, test_own_data_only_on_imported_bookings; E2E | umgesetzt, getestet |
+| B-I-06 | Überwachter Ordner auf dem Server je Konto: Eine abgelegte Datei wird eingelesen und als Aufgabe zur Prüfung … | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
+| B-I-07 | Erinnerung, wenn für ein Offline-Konto der erwartete monatliche Auszug fehlt. | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
+| B-I-10 | Importprofil je Bank: Trennzeichen bzw. Tabellenblatt, Zeichensatz, Kopfzeile, Datums- und Zahlenformat, … | MUSS | Vorschlag, Zuordnung, Format, Vorzeichenregel | test_statements.py, test_mapping_is_remembered_and_changed_layout_stops_the_import; E2E | umgesetzt, getestet |
+| B-I-11 | Profile werden gespeichert und beim nächsten Import automatisch erkannt. Ändert die Bank ihr Format, bricht … | MUSS | je Konto und Format gespeichert | test_mapping_is_remembered_and_changed_layout_stops_the_import | umgesetzt, getestet |
+| B-I-20 | PDF-Kontoauszüge mit Textebene über ein Leseprofil je Bank und Layout auswerten: Auszugsnummer, Zeitraum, … | MUSS | Phase 0.2.1, wartet auf Musterdateien | – | offen |
+| B-I-21 | Kontrollrechnung: Anfangssaldo + Umsätze = Endsaldo. Geht sie nicht auf, wird die Abweichung angezeigt und … | MUSS | Salden aus CAMT und MT940, Abweichung nur mit Bestätigung; PDF mit 0.2.1 | test_unreadable_rows_and_wrong_balances_need_confirmation | teilweise |
+| B-I-22 | Erkannte Umsätze sind in der Vorschau neben dem PDF korrigierbar. Korrekturen sind gekennzeichnet. | MUSS | Phase 0.2.1 | – | offen |
+| B-I-23 | Erstes Profil: Kreditkarte der easybank Deutschland (Abschnitt 6.5). | MUSS | Phase 0.2.1, wartet auf Musterdateien | – | offen |
+| B-I-24 | Ein PDF ohne passendes Profil kann trotzdem als Auszug am Konto abgelegt und von Hand gebucht werden. | MUSS | Ablage am Konto, Handbuchung | test_pdf_without_profile_is_filed; E2E | umgesetzt, getestet |
+| B-I-25 | Texterkennung für eingescannte Auszüge, lokal auf dem Server. | KANN | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
+| B-I-30 | In Offline-Konten Buchungen anlegen, ändern und löschen: Datum, Betrag, Einnahme/Ausgabe/Umbuchung, … | MUSS | Erfassen, Ändern, Löschen mit Vorschlägen; Kategorie und Umbuchung mit 0.3 | test_manual_bookings_change_the_balance; E2E | teilweise |
+| B-I-31 | Kommt später ein passender Umsatz per Import, schlägt die Anwendung vor, beide zusammenzuführen. Kategorie … | MUSS | Zusammenführen vorgeschlagen, Notiz bleibt; Kategorie mit 0.3 | test_manual_booking_is_merged_and_restored_on_revert; E2E | umgesetzt, getestet |
+| B-I-32 | Abgerufene und importierte Umsätze behalten ihre Originaldaten. Änderbar sind nur eigene Angaben wie … | MUSS | nur eigener Name und Notiz änderbar | test_own_data_only_on_imported_bookings | umgesetzt, getestet |
+| B-I-33 | Wiederkehrende Buchungen als Vorlage mit Intervall, zum Beispiel Taschengeld in bar. | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
+| B-I-34 | Bestandsabgleich für Bargeld: gezählten Betrag eingeben, Differenz als eigene, gekennzeichnete Buchung … | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
+| B-I-40 | Umsatzexport (Excel oder CSV) und Monatsabrechnung (PDF) desselben Zeitraums führen zum gleichen Ergebnis … | MUSS | Phase 0.2.1, wartet auf Musterdateien | – | offen |
+| B-I-41 | Bedeutung der beiden Spalten „Buchungsdatum“ anhand der Musterdateien festlegen (Belegdatum und Buchungstag) … | MUSS | beide Werte gespeichert; Bedeutung vorläufig, bis Musterdateien vorliegen | test_easybank_excel_layout (künstliche Datei) | teilweise |
+| B-I-42 | Referenznummern, die Excel als Zahl gespeichert und dadurch gekürzt hat, gelten nicht als eindeutig; dann … | MUSS | gekürzte Nummern gelten nicht als Referenz | test_easybank_excel_layout, test_credit_card_excel | umgesetzt, getestet |
+| B-I-43 | Umsätze mit Status „vorgemerkt“ werden wie in B-F-12 behandelt. | MUSS | gekennzeichnet, nicht gebucht; Kategorien ab 0.3 | test_credit_card_excel | umgesetzt, getestet |
+| B-I-44 | Bei Fremdwährung zählt der Euro-Betrag; der Originalbetrag bleibt als Information sichtbar. | MUSS | Euro-Betrag zählt, Originalbetrag sichtbar | test_easybank_excel_layout | umgesetzt, getestet |
+| B-I-45 | Mehrere Karten in einer Datei gehören zum selben Konto. Gespeichert werden je Umsatz höchstens die letzten … | MUSS | nur letzte vier Stellen, auch in Texten | test_easybank_excel_layout, test_full_card_numbers_are_never_kept | umgesetzt, getestet |
+| B-I-46 | Der Einzug der Abrechnung vom Girokonto wird als Umbuchung erkannt (Abschnitt 7), damit die Kartenumsätze … | MUSS | Phase 0.3 (Umbuchungen) | – | offen |
+| B-I-47 | Saldenkontrolle mit den Angaben der Datei; enthält der Verfügungsrahmen vorgemerkte Umsätze, werden diese … | MUSS | Phase 0.2.1, wartet auf Musterdateien | – | offen |
+| B-I-48 | Für die Tests im Repository werden künstliche Dateien mit gleichem Aufbau erstellt; Musterdateien des … | MUSS | `backend/tests/statements`, frei erfunden | Review | umgesetzt |
 | B-U-01 | Beide Seiten bleiben als eigene Buchungen auf ihren Konten erhalten und werden verknüpft. Salden ändern sich … | MUSS | Phase 0.3 | – | offen |
 | B-U-02 | Automatische Erkennung anhand von entgegengesetzt gleichem Betrag, eigener IBAN der Gegenseite, Datum im … | MUSS | Phase 0.3 | – | offen |
 | B-U-03 | Ist erst eine Seite vorhanden, etwa weil der Auszug des Offline-Kontos noch fehlt, heißt der Zustand … | MUSS | Phase 0.3 | – | offen |
@@ -116,12 +116,12 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-N-01 | Über die Glocke und auf Wunsch per E-Mail: Freigabe nötig, Abruf fehlgeschlagen, Importdatei zu prüfen, Saldo … | MUSS | Phase 0.5 | – | offen |
 | B-N-02 | Einstellbare Hinweise: Kontostand unter einem Wert, hohe Abbuchung, Budget überschritten, Auszug überfällig. | SOLL | Phase 0.5 | – | offen |
 | B-M-01 | Einmalige Übernahme früherer Umsätze aus WISO Mein Geld über dessen Dateiexport, mit frei wählbarer Zuordnung … | KANN | Phase 0.6 | – | offen |
-| B-M-02 | Ohne Übernahme beginnt jedes Konto mit einem Anfangssaldo zum Stichtag. Ältere Umsätze lassen sich später … | MUSS | Anfangssaldo zum Stichtag; ältere Umsätze ab 0.2 | test_accounts.py | teilweise |
+| B-M-02 | Ohne Übernahme beginnt jedes Konto mit einem Anfangssaldo zum Stichtag. Ältere Umsätze lassen sich später … | MUSS | ältere Umsätze ändern den Kontostand nicht | test_older_bookings_do_not_change_the_balance | umgesetzt, getestet |
 | B-M-03 | Vollständiger Export aller Daten eines Haushalts in offenen Formaten, damit ein späterer Wechsel möglich … | MUSS | Phase 0.6 | – | offen |
 | B-X-01 | Alle Vorgaben aus VAMIREO.sys gelten, insbesondere interne Netze, TLS, serverseitige Rechteprüfung, … | MUSS | siehe Abschnitt 2 | siehe Abschnitt 2 | teilweise |
 | B-X-02 | Zwei-Faktor-Anmeldung für alle Personen bei jeder Anmeldung, auch für Kinder, nicht abschaltbar und ohne … | MUSS | `services/auth.py`, alle Anmeldearten | test_second_factor_is_mandatory_for_everyone; tests/ldap (Simulation); E2E | umgesetzt, getestet |
 | B-X-03 | Betrieb im Heimnetz oder über VPN empfohlen; ein öffentlicher Zugang über das Internet ist nicht vorgesehen … | MUSS | `INSTALLATION.md` Abschnitt 3.5 | Review | umgesetzt |
-| B-X-04 | Verschlüsselte, geprüfte Sicherung von Datenbank und Dateien. Der Schlüssel wird getrennt gesichert. Nach … | MUSS | `scripts/backup.sh`, `restore.sh` | CI-Job e2e; Dubletten und Abrufe erst ab 0.2/0.4 | teilweise |
+| B-X-04 | Verschlüsselte, geprüfte Sicherung von Datenbank und Dateien. Der Schlüssel wird getrennt gesichert. Nach … | MUSS | `scripts/backup.sh`, `restore.sh`; Buchungen und Dateien enthalten | CI-Job e2e; Abrufe erst ab 0.4 | teilweise |
 | B-X-05 | Keine echten Kontoauszüge, IBANs, Kennungen, Produktnummern oder Namen in Repository, Tests, Bildschirmfotos, … | MUSS | `.gitignore`, `CLAUDE.md`, nur fiktive Daten | Review vor dem Commit | umgesetzt |
 | B-X-06 | Echte Bankabrufe nur auf dem Server des Auftraggebers, nach seiner Freigabe und durch ihn selbst. | MUSS | kein Bankabruf im Code | Review | umgesetzt |
 | B-X-07 | 20.000 Umsätze je Konto und 200.000 insgesamt; Umsatzliste und Auswertungen antworten dabei in der Regel … | SOLL | Phase 0.9 | – | offen |
@@ -144,14 +144,14 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | TA-G10 | Keine Geheimnisse im Repository, in Logs oder API-Antworten. | MUSS | Secrets aus .env/Docker-Secrets; API gibt keine Geheimnisse aus | test_no_secrets_in_me_response, test_ldap_config_never_returns_secret, test_smtp_admin_never_returns_password | umgesetzt, getestet |
 | TA-G11 | Lizenz: GNU General Public License Version 3 (GPL-3.0-or-later) für alle Anwendungen; Lizenztext in LICENSE, Hinweis in … | MUSS | Lizenz GPL-3.0-or-later; Lizenzprüfung Banking-Bibliotheken in ADR 0001 | Abhängigkeitslizenzen: Bericht ausstehend | teilweise |
 | TA-B01 | Die Datenbank hat keinen veröffentlichten Port. | MUSS | compose.yaml: nur `proxy` mit Port | Review; Compose-Lauf ausstehend | umgesetzt |
-| TA-B02 | Dateien liegen in einem Volume außerhalb des Webverzeichnisses; Abruf nur über die API mit Rechteprüfung. | MUSS | Logo im Daten-Volume, Abruf über API | test_custom_logo | umgesetzt |
+| TA-B02 | Dateien liegen in einem Volume außerhalb des Webverzeichnisses; Abruf nur über die API mit Rechteprüfung. | MUSS | Logo und Importdateien im Daten-Volume, Abruf nur über die API | test_custom_logo, test_import_detects_account_and_books_only_after_confirmation | umgesetzt, getestet |
 | TA-B03 | Konfiguration über eine .env-Datei mit Vorlage .env.example. | MUSS | .env.example, scripts/generate-secrets.sh | Review | umgesetzt |
 | TA-B04 | Gesundheitsprüfungen (/api/health) für alle Container; Start in der richtigen Reihenfolge. | MUSS | /api/health/live und /ready, Compose-Healthchecks | test_health_live; Compose-Stack mit --wait | umgesetzt, getestet |
 | TA-B05 | Skripte für Installation, Update (mit Migration), Backup, Wiederherstellung und Deinstallation; dokumentiert in … | MUSS | `scripts/install.sh`, `update.sh`, `backup.sh`, `restore.sh`, `uninstall.sh`; `INSTALLATION.md` §3.3, §5 | CI-Job e2e (Sicherung, Wiederherstellung) | umgesetzt |
 | TA-B06 | Backups sind verschlüsselt. | MUSS | GnuPG symmetrisch AES-256 mit `secrets/backup_key`, Datei `0600`; falscher Schlüssel bricht ab | CI-Job e2e | umgesetzt |
 | TA-B07 | Images bauen reproduzierbar mit festen Versionen und aktualisieren beim Bau die Systempakete. | MUSS | feste Basis-Image-Versionen, Trivy in CI | Trivy im CI-Job images | umgesetzt |
 | TA-B08 | Zugangsdaten zu Fremdsystemen (LDAP, SMTP, IMAP), die in der Oberfläche gepflegt werden, liegen verschlüsselt in der Datenbank. | MUSS | LDAP-/SMTP-Passwörter verschlüsselt (app/core/crypto.py) | test_secret_roundtrip_and_context_binding | umgesetzt, getestet |
-| TA-V01 | Versionsnummer 0.<Phase>.<Korrektur> bis zur Freigabe, danach MAJOR.MINOR.PATCH (SemVer). | MUSS | `VERSION` = 0.1.0 | test_real_changelog_contains_running_version | umgesetzt, getestet |
+| TA-V01 | Versionsnummer 0.<Phase>.<Korrektur> bis zur Freigabe, danach MAJOR.MINOR.PATCH (SemVer). | MUSS | `VERSION` = 0.2.0 | test_real_changelog_contains_running_version | umgesetzt, getestet |
 | TA-V02 | CHANGELOG.md im Format „Keep a Changelog“ (Hinzugefügt / Geändert / Behoben / Sicherheit / Dokumentation). | MUSS | CHANGELOG.md | test_changelog_sections_and_plain_text | umgesetzt, getestet |
 | TA-V03 | Arbeit auf einem Arbeitszweig, Übernahme nach main per Pull Request, Tag vX.Y.Z auf dem Merge-Commit. | MUSS | Arbeitszweig `claude/phase-0.1`, Übernahme mit Merge-Commit ohne Pull Request | Git-Historie; Tag setzt der Auftraggeber | teilweise |
 | TA-V04 | Eine Version wird erst zur Übernahme angeboten, wenn die CI vollständig grün ist. | MUSS | .github/workflows/ci.yml | CI-Ergebnis je Version in `TESTREPORT.md` | umgesetzt |
@@ -278,7 +278,7 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | TA-BN03 | Gelesene Benachrichtigungen werden nach einer einstellbaren Frist gelöscht (Richtwert 90 Tage). | SOLL | Aufbewahrungsfrist einstellbar (Standard 90 Tage) | Review | umgesetzt |
 | TA-BN04 | Push-Benachrichtigungen aufs Gerät (Web Push) gibt es nicht; sie würden über die Server von Google, Apple oder Mozilla laufen … | MUSS | kein Web Push | Review (kein Push-Code) | umgesetzt, getestet |
 | TA-X01 | Sicherheits-Header: Content-Security-Policy nur mit eigener Herkunft (default-src 'self'), HSTS, X-Content-Type-Options, … | MUSS | CSP, HSTS, weitere Header in nginx | E2E (keine externen Anfragen); Review der Header | umgesetzt |
-| TA-X02 | Uploads: Typprüfung nach Inhalt, Größenbegrenzung, Virenprüfung (ClamAV), Quarantäne bei Befund. | MUSS | Typprüfung, Größe, ClamAV-Anbindung; Quarantäne erst mit dem Dateiimport (0.2) | test_custom_logo; ClamAV-Test mit EICAR | teilweise |
+| TA-X02 | Uploads: Typprüfung nach Inhalt, Größenbegrenzung, Virenprüfung (ClamAV), Quarantäne bei Befund. | MUSS | Typprüfung, Größe, ClamAV; Dateien mit Befund werden abgewiesen statt aufbewahrt | test_harmful_or_foreign_files_are_rejected, test_infected_file_is_rejected | abweichend, siehe `ARCHITEKTUR.md` Abschnitt 7 |
 | TA-X03 | HTML aus Editoren wird auf dem Server bereinigt (Positivliste). | MUSS | Vorlagen nur Text mit maskierten Platzhaltern | test_template_editing_rules | umgesetzt |
 | TA-X04 | Audit-Protokoll unveränderlich (nur anfügen), Aufbewahrung einstellbar, ohne Geheimnisse. | MUSS | Hash-Kette, nur anfügen | test_audit_chain_and_immutability, test_audit_tampering_detected | umgesetzt, getestet |
 | TA-X05 | Technische Logs ohne personenbezogene Daten, in JSON, mit Anfrage-Kennung. | MUSS | JSON-Logs mit Anfrage-Kennung | Review | umgesetzt |

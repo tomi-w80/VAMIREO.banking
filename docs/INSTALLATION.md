@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.1.0 |
+| Version | 0.2.0 |
 | Stand | 26.12.2026 |
 | Status | Installation für Test- und Abnahmeumgebungen. **Nicht für den Produktivbetrieb freigegeben.** Skripte für Installation, Update, Sicherung, Wiederherstellung und Deinstallation: `scripts/` (TA-B05). |
 
@@ -25,7 +25,7 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
                                                        └── /api/      ──▶ backend (FastAPI)
                                                                             ├── db (PostgreSQL 17)
                                                                             ├── redis (Celery-Broker)
-                                                                            ├── Volume documents (eigenes Logo, ab 0.2 Importdateien)
+                                                                            ├── Volume documents (eigenes Logo, Importdateien verschlüsselt)
                                                                             └── LDAP/AD (ausgehend)
                                                      worker / scheduler (Celery) ──▶ db, redis, LDAP, SMTP, clamav
 ```
@@ -44,22 +44,22 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
 - Netzwerk `internal` ist als `internal: true` angelegt: Datenbank und Redis haben keinen Internetzugang und keinen veröffentlichten Port.
 - Alle Netzwerk- und Volume-Namen beginnen mit dem Compose-Projektnamen (Standard `vamireo-banking`). Mehrere Installationen oder andere Projekte auf demselben Host kollidieren deshalb nicht, solange Projektname und Port verschieden sind.
 - Alle Container der Anwendung laufen mit schreibgeschütztem Dateisystem, ohne zusätzliche Linux-Capabilities und mit `no-new-privileges`. Ausnahme: Das offizielle ClamAV-Image braucht ein beschreibbares Dateisystem; es läuft mit `no-new-privileges` und ist nur aus dem internen Netz erreichbar.
-- Volumes: `db_data` (Datenbank), `redis_data`, `documents` (eigenes Logo; ab Phase 0.2 Importdateien; nur `backend` und `worker`), `clamav_db` (Virensignaturen). `documents` gehört in jede Datensicherung zusammen mit der Datenbank.
-- Nach dem ersten Start lädt ClamAV die Signaturen herunter. Das dauert einige Minuten; bis dahin ist der Dienst nicht `healthy` und `worker` startet nicht.
+- Volumes: `db_data` (Datenbank), `redis_data`, `documents` (eigenes Logo, Importdateien verschlüsselt; nur `backend` und `worker`), `clamav_db` (Virensignaturen). `documents` gehört in jede Datensicherung zusammen mit der Datenbank.
+- Nach dem ersten Start lädt ClamAV die Signaturen herunter. Das dauert einige Minuten; bis dahin ist der Dienst nicht `healthy`, `worker` startet nicht und Kontoauszüge lassen sich nicht hochladen.
 
 ## 3. Installation
 
 ### 3.1 Repository und Konfiguration
 
 Installiert wird immer eine **freigegebene Version**: Jede Version steht auf `main` und trägt einen Tag `vX.Y.Z`
-(z. B. `v0.1.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
+(z. B. `v0.2.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
 
 ```bash
 git clone https://github.com/tomi-w80/VAMIREO.banking.git vamireo-banking
 ```
 
 ```bash
-cd vamireo-banking && git checkout v0.1.0
+cd vamireo-banking && git checkout v0.2.0
 ```
 
 ```bash
@@ -112,11 +112,11 @@ Beim Bauen werden die Systempakete der Basis-Images aktualisiert (Debian-Spiegel
 Hinter einem TLS-prüfenden Proxy kann beim Bauen eine zusätzliche CA übergeben werden. Sie wird nur während des Builds verwendet und gelangt nicht ins Image:
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.1.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.2.0 .
 ```
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.1.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.2.0 .
 ```
 
 Kontrolle:
@@ -156,6 +156,7 @@ server {
     client_max_body_size 60m;
 
     location / {
+        client_max_body_size 12m;  # Kontoauszüge bis 10 MB
         proxy_pass http://127.0.0.1:8491;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -223,7 +224,7 @@ Die Sicherung läuft bei laufendem Betrieb. Sie enthält die Datenbank (`pg_dump
 ### 5.2 Wiederherstellung
 
 ```bash
-scripts/restore.sh backups/banking-20261226T013000Z-v0.1.0.tar.gpg
+scripts/restore.sh backups/banking-20261226T013000Z-v0.2.0.tar.gpg
 ```
 
 Ablauf:
@@ -245,7 +246,7 @@ git fetch --tags origin
 ```
 
 ```bash
-git checkout v0.1.0
+git checkout v0.2.0
 ```
 
 Die Versionsnummer ersetzen Sie durch die gewünschte Version. Den Tag setzt der Auftraggeber auf GitHub, bevor er
