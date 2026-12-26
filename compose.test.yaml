@@ -10,6 +10,9 @@ services:
     environment:
       BANKING_ENVIRONMENT: test
     networks: [internal, egress, testad]
+  bank:
+    environment:
+      BANKING_ENVIRONMENT: test
   clamav:
     environment:
       # Tests ohne Signatur-Download: die im Image enthaltenen Signaturen genügen (EICAR-Prüfung)

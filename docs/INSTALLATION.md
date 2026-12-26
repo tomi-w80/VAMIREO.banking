@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.3.0 |
+| Version | 0.4.0 |
 | Stand | 26.12.2026 |
 | Status | Installation für Test- und Abnahmeumgebungen. **Nicht für den Produktivbetrieb freigegeben.** Skripte für Installation, Update, Sicherung, Wiederherstellung und Deinstallation: `scripts/` (TA-B05). |
 
@@ -12,7 +12,7 @@
 |---|---|
 | Betriebssystem | Linux-Server (x86_64) mit Docker Engine ≥ 24 und Docker Compose v2 |
 | Ressourcen | 2 vCPU, 6 GB RAM (davon bis 2 GB für ClamAV), 20 GB freier Speicher |
-| Netzwerk | Ein externer Reverse-Proxy (z. B. vorhandener Nginx, Traefik, HAProxy) übernimmt TLS und leitet auf den veröffentlichten Port weiter. Ausgehend: LDAPS/STARTTLS zum Domänencontroller, SMTP zum Mailserver, HTTPS zu den ClamAV-Signaturservern (`database.clamav.net`) oder einem internen Spiegel. Ab Phase 0.4 zusätzlich HTTPS zu den FinTS-Adressen der eingerichteten Banken (ADR 0001, noch nicht enthalten). |
+| Netzwerk | Ein externer Reverse-Proxy (z. B. vorhandener Nginx, Traefik, HAProxy) übernimmt TLS und leitet auf den veröffentlichten Port weiter. Ausgehend: LDAPS/STARTTLS zum Domänencontroller, SMTP zum Mailserver, HTTPS zu den ClamAV-Signaturservern (`database.clamav.net`) oder einem internen Spiegel. Für den Bankabruf HTTPS (Port 443) zu den FinTS-Adressen der Bankenliste (sys → Banking); diese Verbindung baut nur der Dienst `bank` auf. |
 | Build | Zugriff auf Docker Hub, PyPI und npm beim Erstellen der Images – oder vorab gebaute Images aus einer internen Registry |
 
 Die Anwendung benötigt **keine** anderen VAMIREO-Anwendungen, keine gemeinsame Datenbank und keine externen Cloud-Dienste.
@@ -27,7 +27,7 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
                                                                             ├── redis (Celery-Broker)
                                                                             ├── Volume documents (eigenes Logo, Importdateien verschlüsselt)
                                                                             └── LDAP/AD (ausgehend)
-                                                     worker / scheduler (Celery) ──▶ db, redis, LDAP, SMTP, clamav
+                                                     worker / bank / scheduler (Celery) ──▶ db, redis, LDAP, SMTP, clamav, Banken
 ```
 
 | Dienst | Aufgabe | Netzwerke |
@@ -36,6 +36,7 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
 | `migrate` | Führt beim Start die Datenbankmigrationen aus und beendet sich | `internal` |
 | `backend` | REST-API | `edge`, `internal`, `egress` |
 | `worker` | Hintergrundaufgaben (E-Mail-Versand, LDAP-Nachprüfung, Update-Mitteilung, Bereinigung von Sitzungen und gelesenen Benachrichtigungen) | `internal`, `egress` |
+| `bank` | Bankabrufe per FinTS | `internal`, `egress` |
 | `scheduler` | Zeitplan der Hintergrundaufgaben (Celery Beat) | `internal` |
 | `db` | PostgreSQL 17 | `internal` |
 | `redis` | Nachrichtenbroker (mit Passwort) | `internal` |
@@ -52,14 +53,14 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
 ### 3.1 Repository und Konfiguration
 
 Installiert wird immer eine **freigegebene Version**: Jede Version steht auf `main` und trägt einen Tag `vX.Y.Z`
-(z. B. `v0.3.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
+(z. B. `v0.4.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
 
 ```bash
 git clone https://github.com/tomi-w80/VAMIREO.banking.git vamireo-banking
 ```
 
 ```bash
-cd vamireo-banking && git checkout v0.3.0
+cd vamireo-banking && git checkout v0.4.0
 ```
 
 ```bash
@@ -91,7 +92,7 @@ scripts/generate-secrets.sh
 
 Das Skript erzeugt `master_key`, `db_owner_password`, `db_app_password`, `redis_password` und `backup_key` (Schlüssel der Datensicherungen, §5.1) mit Zufallswerten sowie die leere Datei `kerberos.keytab` (für die Windows-Anmeldung, Administrationshandbuch §5.1; ohne Einrichtung bleibt sie leer). Vorhandene Dateien überschreibt es nie. Das Verzeichnis erhält die Rechte `0700`. Die Dateien sind `0644`, damit die Container-Benutzer sie lesen können.
 
-> **Master-Key sichern.** Mit dem Master-Key sind das LDAP-Bind-Passwort, das SMTP-Passwort und die MFA-Geheimnisse verschlüsselt. Geht er verloren, müssen diese neu eingerichtet werden. Den Schlüssel getrennt von den Datensicherungen aufbewahren.
+> **Master-Key sichern.** Mit dem Master-Key sind Bankkennungen, gespeicherte PINs, die FinTS-Produktnummer, das LDAP-Bind-Passwort, das SMTP-Passwort, die importierten Dateien und die MFA-Geheimnisse verschlüsselt. Geht er verloren, müssen diese neu eingerichtet werden. Den Schlüssel getrennt von den Datensicherungen aufbewahren.
 
 > **Sicherungsschlüssel sichern.** `secrets/backup_key` (Rechte `0600`) verschlüsselt jede Datensicherung. Ohne ihn lässt sich keine Sicherung wiederherstellen. Eine Kopie gehört an einen getrennten, geschützten Ort (z. B. Tresor oder Passwortverwaltung), nicht neben die Sicherungsdateien.
 
@@ -112,11 +113,11 @@ Beim Bauen werden die Systempakete der Basis-Images aktualisiert (Debian-Spiegel
 Hinter einem TLS-prüfenden Proxy kann beim Bauen eine zusätzliche CA übergeben werden. Sie wird nur während des Builds verwendet und gelangt nicht ins Image:
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.3.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.4.0 .
 ```
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.3.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.4.0 .
 ```
 
 Kontrolle:
@@ -187,7 +188,7 @@ Unverschlüsselte Verbindungen und das Abschalten der Zertifikatsprüfung sind n
 | Aufgabe | Befehl |
 |---|---|
 | Status | `docker compose ps` |
-| Protokolle | `docker compose logs -f backend worker` |
+| Protokolle | `docker compose logs -f backend worker bank` |
 | Stoppen | `docker compose stop` |
 | Starten | `docker compose start` |
 | Integrität des Audit-Protokolls prüfen | `docker compose exec backend banking-cli verify-audit` |
@@ -224,7 +225,7 @@ Die Sicherung läuft bei laufendem Betrieb. Sie enthält die Datenbank (`pg_dump
 ### 5.2 Wiederherstellung
 
 ```bash
-scripts/restore.sh backups/banking-20261226T013000Z-v0.3.0.tar.gpg
+scripts/restore.sh backups/banking-20261226T013000Z-v0.4.0.tar.gpg
 ```
 
 Ablauf:
@@ -246,7 +247,7 @@ git fetch --tags origin
 ```
 
 ```bash
-git checkout v0.3.0
+git checkout v0.4.0
 ```
 
 Die Versionsnummer ersetzen Sie durch die gewünschte Version. Den Tag setzt der Auftraggeber auf GitHub, bevor er

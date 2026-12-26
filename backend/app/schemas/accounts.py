@@ -96,6 +96,20 @@ class VersionIn(BaseModel):
     version: int
 
 
+class AccountBank(BaseModel):
+    """Bankabruf eines Kontos. Ohne Angaben zum Zugang: Die sieht nur, wem er gehört (B-F-10)."""
+
+    # Wird das Konto über einen Bankzugang abgerufen? (B-K-01)
+    online: bool
+    last_success_at: datetime | None
+    # Von der Bank gemeldeter Saldo (B-K-06)
+    balance: Decimal | None
+    balance_date: date | None
+    reported_at: datetime | None
+    # Saldo der Bank minus berechneter Saldo zum selben Tag; None: nicht vergleichbar
+    difference: Decimal | None
+
+
 class AccountOut(BaseModel):
     """Konto aus Sicht der anfragenden Person. Beträge werden als Text übertragen."""
 
@@ -109,12 +123,15 @@ class AccountOut(BaseModel):
     currency: str
     opening_balance: Decimal
     opening_date: date
-    # Saldo mit Herkunft (B-UI-05): Anfangssaldo oder daraus und den Buchungen berechnet
+    # Saldo mit Herkunft (B-UI-05): Anfangssaldo, daraus und den Buchungen berechnet oder von der Bank gemeldet
     balance: Decimal
     balance_date: date
-    balance_source: Literal["opening", "computed"]
+    balance_source: Literal["opening", "computed", "bank"]
     # Anzahl der Buchungen, unter anderem für die Rückfrage vor dem Löschen (B-K-07)
     transactions: int
+    bank: AccountBank
+    # Konto der Simulationsbank, zählt nie zum Gesamtsaldo (B-F-15)
+    simulated: bool
     group_name: str | None
     color: AccountColor
     include_in_total: bool

@@ -578,9 +578,10 @@ def _parse_86(entry: Entry, raw: str) -> None:
         entry.purpose = entry.booking_text
 
 
-def parse_mt940(data: bytes) -> ParseResult:
+def parse_mt940(data: bytes, *, pending: bool = False) -> ParseResult:
+    """``pending``: Vormerkposten (MT942) aus dem Bankabruf; alle Umsätze gelten als vorgemerkt (B-F-12)."""
     text = decode(data)
-    if ":34F:" in text:
+    if ":34F:" in text and not pending:
         raise StatementFormatError("MT942 (Vormerkposten) wird nicht unterstützt; bitte MT940 oder CAMT.053 verwenden.")
     blocks = _statements_mt940(text)
     if not blocks:
@@ -613,7 +614,8 @@ def parse_mt940(data: bytes) -> ParseResult:
                 _parse_86(last, value)
         for e in result.entries[len(result.entries) - sum(1 for t, _ in block if t == "61") :]:
             check_entry(e)
-            if e.amount is not None and not e.errors:
+            e.pending = pending
+            if e.amount is not None and not e.errors and not pending:
                 stmt.entry_sum += e.amount
                 stmt.entry_count += 1
         result.statements.append(stmt)

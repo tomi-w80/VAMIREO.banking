@@ -61,7 +61,7 @@ test("Administrator: Zwei-Faktor-Pflicht, danach direkt sys in der Pflichtgliede
   await expect(page.getByRole("heading", { name: "Benutzer", exact: true })).toBeVisible();
   const sys = page.getByRole("navigation", { name: "Systemverwaltung" });
   const groups = await sys.locator("button.nav-group .nav-label").allInnerTexts();
-  expect(groups).toEqual(["Benutzer und Rechte", "Organisation", "Anbindungen", "System", "Info"]);
+  expect(groups).toEqual(["Benutzer und Rechte", "Organisation", "Banking", "Anbindungen", "System", "Info"]);
   await axe(page, "Benutzer");
   // Kein fachlicher Menüpunkt ohne fachliche Rechte
   await page.getByRole("navigation", { name: "Anwendungen" }).getByRole("link", { name: "banking" }).click();
@@ -570,4 +570,164 @@ test("Kind sieht die Gegenseite einer Umbuchung nicht (AT-08, B-U-07), 360 px", 
   await expect(page.getByRole("heading", { name: "Kategorien" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Hauptkategorie anlegen" })).toHaveCount(0);
   await axe(page, "Kategorien Kind (360 px)");
+});
+
+/* ---- 0.4: Bankabruf, ausschließlich mit der Simulationsbank (B-F-15) ---- */
+test("sys → Banking: Simulation einschalten, Bankenliste pflegen (B-F-01, B-F-15, B-G-06)", async ({ page }) => {
+  const problems = watchProblems(page);
+  await loginWithCode(page);
+  await page.goto("/app/admin/banking");
+  await expect(page.getByRole("heading", { name: "Banken und FinTS", level: 1 })).toBeVisible();
+  await expect(page.getByText(/Ohne eigene FinTS-Produktnummer/)).toBeVisible();
+  await axe(page, "Banking");
+  await page.getByLabel(/Simulationsbank anbieten/).check();
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByLabel(/Simulationsbank anbieten/)).toBeChecked();
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Bank hinzufügen" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Beispielbank");
+  await dialog.getByLabel("Bankleitzahl").fill("12345678");
+  await dialog.getByLabel("FinTS-Adresse").fill("http://fints.example.org/");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(dialog.locator(".error").first()).toBeVisible();
+  await axe(page, "Bank hinzufügen");
+  await dialog.getByLabel("FinTS-Adresse").fill("https://fints.example.org/");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.locator(".import-list")).toContainText("Beispielbank");
+  await page.getByRole("button", { name: "Beispielbank löschen" }).click();
+  await dialog.getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.locator(".import-list")).not.toContainText("Beispielbank");
+  // Die Systemadministration sieht keine Zugänge (AT-15)
+  await page.goto("/app/bankzugaenge");
+  await expect(page.locator("main")).not.toContainText("Zugang einrichten");
+  expect(problems).toEqual([]);
+});
+
+test("Zugang einrichten: falsche PIN, Freigabe in der App, Konten zuordnen, abrufen (B-F-02 bis B-F-07)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await page.goto("/app/bankzugaenge");
+  await axe(page, "Kontenabruf leer");
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Zugang einrichten" }).click();
+  await dialog.getByLabel("Bank", { exact: true }).selectOption({ label: "Harzer Volksbank (80063508)" });
+  await expect(dialog.getByText(/fehlt noch die FinTS-Produktnummer/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Weiter zur Anmeldung" })).toBeDisabled();
+  await dialog.getByLabel("Bank", { exact: true }).selectOption({ label: "Simulationsbank (99999999)" });
+  await dialog.locator("input[required]").first().fill("e2e-petra");
+  await axe(page, "Zugang einrichten");
+  await dialog.getByRole("button", { name: "Weiter zur Anmeldung" }).click();
+
+  // Falsche PIN: angehalten, kein weiterer Versuch von selbst (B-F-08)
+  await dialog.getByLabel(/^PIN oder Passwort/).fill("00000");
+  await axe(page, "PIN-Eingabe");
+  await dialog.getByRole("button", { name: "Weiter" }).click();
+  await expect(dialog.getByText(/Die Bank hat die Anmeldung abgelehnt/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+  await expect(page.locator("main").getByText("Angehalten")).toBeVisible();
+  await page.goto("/app/");
+  await page.getByRole("link", { name: /Abruf angehalten/ }).click();
+
+  await page.getByRole("button", { name: /: Abrufen$/ }).click();
+  await dialog.getByLabel(/^PIN oder Passwort/).fill("12345");
+  await dialog.getByLabel(/PIN verschlüsselt speichern/).check();
+  await dialog.getByRole("button", { name: "Weiter" }).click();
+  await dialog.getByLabel("Simulations-App (Simulation)").check();
+  await axe(page, "Verfahren wählen");
+  await dialog.getByRole("button", { name: "Weiter" }).click();
+  await expect(dialog.getByText(/Bitte bestätigen Sie den Abruf in der App/)).toBeVisible();
+  await expect(dialog.getByText(/Die Anmeldung war erfolgreich/)).toBeVisible({ timeout: 20_000 });
+  await axe(page, "Abruf fertig");
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+
+  await axe(page, "Konten zuordnen");
+  await page.getByRole("button", { name: "Giro (Simulation): Neues Konto anlegen" }).click();
+  await expect(page.getByText("Verbunden mit")).toHaveCount(1);
+  await page.getByRole("button", { name: "Kreditkarte (Simulation): Neues Konto anlegen" }).click();
+  await expect(page.getByText("Verbunden mit")).toHaveCount(2);
+  await page.getByRole("button", { name: "Depot (Simulation): Nicht verwenden" }).click();
+  await expect(page.getByText("Nicht verwendete Konten (1)")).toBeVisible();
+  // Gespeicherte PIN und bestätigtes Verfahren: keine Rückfrage mehr
+  await page.getByRole("button", { name: "Alle abrufen" }).click();
+  await expect(dialog.getByText(/neue Buchungen/)).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+
+  await page.goto("/app/");
+  await expect(page.getByRole("link", { name: "1 gemeldetes Konto zuordnen" })).toBeVisible();
+  await page.getByRole("link", { name: "Giro (Simulation)" }).click();
+  await expect(page.locator("main")).toContainText("Simulation");
+  await expect(page.locator("main")).toContainText("online");
+  await expect(page.getByText(/^Letzter erfolgreicher Abruf/)).toBeVisible();
+  // Der Anfangssaldo ist aus dem Banksaldo abgeleitet, also keine Abweichung (B-K-06)
+  await expect(page.locator("main")).not.toContainText("weicht");
+  await axe(page, "Online-Konto");
+  await page.getByRole("button", { name: "Abrufen", exact: true }).click();
+  await expect(dialog.getByText("keine neuen Buchungen", { exact: false })).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+  expect(problems).toEqual([]);
+});
+
+test("Zeitplan, Verlauf, TAN mit Bild, Abbruch und Benachrichtigungswahl (B-F-05 bis B-F-07, TA-K04), 360 px", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/app/bankzugaenge");
+  expect(await narrow(page)).toBe(true);
+  await axe(page, "Kontenabruf (360 px)");
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: /: Einstellungen$/ }).click();
+  await dialog.getByRole("button", { name: "Uhrzeit hinzufügen" }).click();
+  await axe(page, "Zugang bearbeiten (360 px)");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.locator("main")).toContainText("automatisch um 07:10 Uhr");
+  // Wieder entfernen, damit kein Zeitplan in spätere Prüfungen hineinläuft
+  await page.getByRole("button", { name: /: Einstellungen$/ }).click();
+  await dialog.getByRole("button", { name: "Uhrzeit 1 entfernen" }).click();
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.locator("main")).not.toContainText("automatisch um");
+  await page.getByRole("button", { name: "Verlauf der Abrufe anzeigen" }).click();
+  await expect(page.getByRole("region", { name: "Verlauf" })).toContainText("Fehlgeschlagen");
+  await axe(page, "Verlauf (360 px)");
+
+  // Zweiter Zugang: TAN mit Bildaufgabe, danach ein abgebrochener Abruf
+  await page.getByRole("button", { name: "Zugang einrichten" }).click();
+  await dialog.getByLabel("Bank", { exact: true }).selectOption({ label: "Simulationsbank (99999999)" });
+  await dialog.locator("input[required]").first().fill("e2e-zweit");
+  await dialog.getByLabel("Bezeichnung (optional)").fill("Zweitzugang");
+  await dialog.getByRole("button", { name: "Weiter zur Anmeldung" }).click();
+  await dialog.getByLabel(/^PIN oder Passwort/).fill("12345");
+  await dialog.getByRole("button", { name: "Weiter" }).click();
+  await dialog.getByLabel("Simulations-TAN (Simulation)").check();
+  await dialog.getByRole("button", { name: "Weiter" }).click();
+  await expect(dialog.getByAltText("Bildaufgabe der Bank für die TAN")).toBeVisible();
+  expect(await dialog.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await axe(page, "TAN mit Bild (360 px)");
+  await dialog.getByLabel(/^TAN/).fill("123456");
+  await dialog.getByRole("button", { name: "Weiter" }).click();
+  await expect(dialog.getByText(/Die Anmeldung war erfolgreich/)).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+  await page.getByRole("button", { name: "Zweitzugang: Abrufen" }).click();
+  await expect(dialog.getByLabel(/^PIN oder Passwort/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Abruf abbrechen" }).click();
+  await expect(dialog.getByText("Der Abruf wurde abgebrochen.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+  await page.getByRole("button", { name: "Zweitzugang: Einstellungen" }).click();
+  await dialog.getByRole("button", { name: "Zugang löschen" }).click();
+  await page.getByRole("dialog", { name: "Bitte bestätigen" }).getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.getByText("Der Zugang wurde gelöscht.")).toBeVisible();
+
+  await page.goto("/app/konto");
+  await expect(page.getByRole("heading", { name: "Benachrichtigungen per E-Mail" })).toBeVisible();
+  await axe(page, "Benutzereinstellungen (360 px)");
+  expect(problems).toEqual([]);
+});
+
+test("Kind sieht weder Bankzugänge noch abgerufene Konten der Eltern (AT-08, B-R-05)", async ({ page }) => {
+  await again(page, "kim");
+  await expect(page.getByRole("link", { name: "Kontenabruf" })).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Simulation");
+  await page.goto("/app/bankzugaenge");
+  await expect(page.locator("main")).not.toContainText("Zugang einrichten");
 });

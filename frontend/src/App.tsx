@@ -6,7 +6,9 @@ import { Loading } from "./components/ui";
 import { AccountPage } from "./pages/AccountPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage, MfaSetupPage, MfaVerifyPage, PasswordChangePage } from "./pages/LoginPage";
+import { BankPage } from "./pages/bank/BankPage";
 import { AuditPage } from "./pages/admin/AuditPage";
+import { BankingPage } from "./pages/admin/BankingPage";
 import { LdapPage } from "./pages/admin/LdapPage";
 import { MailLogPage } from "./pages/admin/MailLogPage";
 import { OrganizationPage } from "./pages/admin/OrganizationPage";
@@ -104,6 +106,14 @@ export function App() {
           }
         />
         <Route
+          path="bankzugaenge"
+          element={
+            <Guard perm="connections.manage">
+              <BankPage />
+            </Guard>
+          }
+        />
+        <Route
           path="nicht-zugeordnet"
           element={
             <Guard perm="accounts.write">
@@ -188,6 +198,14 @@ export function App() {
           element={
             <Guard perm="system.org.read|system.org.manage">
               <OrganizationPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="admin/banking"
+          element={
+            <Guard perm="system.banking.read|system.banking.manage">
+              <BankingPage />
             </Guard>
           }
         />

@@ -5,7 +5,19 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    false,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -25,10 +37,13 @@ class Transaction(Base):
     __tablename__ = "transactions"
     __table_args__ = (
         CheckConstraint("amount <> 0", name="amount"),
-        # Importierte Umsätze gehören genau zu einer Datei, manuelle zu keiner (B-I-04)
+        # Importierte Umsätze gehören genau zu einer Datei, manuelle und abgerufene zu keiner (B-I-04)
         CheckConstraint(
-            "(source = 'manual' AND import_id IS NULL) OR (source = 'import' AND import_id IS NOT NULL)", name="source"
+            "(source IN ('manual', 'bank') AND import_id IS NULL) OR (source = 'import' AND import_id IS NOT NULL)",
+            name="source",
         ),
+        # Vorgemerkt meldet nur die Bank (B-F-12)
+        CheckConstraint("source = 'bank' OR NOT pending", name="pending"),
         CheckConstraint("card_last4 IS NULL OR card_last4 ~ '^[0-9]{4}$'", name="card_last4"),
         Index("ix_transactions_account_date", "account_id", "booking_date"),
         Index("ix_transactions_import_id", "import_id"),
@@ -44,7 +59,9 @@ class Transaction(Base):
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False)
     source: Mapped[str] = mapped_column(String(10), nullable=False)
     import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("statement_imports.id"))
-    # Originaldaten: bei importierten Umsätzen unveränderlich (B-I-32)
+    # Von der Bank angekündigt, aber noch nicht gebucht: zählt nicht zum Saldo
+    pending: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # Originaldaten: bei importierten und abgerufenen Umsätzen unveränderlich (B-I-32)
     booking_date: Mapped[date] = mapped_column(Date, nullable=False)
     value_date: Mapped[date | None] = mapped_column(Date)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)

@@ -44,7 +44,7 @@ confirm_word WIEDERHERSTELLEN \
 
 RUNNING="$(running_services)"
 APP_SERVICES=()
-for s in proxy backend worker scheduler; do
+for s in proxy backend worker bank scheduler; do
   if grep -qx "$s" <<< "$RUNNING"; then APP_SERVICES+=("$s"); fi
 done
 [ ${#APP_SERVICES[@]} -gt 0 ] && compose stop "${APP_SERVICES[@]}" >/dev/null

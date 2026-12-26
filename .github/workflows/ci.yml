@@ -19,6 +19,12 @@ jobs:
         ports: ["15432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      # Rückfragen beim Bankabruf laufen über Redis
+      redis:
+        image: redis:7-alpine
+        ports: ["16379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
       # Virenscanner für die Upload-Tests (EICAR); Signaturen aus dem Image, ohne Download
       clamav:
         image: clamav/clamav:1.4
@@ -63,6 +69,7 @@ jobs:
           BANKING_CLAMAV_HOST: 127.0.0.1
           BANKING_CLAMAV_PORT: "13310"
           BANKING_TEST_REQUIRE_CLAMAV: "1"
+          BANKING_TEST_REDIS_URL: redis://127.0.0.1:16379/0
           BANKING_TEST_REQUIRE_LDAP: "1"
         run: pytest -q -rs
       - name: Abhängigkeiten auf bekannte Schwachstellen prüfen
@@ -122,11 +129,15 @@ jobs:
           TX="SELECT count(*) || md5(coalesce(string_agg(t::text, '|' ORDER BY t.id), '')) FROM transactions t"
           PARTS="SELECT count(*) || md5(coalesce(string_agg(p::text, '|' ORDER BY p.id), '')) FROM transaction_parts p"
           LINKS="SELECT count(*) || md5(coalesce(string_agg(t::text, '|' ORDER BY t.id), '')) FROM transfers t"
+          BANK="SELECT count(*) || md5(coalesce(string_agg(b::text, '|' ORDER BY b.id), '')) FROM bank_connections b"
+          BANKACC="SELECT count(*) || md5(coalesce(string_agg(b::text, '|' ORDER BY b.id), '')) FROM connection_accounts b"
           $C exec -T backend sh -c 'echo fiktiv > /data/documents/ci-probe.txt'
           before=$(q "$SUM"); test "$(q 'SELECT count(*) FROM accounts')" -gt 0
           txbefore=$(q "$TX"); test "$(q 'SELECT count(*) FROM transactions')" -gt 0
           partsbefore=$(q "$PARTS"); test "$(q 'SELECT count(*) FROM transaction_parts')" -gt "$(q 'SELECT count(*) FROM transactions')"
           linksbefore=$(q "$LINKS"); test "$(q 'SELECT count(*) FROM transfers')" -gt 0
+          bankbefore=$(q "$BANK"); test "$(q 'SELECT count(*) FROM bank_connections WHERE pin_enc IS NOT NULL')" -gt 0
+          bankaccbefore=$(q "$BANKACC"); test "$(q 'SELECT count(*) FROM connection_accounts')" -gt 0
           scripts/backup.sh
           F=$(ls -t backups/*.tar.gpg | head -1)
           q "UPDATE accounts SET name = 'GEAENDERT'" >/dev/null
@@ -138,6 +149,8 @@ jobs:
           test "$(q "$TX")" = "$txbefore"
           test "$(q "$PARTS")" = "$partsbefore"
           test "$(q "$LINKS")" = "$linksbefore"
+          test "$(q "$BANK")" = "$bankbefore"
+          test "$(q "$BANKACC")" = "$bankaccbefore"
           $C exec -T backend sh -c 'test "$(cat /data/documents/ci-probe.txt)" = fiktiv && test ! -e /data/documents/verschoben.txt'
           curl -fsS http://127.0.0.1:8491/api/health/ready >/dev/null
       - name: Parallelbetrieb (TA-G04)

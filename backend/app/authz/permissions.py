@@ -24,7 +24,7 @@ _SYS = "system"
 _ACCOUNTS = "Konten"
 _ASSIGN = "Zuordnung"
 
-# Rechte für noch nicht umgesetzte Funktionen (Bankzugänge, Budgets …) kommen mit der jeweiligen
+# Rechte für noch nicht umgesetzte Funktionen (Budgets …) kommen mit der jeweiligen
 # Phase hinzu, damit nichts ohne Wirkung sichtbar ist (TA-G09).
 CATALOG: tuple[PermissionDef, ...] = (
     # Welche Konten eine Person sieht, entscheidet die Freigabe je Konto (app/authz/accounts.py, B-R-02).
@@ -39,6 +39,8 @@ CATALOG: tuple[PermissionDef, ...] = (
     _p("accounts.all", _ACCOUNTS, "Alle Konten des Haushalts, auch künftige, mit der Stufe Verwalten"),
     _p("categories.manage", _ASSIGN, "Kategorien des Haushalts anlegen, ändern, zusammenführen und deaktivieren"),
     _p("rules.manage", _ASSIGN, "Regeln für Konten pflegen, die die Person bearbeiten darf"),
+    # Einen Zugang verwaltet und benutzt nur, wer ihn angelegt hat; andere sehen nur seinen Stand (B-F-10).
+    _p("connections.manage", _ACCOUNTS, "Eigene Bankzugänge einrichten und abrufen, Stand der übrigen Zugänge sehen"),
     _p("system.users.read", "System", "Benutzer ansehen (Liste, Details, Rollenzuweisungen)", _SYS),
     _p(
         "system.users.manage",
@@ -69,6 +71,13 @@ CATALOG: tuple[PermissionDef, ...] = (
         "system.settings.manage",
         "System",
         "Allgemeine Einstellungen, Sitzungen, VAMIREO-Anwendungen ändern (schließt Ansehen ein)",
+        _SYS,
+    ),
+    _p("system.banking.read", "System", "Bankenliste und Einstellungen des Bankabrufs ansehen", _SYS),
+    _p(
+        "system.banking.manage",
+        "System",
+        "Bankenliste, FinTS-Produktnummer und Simulation ändern (schließt Ansehen ein)",
         _SYS,
     ),
     _p("system.info.read", "System", "System- und Versionsinformationen", _SYS),
@@ -121,7 +130,7 @@ DEFAULT_ROLES: tuple[RoleDef, ...] = (
         "eltern",
         "Eltern",
         "Alle Konten des Haushalts, auch künftige, mit der Stufe Verwalten; Konten anlegen und freigeben; "
-        "Kategorien und Regeln pflegen (B-R-03).",
+        "Kategorien und Regeln pflegen; eigene Bankzugänge (B-R-03).",
         frozenset(
             {
                 "accounts.read",
@@ -129,6 +138,7 @@ DEFAULT_ROLES: tuple[RoleDef, ...] = (
                 "accounts.create",
                 "accounts.share",
                 "accounts.all",
+                "connections.manage",
                 "categories.manage",
                 "rules.manage",
             }

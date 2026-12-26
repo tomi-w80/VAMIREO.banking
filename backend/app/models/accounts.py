@@ -4,7 +4,19 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    false,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -53,6 +65,8 @@ class Account(Base):
     group_name: Mapped[str | None] = mapped_column(String(60))
     color: Mapped[str] = mapped_column(String(20), nullable=False, default="blau")
     include_in_total: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Konto der Simulationsbank: überall gekennzeichnet, zählt nie zum Gesamtsaldo (B-F-15)
+    simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = created_at()

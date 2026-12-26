@@ -1,9 +1,10 @@
-import { useAccounts, useTasks } from "../api/hooks";
+import { useAccounts, useConnections, useTasks } from "../api/hooks";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ADMIN_NAV } from "../components/shell/nav";
 import { Alert, ErrorAlert, Loading } from "../components/ui";
 import { AccountGroups, TotalStat } from "./accounts/common";
+import { bankTasks } from "./bank/bank";
 
 export function HomePage() {
   const { me, can } = useAuth();
@@ -68,10 +69,13 @@ export function HomePage() {
 
 /** Offene Aufgaben (B-UI-03); ohne Aufgaben entfällt der Abschnitt. */
 function OpenTasks() {
+  const { can } = useAuth();
   const t = useTasks(true).data;
+  const connections = useConnections(can("connections.manage")).data ?? [];
   if (!t) return null;
   const n = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
   const items = [
+    ...bankTasks(connections).map((text) => ({ to: "/bankzugaenge", count: 1, text })),
     {
       to: "/nicht-zugeordnet",
       count: t.unassigned,

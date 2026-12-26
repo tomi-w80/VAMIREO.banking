@@ -2,6 +2,36 @@
 
 Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Daten sind fiktiv (B-X-05).
 
+## Version 0.4.0 – 26.12.2026
+
+Lokale Ergebnisse. Zusätzlich ist die CI für Commit `ea23f0b` vollständig grün
+([Lauf 51986223585](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/51986223585)): Jobs backend, frontend, e2e
+und images, darin Bau der ausgelieferten Images, Trivy, Sicherung mit Bankzugängen und Parallelbetrieb.
+
+**Es wurde keine echte Bank abgerufen.** Alle Bankabrufe sind **Simulation**: der FinTS-Adapter gegen
+einen nachgestellten FinTS-Server, Ablauf und Oberfläche gegen die Simulationsbank.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend: pytest mit PostgreSQL 17, Redis, ClamAV und Test-AD (Bank, AD, Windows-Anmeldung und E-Mail: **Simulation**) | 362 bestanden, keiner übersprungen |
+| davon Bankabruf (`test_bank.py`), FinTS-Adapter (`test_fints_adapter.py`) | 30 und 19 bestanden |
+| ruff, ruff format, mypy (116 Dateien) | ohne Befund |
+| Migration von 0.3.0 mit Bestandsdaten, `alembic check` | Konten und Buchungen unverändert, neue Rechte vergeben, Banken angelegt |
+| Oberfläche: ESLint, Prettier, TypeScript, Build; Vitest | ohne Befund; 62 bestanden |
+| `npm audit`, `pip-audit` (Abhängigkeiten der Anwendung) | ohne Befund |
+| Browser im Compose-Stack: Playwright (Chromium) mit axe, hell, dunkel und 360 px Breite | 20 bestanden |
+| Testabruf im Terminal im Container `bank` (**Simulation**) | vier Konten gelesen, Ausgabe ohne Kennung, PIN, Namen und Beträge |
+| Sicherung, Löschen von Zugängen, Buchungen und Dateien, Wiederherstellung | Zugänge mit gespeicherter PIN, Buchungen, Teilbeträge, Umbuchungen und Dateien identisch; Wiederherstellung 43 s |
+| Parallelbetrieb neben einem Fremdprojekt | bestanden |
+
+Für den lokalen Browsertest gelten dieselben Einschränkungen beim Bau der Images wie in 0.1.0.
+
+**Abnahmetests:** AT-03, AT-04, AT-05 und AT-18 mit Simulation bestanden; AT-08 auch für Bankzugänge bestanden.
+
+**Nicht ausgeführt:** AT-01 (Harzer Volksbank) und AT-02 (Postbank). Sie brauchen die FinTS-Produktnummer und laufen beim
+Auftraggeber. Ebenso offen: Excel-Export und Monatsabrechnung der easybank an Originalen, echtes Active Directory,
+Installation als App, OWASP ZAP.
+
 ## Version 0.3.0 – 26.12.2026
 
 Lokale Ergebnisse. Zusätzlich ist die CI für Commit `436a4c7` vollständig grün

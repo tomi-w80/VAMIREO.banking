@@ -132,6 +132,7 @@ def _free(db: Session, h: _Household, tx: Transaction, part: TransactionPart, ac
             Transaction.account_id == account_id,
             TransactionPart.amount == -part.amount,
             TransactionPart.transfer_id.is_(None),
+            Transaction.pending.is_(False),
             Transaction.booking_date.between(tx.booking_date - window, tx.booking_date + window),
         )
         .limit(50)
@@ -480,6 +481,8 @@ def proposals(db: Session, principal: Principal) -> list[Proposal]:
             p1.amount < 0,
             p1.transfer_id.is_(None),
             p2.transfer_id.is_(None),
+            t1.pending.is_(False),
+            t2.pending.is_(False),
             t1.account_id.in_(ids),
             t2.account_id.in_(ids),
             t1.account_id != t2.account_id,

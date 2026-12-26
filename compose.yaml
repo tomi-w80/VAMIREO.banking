@@ -3,7 +3,7 @@
 name: ${COMPOSE_PROJECT_NAME:-vamireo-banking}
 
 x-backend: &backend
-  image: ${BANKING_IMAGE_BACKEND:-vamireo-banking-backend:${BANKING_VERSION:-0.3.0}}
+  image: ${BANKING_IMAGE_BACKEND:-vamireo-banking-backend:${BANKING_VERSION:-0.4.0}}
   build: { context: ., dockerfile: backend/Dockerfile }
   restart: unless-stopped
   environment: &backend-env
@@ -35,7 +35,7 @@ x-backend: &backend
 
 services:
   proxy:
-    image: ${BANKING_IMAGE_PROXY:-vamireo-banking-proxy:${BANKING_VERSION:-0.3.0}}
+    image: ${BANKING_IMAGE_PROXY:-vamireo-banking-proxy:${BANKING_VERSION:-0.4.0}}
     build: { context: ., dockerfile: frontend/Dockerfile }
     restart: unless-stopped
     environment:
@@ -94,12 +94,31 @@ services:
       redis: { condition: service_healthy }
       clamav: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "celery", "-A", "app.workers.celery_app", "inspect", "ping", "--timeout", "5"]
+      # Nur dieser Container: Ohne Ziel würde auch die Antwort des jeweils anderen Dienstes genügen
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping --timeout 5 -d celery@$$HOSTNAME"]
       interval: 60s
       timeout: 15s
       retries: 3
       start_period: 30s
     deploy: { resources: { limits: { cpus: "${BANKING_WORKER_CPUS:-1.0}", memory: "${BANKING_WORKER_MEMORY:-512M}" } } }
+
+  # Bankabrufe (FinTS): eigener Dienst, weil ein Abruf auf die Freigabe der Person warten kann. Nur er
+  # verbindet sich mit Banken (ausgehend HTTPS, Port 443).
+  bank:
+    <<: *backend
+    volumes: []
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=INFO", "--autoscale=4,1", "-Q", "bank"]
+    networks: [internal, egress]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping --timeout 5 -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    deploy: { resources: { limits: { cpus: "${BANKING_BANK_CPUS:-0.5}", memory: "${BANKING_BANK_MEMORY:-512M}" } } }
 
   scheduler:
     <<: *backend

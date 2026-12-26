@@ -26,12 +26,20 @@ describe("Fachlicher Bereich (B-UI-02, B-R-03)", () => {
       .map((i) => i.to);
   it("zeigt Eltern Konten und Freigaben", () => {
     expect(
-      items(["accounts.read", "accounts.write", "accounts.share", "accounts.all", "rules.manage"]),
+      items([
+        "accounts.read",
+        "accounts.write",
+        "accounts.share",
+        "accounts.all",
+        "rules.manage",
+        "connections.manage",
+      ]),
     ).toEqual([
       "/",
       "/konten",
       "/umsaetze",
       "/import",
+      "/bankzugaenge",
       "/nicht-zugeordnet",
       "/umbuchungen",
       "/regeln",
@@ -64,6 +72,7 @@ describe("Navigation", () => {
     expect(SYS_NAV.map((g) => g.label)).toEqual([
       "Benutzer und Rechte",
       "Organisation",
+      "Banking",
       "Anbindungen",
       "System",
       "Info",

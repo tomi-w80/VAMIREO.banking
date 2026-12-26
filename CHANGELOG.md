@@ -3,6 +3,34 @@
 Alle wesentlichen Änderungen an VAMIREO.banking. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.4.0] – 2026-12-26
+
+### Hinzugefügt
+
+- Kontenabruf bei der Bank per FinTS, nur lesend. Nach der Anmeldung erscheinen alle Konten, die die Bank meldet. Jedes
+  lässt sich neu anlegen, mit einem vorhandenen Konto verbinden oder auslassen. Harzer Volksbank und Postbank sind
+  vorbereitet, weitere Banken lassen sich ergänzen. **Der Abruf ist bisher nur mit Simulationen geprüft.**
+- Freigabe in der App der Bank oder TAN, auch mit Bildaufgabe, direkt im Abrufdialog.
+- Abruf für ein Konto, einen Zugang oder alle Zugänge, mit Verlauf. Auf Wunsch automatisch zu festen Uhrzeiten.
+- Konten wechseln ohne Verlust zwischen online und offline.
+- Vorgemerkte Umsätze sind gekennzeichnet und zählen nicht zum Kontostand. Eine Kategorie bleibt bei der Buchung erhalten.
+- Vergleich mit dem Saldo der Bank, Hinweise auf Abweichungen und nicht abgedeckte Zeiträume.
+- Hinweise in der Glocke, auf Wunsch per E-Mail je Art: Freigabe nötig, Abruf fehlgeschlagen, neues oder entfallenes Konto,
+  Saldo weicht ab.
+- Verwaltung: Seite „Banken und FinTS“ mit Produktnummer, Bankenliste und Simulationsbank zum Ausprobieren.
+- Testabruf im Terminal, um eine Bank vor dem ersten Einsatz zu prüfen.
+
+### Geändert
+
+- Neuer Dienst `bank` für die Abrufe. Er braucht ausgehendes HTTPS zu den Adressen der Banken.
+
+### Sicherheit
+
+- Die PIN wird nur auf Wunsch gespeichert, verschlüsselt und erst, wenn die Bank sie angenommen hat. TANs werden nie
+  gespeichert. Nach einer falschen PIN hält die Anwendung den Zugang an und versucht es nicht noch einmal.
+- Einen Bankzugang verwaltet nur die Person, die ihn angelegt hat. Kinder sehen freigegebene Konten, aber keinen Zugang.
+- Verbindungen gibt es nur zu den Adressen der Bankenliste, immer mit geprüftem Zertifikat.
+
 ## [0.3.0] – 2026-12-26
 
 ### Hinzugefügt

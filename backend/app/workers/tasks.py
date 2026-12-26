@@ -1,4 +1,5 @@
 import logging
+import uuid
 from datetime import timedelta
 from typing import Any, cast
 
@@ -100,3 +101,19 @@ def notifications_cleanup() -> int:
         )
         db.commit()
     return removed
+
+
+@celery_app.task(name="banking.bank_sync")
+def bank_sync(run_id: str) -> str | None:
+    """Einen Bankabruf durchführen; läuft nur im Dienst ``bank`` (B-F-05)."""
+    from app.services.bank_sync import execute
+
+    return execute(uuid.UUID(run_id))
+
+
+@celery_app.task(name="banking.bank_supervise")
+def bank_supervise() -> dict[str, int]:
+    from app.services.bank_sync import supervise
+
+    with get_sessionmaker()() as db:
+        return supervise(db)

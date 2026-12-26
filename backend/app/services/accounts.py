@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,8 +12,17 @@ from app.authz.accounts import LEVEL_NAMES, RANK, account_or_404, max_level, see
 from app.authz.principal import Principal, load_principal
 from app.core.errors import AppError, bad_request, conflict, forbidden, not_found
 from app.core.time import utcnow
-from app.models import Account, AccountAccess, StatementImport, Transaction, User
+from app.models import (
+    Account,
+    AccountAccess,
+    BalanceSnapshot,
+    ConnectionAccount,
+    StatementImport,
+    Transaction,
+    User,
+)
 from app.schemas.accounts import (
+    AccountBank,
     AccountIn,
     AccountList,
     AccountOut,
@@ -33,9 +42,10 @@ Booked = tuple[Decimal | None, date | None, int]
 def _booked(db: Session, account_ids: list[uuid.UUID]) -> dict[uuid.UUID, Booked]:
     """Summe und letzter Tag der Buchungen nach dem Anfangssaldo sowie Anzahl aller Buchungen je Konto.
 
-    Ältere Buchungen sind im Anfangssaldo schon enthalten und ändern den Kontostand nicht (B-M-02).
+    Ältere Buchungen sind im Anfangssaldo schon enthalten und ändern den Kontostand nicht (B-M-02). Vorgemerkte
+    Umsätze sind noch nicht gebucht und zählen ebenfalls nicht (B-F-12).
     """
-    counts = Transaction.booking_date > Account.opening_date
+    counts = and_(Transaction.booking_date > Account.opening_date, Transaction.pending.is_(False))
     stmt = (
         select(
             Transaction.account_id,
@@ -50,17 +60,86 @@ def _booked(db: Session, account_ids: list[uuid.UUID]) -> dict[uuid.UUID, Booked
     return {account_id: (total, last, n) for account_id, total, last, n in db.execute(stmt).tuples()}
 
 
-def to_out(account: Account, level: str, booked: Booked | None) -> AccountOut:
+Reported = tuple[AccountBank, bool]
+_OFFLINE = AccountBank(
+    online=False, last_success_at=None, balance=None, balance_date=None, reported_at=None, difference=None
+)
+
+
+def _reported(db: Session, account_ids: list[uuid.UUID]) -> dict[uuid.UUID, Reported]:
+    """Stand des Bankabrufs je Konto: letzter gemeldeter Saldo und seine Abweichung vom berechneten (B-K-06).
+
+    Der zweite Wert sagt, ob die Bank für das Konto auch Umsätze liefert.
+    """
+    links = {
+        ca.account_id: ca
+        for ca in db.scalars(select(ConnectionAccount).where(ConnectionAccount.account_id.in_(account_ids)))
+    }
+    latest = (
+        select(BalanceSnapshot)
+        .where(BalanceSnapshot.account_id.in_(account_ids))
+        .distinct(BalanceSnapshot.account_id)
+        .order_by(BalanceSnapshot.account_id, BalanceSnapshot.reported_at.desc())
+        .subquery()
+    )
+    computed = (
+        select(func.coalesce(func.sum(Transaction.amount), 0))
+        .where(
+            Transaction.account_id == Account.id,
+            Transaction.pending.is_(False),
+            Transaction.booking_date > Account.opening_date,
+            Transaction.booking_date <= latest.c.balance_date,
+        )
+        .scalar_subquery()
+    )
+    stmt = select(
+        Account.id,
+        Account.opening_date,
+        Account.opening_balance + computed,
+        latest.c.amount,
+        latest.c.balance_date,
+        latest.c.reported_at,
+    ).join(latest, latest.c.account_id == Account.id)
+    balances = {row[0]: row[1:] for row in db.execute(stmt)}
+    out: dict[uuid.UUID, Reported] = {}
+    for account_id, ca in links.items():
+        if account_id is None:
+            continue
+        opening, own, amount, day, at = balances.get(account_id, (None,) * 5)
+        comparable = amount is not None and ca.can_transactions and day >= opening
+        out[account_id] = (
+            AccountBank(
+                online=True,
+                last_success_at=ca.last_success_at,
+                balance=amount,
+                balance_date=day,
+                reported_at=at,
+                difference=amount - own if comparable else None,
+            ),
+            ca.can_transactions,
+        )
+    return out
+
+
+def to_out(account: Account, level: str, booked: Booked | None, reported: Reported | None) -> AccountOut:
     total, last, count = booked or (None, None, 0)
+    bank, delivers = reported or (_OFFLINE, False)
+    balance, day = account.opening_balance + (total or Decimal("0.00")), last or account.opening_date
+    source = "computed" if last else "opening"
+    if bank.balance is not None and bank.balance_date and not delivers and not count:
+        # Die Bank meldet nur den Saldo, etwa bei Kreditkarten; ohne eigene Buchungen gilt dann dieser
+        balance, day, source = bank.balance, bank.balance_date, "bank"
     return AccountOut.model_validate(
         {
             **{f: getattr(account, f) for f in _FIELDS},
             "id": account.id,
             "currency": account.currency,
-            "balance": account.opening_balance + (total or Decimal("0.00")),
-            "balance_date": last or account.opening_date,
-            "balance_source": "computed" if last else "opening",
+            "balance": balance,
+            "balance_date": day,
+            "balance_source": source,
             "transactions": count,
+            "bank": bank,
+            "simulated": account.simulated,
             "archived_at": account.archived_at,
             "level": level,
             "version": account.version,
@@ -71,9 +150,10 @@ def to_out(account: Account, level: str, booked: Booked | None) -> AccountOut:
 def list_accounts(db: Session, principal: Principal) -> AccountList:
     stmt = visible_accounts(principal).order_by(Account.group_name.nulls_last(), func.lower(Account.name), Account.id)
     rows = db.execute(stmt).tuples().all()
-    booked = _booked(db, [account.id for account, _ in rows])
-    items = [to_out(account, level, booked.get(account.id)) for account, level in rows]
-    counted = [a.balance for a in items if a.include_in_total and a.archived_at is None]
+    ids = [account.id for account, _ in rows]
+    booked, reported = _booked(db, ids), _reported(db, ids)
+    items = [to_out(account, level, booked.get(account.id), reported.get(account.id)) for account, level in rows]
+    counted = [a.balance for a in items if a.include_in_total and a.archived_at is None and not a.simulated]
     return AccountList(accounts=items, total=sum(counted, Decimal("0.00")), counted=len(counted))
 
 
@@ -91,7 +171,7 @@ def _iban_taken(db: Session, principal: Principal, iban: str) -> AppError:
     )
 
 
-def _flush(db: Session, principal: Principal, iban: str | None) -> None:
+def flush(db: Session, principal: Principal, iban: str | None) -> None:
     try:
         db.flush()
     except IntegrityError as exc:
@@ -106,7 +186,7 @@ def create_account(db: Session, principal: Principal, data: AccountIn) -> Accoun
     # Die anlegende Person behält ihr Konto auch dann, wenn sie später nicht mehr alle Konten sieht (B-R-04).
     account.access.append(AccountAccess(user_id=principal.user.id, level="manage", granted_by=principal.user.id))
     db.add(account)
-    _flush(db, principal, data.iban)
+    flush(db, principal, data.iban)
     audit.record(
         db, "account.created", principal.actor, object_type="account", object_id=account.id, details={"type": data.type}
     )
@@ -116,7 +196,9 @@ def create_account(db: Session, principal: Principal, data: AccountIn) -> Accoun
 
 def get_account(db: Session, principal: Principal, account_id: uuid.UUID) -> AccountOut:
     account, level = account_or_404(db, principal, account_id)
-    return to_out(account, level, _booked(db, [account.id]).get(account.id))
+    return to_out(
+        account, level, _booked(db, [account.id]).get(account.id), _reported(db, [account.id]).get(account.id)
+    )
 
 
 def _managed(db: Session, principal: Principal, account_id: uuid.UUID, version: int) -> Account:
@@ -134,7 +216,12 @@ def update_account(
     for f in changed:
         setattr(account, f, getattr(data, f))
     if changed:
-        _flush(db, principal, data.iban)
+        if {"opening_balance", "opening_date"} & set(changed):
+            # Selbst festgelegt: Der erste Bankabruf leitet ihn nicht mehr ab
+            db.execute(
+                update(ConnectionAccount).where(ConnectionAccount.account_id == account.id).values(derive_opening=False)
+            )
+        flush(db, principal, data.iban)
         # Nur die Namen der geänderten Angaben: Das Protokoll liest auch die Systemadministration (TA-A04).
         audit.record(
             db,

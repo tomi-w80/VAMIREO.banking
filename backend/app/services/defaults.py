@@ -61,6 +61,56 @@ def _ensure_categories(conn: Connection) -> None:
     conn.execute(text("INSERT INTO settings (key, value, version) VALUES (:k, 'true'::jsonb, 1)"), {"k": _SEEDED})
 
 
+#: Startbestand der Bankenliste (B-F-01). Adressen laut Bankenliste von HBCI4Java, Stand 12/2026; änderbar unter sys.
+BANKS: tuple[tuple[str, str, str, str | None, str, str, str | None], ...] = (
+    (
+        "fints",
+        "Harzer Volksbank",
+        "80063508",
+        "GENODEF1QLB",
+        "https://fints1.atruvia.de/cgi-bin/hbciservlet",
+        "VR-NetKey oder Alias",
+        "Freigabe über VR SecureGo plus. FinTS muss für das Online-Banking freigeschaltet sein.",
+    ),
+    (
+        "fints",
+        "Postbank",
+        "10010010",
+        "PBNKDEFFXXX",
+        "https://hbci.postbank.de/banking/hbci.do",
+        "Postbank ID",
+        "Freigabe über BestSign.",
+    ),
+    (
+        "simulation",
+        "Simulationsbank",
+        "99999999",
+        None,
+        "",
+        "Anmeldename (frei wählbar)",
+        "Simulation: keine echte Bank, alle Konten und Umsätze sind erfunden. PIN 12345, TAN 123456.",
+    ),
+)
+_BANKS_SEEDED = "banks_seeded"
+
+
+def _ensure_banks(conn: Connection) -> None:
+    """Startbestand genau einmal anlegen, danach pflegt ihn die Systemadministration."""
+    if conn.execute(text("SELECT 1 FROM settings WHERE key = :k"), {"k": _BANKS_SEEDED}).scalar():
+        return
+    conn.execute(
+        text(
+            "INSERT INTO banks (id, kind, name, blz, bic, url, login_label, hint, is_active, version) "
+            "VALUES (:i, :k, :n, :z, :b, :u, :l, :h, true, 1) ON CONFLICT DO NOTHING"
+        ),
+        [
+            {"i": uuid7(), "k": kind, "n": name, "z": blz, "b": bic, "u": url, "l": label, "h": hint}
+            for kind, name, blz, bic, url, label, hint in BANKS
+        ],
+    )
+    conn.execute(text("INSERT INTO settings (key, value, version) VALUES (:k, 'true'::jsonb, 1)"), {"k": _BANKS_SEEDED})
+
+
 def ensure_defaults(conn: Connection) -> None:
     for key, name, audience, subject, body, required in TEMPLATES:
         conn.execute(
@@ -72,6 +122,8 @@ def ensure_defaults(conn: Connection) -> None:
         )
     if inspect(conn).has_table("categories"):
         _ensure_categories(conn)
+    if inspect(conn).has_table("banks"):
+        _ensure_banks(conn)
     conn.execute(
         text(
             "INSERT INTO smtp_config (id, enabled, host, port, security, from_address, from_name, "

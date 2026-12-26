@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.3.0 |
+| Stand | 26.12.2026, Version 0.4.0 |
 | Quelle der Wahrheit | `backend/app/authz/permissions.py`, `backend/app/authz/accounts.py` |
 | Anforderungen | B-R-01 bis B-R-08, TA-A03, TA-A04, TA-P01, TA-R03, TA-S02 |
 
@@ -13,11 +13,11 @@ Eine Person darf etwas mit einem Konto nur, wenn **beides** passt:
 1. **Rolle** (vergibt die Systemadministration): Was darf die Person grundsätzlich?
 2. **Freigabe je Konto** (vergeben die Eltern): Welche Konten sieht sie und mit welcher Stufe?
 
-| Stufe | Darf in 0.3.0 | Kommt später dazu |
+| Stufe | Darf in 0.4.0 | Kommt später dazu |
 |---|---|---|
 | Sehen | Saldo, Umsätze, Kontodaten, importierte Dateien herunterladen | Auswertungen |
 | Bearbeiten | Buchungen erfassen, ändern, löschen; Auszüge importieren und zurücknehmen; Kategorien zuordnen, aufteilen, Umbuchungen (Stufe auf beiden Konten nötig) | – |
-| Verwalten | Kontodaten ändern, archivieren, löschen; mit dem Recht „Freigeben“ auch freigeben | – |
+| Verwalten | Kontodaten ändern, archivieren, löschen; mit einem eigenen Bankzugang verbinden; mit dem Recht „Freigeben“ auch freigeben | – |
 
 ## 2. Rollen
 
@@ -30,6 +30,7 @@ Eine Person darf etwas mit einem Konto nur, wenn **beides** passt:
 | `accounts.all` | alle Konten, auch künftige, Stufe Verwalten | ● | – | – | – |
 | `categories.manage` | gemeinsame Kategorien pflegen | ● | – | – | – |
 | `rules.manage` | eigene Regeln pflegen; mit „Alle Konten“ auch die anderer | ● | ● | – | – |
+| `connections.manage` | eigene Bankzugänge einrichten und abrufen; Stand der Zugänge anderer sehen | ● | – | – | – |
 | `system.*`, `config.templates.*`, `audit.read` | Verwaltung (sys), je Seite getrennt nach Ansehen und Ändern | – | – | – | ● |
 | `audit.export` | Protokoll exportieren | – | – | – | – (einzeln vergebbar) |
 
@@ -51,6 +52,12 @@ Ohne `accounts.write` wirkt jede Freigabe höchstens als „Sehen“, auch eine 
    Summen und Aufgaben. Ändert oder löscht die Person ihre Seite, löst sich die Umbuchung ohne Hinweis.
 9. **Regeln** (B-C-08) wirken nur auf Konten, die ihr Ersteller aktuell bearbeiten darf. Andere sehen eine Regel nur, wenn
    sie ihr Konto nennt oder dort schon zugeordnet hat, und nie, wenn sie ein für sie nicht sichtbares Konto nennt.
+10. **Bankzugänge** (B-F-10) verwaltet und nutzt nur die Person, die sie angelegt hat, auch gegenüber „Alle Konten“. Andere
+    Personen mit `connections.manage` sehen Bank, Inhaber des Zugangs, Zustand und letzten Abruf, aber weder Kennung noch
+    Einstellungen, und nur, wenn darüber ein für sie sichtbares Konto abgerufen wird.
+11. **Zugang und Freigabe sind getrennt** (B-R-05): Wird das Konto eines Kindes über den Zugang eines Elternteils
+    abgerufen, sieht das Kind das Konto und dessen letzten Abruf, aber keinen Hinweis auf den Zugang.
+12. `system.banking.*` verwaltet nur Bankenliste, Produktnummer und Simulation, keine Zugänge.
 
 ## 4. Bekannte Grenzen
 
@@ -77,4 +84,5 @@ Ohne `accounts.write` wirkt jede Freigabe höchstens als „Sehen“, auch eine 
 | Entzug wirkt sofort, Protokoll ohne Inhalte | `test_revoking_access_works_immediately_and_is_audited` |
 | Letzte Person mit „Alle Konten“ | `test_last_person_with_all_accounts_is_protected` |
 | Zwei-Faktor für alle (AT-17) | `test_second_factor_is_mandatory_for_everyone`, AD und Windows in `tests/ldap` (Simulation) |
+| Bankzugänge nur für die eigene Person, Kind sieht nur das Konto | `test_connection_belongs_to_its_owner`, `test_child_sees_only_the_account`; E2E |
 | Jeder Endpunkt mit Rechteprüfung | `tests/api/test_policy_coverage.py` |
