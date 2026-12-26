@@ -51,6 +51,7 @@ def list_transactions(
     import_id: uuid.UUID | None = None,
     category: str | None = Query(default=None, max_length=36, description="Kennung oder „none“ für nicht zugeordnet"),
     transfer: Literal["yes", "no"] | None = None,
+    pending: bool | None = None,
     amount_min: Decimal | None = Query(default=None, ge=0, max_digits=14, decimal_places=2),
     amount_max: Decimal | None = Query(default=None, ge=0, max_digits=14, decimal_places=2),
     offset: int = Query(default=0, ge=0),
@@ -60,8 +61,8 @@ def list_transactions(
 ) -> TransactionPage:
     return svc.list_transactions(
         db, principal, account_id=account_id, q=q, date_from=date_from, date_to=date_to, direction=direction,
-        import_id=import_id, category=category, transfer=transfer, amount_min=amount_min, amount_max=amount_max,
-        offset=offset, limit=limit,
+        import_id=import_id, category=category, transfer=transfer, pending=pending,
+        amount_min=amount_min, amount_max=amount_max, offset=offset, limit=limit,
     )  # fmt: skip
 
 

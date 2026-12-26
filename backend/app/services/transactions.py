@@ -66,6 +66,7 @@ def list_transactions(
     import_id: uuid.UUID | None,
     category: str | None,
     transfer: str | None,
+    pending: bool | None = None,
     amount_min: Decimal | None,
     amount_max: Decimal | None,
     offset: int,
@@ -82,6 +83,8 @@ def list_transactions(
         where.append(Transaction.booking_date <= date_to)
     if direction:
         where.append(Transaction.amount > 0 if direction == "in" else Transaction.amount < 0)
+    if pending is not None:
+        where.append(Transaction.pending.is_(pending))
     if import_id:
         where.append(Transaction.import_id == import_id)
     if amount_min is not None:
@@ -92,11 +95,13 @@ def list_transactions(
     parts = part_conditions(db, category, transfer, visible)
     of_transaction = TransactionPart.transaction_id == Transaction.id
     neutral = _transfer_within(ids)
+    # Vorgemerkte Umsätze stehen in der Liste, aber nicht in den Summen (B-F-12)
+    booked = Transaction.pending.is_(False)
     total, sum_in, sum_out, excluded = db.execute(
         select(
             func.count(Transaction.id.distinct()),
-            func.sum(TransactionPart.amount).filter(TransactionPart.amount > 0, ~neutral),
-            func.sum(TransactionPart.amount).filter(TransactionPart.amount < 0, ~neutral),
+            func.sum(TransactionPart.amount).filter(TransactionPart.amount > 0, ~neutral, booked),
+            func.sum(TransactionPart.amount).filter(TransactionPart.amount < 0, ~neutral, booked),
             func.count(Transaction.id.distinct()).filter(neutral),
         )
         .select_from(Transaction)
@@ -302,7 +307,7 @@ def update_manual(
 ) -> TransactionOut:
     tx, _ = _writable(db, principal, transaction_id, version)
     if tx.source != "manual":
-        raise bad_request("Angaben aus einem Kontoauszug sind unveränderlich. Name und Notiz können Sie ergänzen.")
+        raise bad_request("Angaben der Bank sind unveränderlich. Name und Notiz können Sie ergänzen.")
     moved = (data.amount, data.booking_date) != (tx.amount, tx.booking_date)
     if moved:
         if data.amount != tx.amount and len(tx.parts) > 1:
@@ -331,6 +336,8 @@ def update_own(
 def delete(db: Session, principal: Principal, transaction_id: uuid.UUID, version: int) -> None:
     tx, _ = _writable(db, principal, transaction_id, version)
     if tx.source != "manual":
+        if tx.source == "bank":
+            raise bad_request("Umsätze aus dem Bankabruf lassen sich nicht löschen. Sie stehen so bei der Bank.")
         raise bad_request("Importierte Buchungen lassen sich nur mit dem ganzen Import zurücknehmen.")
     _audit(db, principal, "deleted", tx)
     transfers.before_delete(db, [tx])
@@ -364,6 +371,8 @@ def set_parts(
             {"parts": "Summe stimmt nicht"},
             code="sum",
         )
+    if tx.pending and any(p.transfer for p in wanted):
+        raise bad_request("Der Umsatz ist erst vorgemerkt. Als Umbuchung lässt er sich führen, sobald er gebucht ist.")
     current = {p.id: p for p in tx.parts}
     kept = [p.id for p in wanted if p.id]
     if len(set(kept)) != len(kept) or not set(kept) <= current.keys():

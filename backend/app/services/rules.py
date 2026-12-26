@@ -111,7 +111,7 @@ def _assign(rule: Rule, tx: Transaction) -> bool:
 
 
 def assign_new(db: Session, txs: Sequence[Transaction]) -> None:
-    """Neue Buchungen zuordnen: Kategorie, Name und Umbuchung."""
+    """Neue Buchungen zuordnen: Kategorie, Name und Umbuchung. Vorgemerkte werden noch keine Umbuchung (B-F-12)."""
     matcher = Matcher(db)
     chosen: dict[uuid.UUID, Rule] = {}
     for tx in txs:
@@ -120,7 +120,7 @@ def assign_new(db: Session, txs: Sequence[Transaction]) -> None:
             if rule.transfer_account_id:
                 chosen[tx.id] = rule
     db.flush()
-    transfers.match(db, txs, chosen)
+    transfers.match(db, [t for t in txs if not t.pending], chosen)
 
 
 # ------------------------------------------------------------------------------------------------- Pflege

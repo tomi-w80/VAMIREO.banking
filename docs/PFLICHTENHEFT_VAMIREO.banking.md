@@ -1,6 +1,6 @@
 # Pflichtenheft – VAMIREO.banking
 
-**Fassung:** 0.3 · 26.12.2026  
+**Fassung:** 0.4 · 26.12.2026  
 **Adressat:** Claude Code  
 **Projektziel:** Eigenständige, selbst gehostete Finanzverwaltung für Haushalt und Familie im Browser, mit automatischem Bankabruf und Offline-Konten; funktional angelehnt an WISO Mein Geld  
 **Status:** Fachlicher Entwurf zur Abstimmung; keine Produktivfreigabe
@@ -323,6 +323,18 @@ Bei der Umsetzung von 0.3 festgelegt, jederzeit änderbar:
 - **B-C-05:** Die erste passende Regel entscheidet allein. Regeln werden nicht kombiniert.
 - **B-C-02:** Kategorien pflegen nur Eltern; zuordnen darf jede Person mit der Stufe Bearbeiten.
 
+Bei der Umsetzung von 0.4 festgelegt, jederzeit änderbar:
+
+- **B-F-06:** höchstens vier Uhrzeiten je Zugang. Nach einer verlangten Freigabe ruht der Zeitplan bis zum nächsten eigenen
+  Abruf. Löst eine Bank die Freigabe schon mit der Anmeldung aus, lässt sich **eine** Anfrage auf dem Smartphone nicht
+  vermeiden (ADR 0003); das zeigt der Echttest.
+- **B-F-08:** Mit dem Anhalten wird auch die gespeicherte PIN gelöscht.
+- **B-F-11:** Überlappung von zehn Tagen. Neue Konten leiten ihren Anfangssaldo aus dem Saldo der Bank ab.
+- **B-F-16 (SOLL):** nicht in 0.4; erst klären, ob die Banken elektronische Auszüge über FinTS anbieten.
+- **B-F-14:** Prüfung für Harzer Volksbank und Postbank durch den Echttest; bis dahin bleibt ADR 0001 „vorgeschlagen“.
+- **B-UI-02:** Zugänge und Abruf stehen auf einer Seite („Kontenabruf“).
+- Weitere Eltern sehen Zustand und letzten Abruf eines fremden Zugangs, können ihn aber nicht starten (B-F-10).
+
 ### 16.2 Offen
 
 | Nr. | Frage | Vorschlag | Nötig bis |
@@ -354,3 +366,4 @@ Bei der Umsetzung von 0.3 festgelegt, jederzeit änderbar:
 | 0.1 | 26.12.2026 | Erster Entwurf |
 | 0.2 | 26.12.2026 | Entscheidungen zu PIN, Zwei-Faktor, easybank und Altdaten; Excel-Import und Profil easybank-Kreditkarte; Logo und Navigationsfarbe; Registrierung klargestellt |
 | 0.3 | 26.12.2026 | Festlegungen zu Umbuchungen, Regeln und Kategorien aus der Umsetzung von 0.3 (Abschnitt 16.1) |
+| 0.4 | 26.12.2026 | Festlegungen zum Bankabruf aus der Umsetzung von 0.4 (Abschnitt 16.1) |

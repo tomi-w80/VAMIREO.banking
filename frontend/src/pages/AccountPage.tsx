@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { useAction } from "../api/hooks";
+import type { NotificationPreference } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { Avatar } from "../components/shell/Topbar";
 import { useTheme } from "../components/shell/theme";
@@ -48,8 +50,44 @@ export function AccountPage() {
         </section>
       )}
 
+      <NotificationCard hasMail={Boolean(u.email)} />
       <SecondFactorCard />
     </>
+  );
+}
+
+/** E-Mail zusätzlich zur Glocke, je Art wählbar (TA-K04, B-N-01). */
+function NotificationCard({ hasMail }: { hasMail: boolean }) {
+  const q = useQuery({
+    queryKey: ["notification-preferences"],
+    queryFn: () => api.get<NotificationPreference[]>("/notifications/preferences"),
+  });
+  const save = useAction(
+    (v: { type: string; email: boolean }) =>
+      api.put(`/notifications/preferences/${v.type}`, { email: v.email }),
+    [["notification-preferences"]],
+  );
+  if (q.data?.length === 0) return null;
+  return (
+    <section className="card" aria-labelledby="benachrichtigungen">
+      <h2 id="benachrichtigungen">Benachrichtigungen per E-Mail</h2>
+      <p className="muted">
+        In der Glocke erscheinen Hinweise immer. E-Mails enthalten keine Kontonummern, Beträge oder Namen.
+      </p>
+      {!hasMail && <Alert>Für Sie ist keine E-Mail-Adresse hinterlegt.</Alert>}
+      <ErrorAlert error={q.error ?? save.error} />
+      {q.data?.map((p) => (
+        <label className="check" key={p.type}>
+          <input
+            type="checkbox"
+            checked={p.email}
+            disabled={!hasMail || save.isPending}
+            onChange={(e) => save.mutate({ type: p.type, email: e.target.checked })}
+          />
+          <span>{p.label}</span>
+        </label>
+      ))}
+    </section>
   );
 }
 

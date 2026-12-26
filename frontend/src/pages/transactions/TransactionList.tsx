@@ -96,6 +96,7 @@ export function TransactionList({
                 <span className="tx-amount">
                   <Money value={t.amount} />
                   {t.source === "manual" && <span className="badge">manuell</span>}
+                  {t.pending && <span className="badge warn">vorgemerkt</span>}
                 </span>
               </button>
               <div className="tx-assign">

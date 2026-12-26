@@ -2,14 +2,14 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.2.0 |
+| Stand | 26.12.2026, Version 0.4.0 |
 | Grundlagen | VAMIREO.sys Abschnitt 13 (TA-T01–T03), Pflichtenheft Abschnitt 15 (AT-01 bis AT-18) |
 | Ergebnisse | `TESTREPORT.md` |
 
 ## 1. Grundsätze
 
 - Ausschließlich **fiktive Daten** (B-X-05): Namen wie „Erika Mustermann“, Adressen unter `example.invalid`, Beispiel-IBANs aus öffentlichen Dokumentationen, künstliche CSV-Dateien.
-- Tests gegen Test-AD (Samba), lokalen SMTP-Testserver, Mailpit und künftig den Bank-Simulationsadapter heißen **Simulation** und werden im Testreport so gekennzeichnet (TA-T03, V-F-08).
+- Tests gegen Test-AD (Samba), lokalen SMTP-Testserver, Mailpit, den nachgestellten FinTS-Server und die Simulationsbank heißen **Simulation** und werden im Testreport so gekennzeichnet (TA-T03, V-F-08).
 - Nicht ausgeführte Tests gelten nie als bestanden; übersprungene Tests werden mit Grund aufgeführt.
 - Echte Banktests (AT-01, AT-02) führt nur der Auftraggeber auf seinem Server aus, nur lesend und ohne Protokollierung von PIN und TAN.
 
@@ -109,10 +109,25 @@ Original des Auftraggebers nachgebildet, die Excel-Datei nur der Beschreibung im
 | Ende-zu-Ende mit axe, dunkel und 360 px | `e2e/tests/grundausstattung.spec.ts` | B-UI-03, B-UI-04, B-U-02, B-U-05, B-U-07, B-C-02 bis B-C-05, B-C-07 |
 | Sicherung mit Teilbeträgen und Umbuchungen | CI-Job `e2e` | Teil von AT-16 |
 
-## 7. Spätere Phasen
+## 7. Tests der Phase 0.4
+
+Alle Banktests sind **Simulation**. Es gibt zwei Ebenen: Der FinTS-Adapter spricht mit einem nachgestellten FinTS-Server
+(`tests/fints_server.py`), der die Nachrichten von python-fints wirklich liest und beantwortet. Ablauf und Oberfläche
+laufen gegen die Simulationsbank.
+
+| Bereich | Tests | Anforderungen |
+|---|---|---|
+| FinTS-Adapter: Konten, Salden, Umsätze, Freigabe, TAN, Fehler, nur lesend | `tests/unit/test_fints_adapter.py` | B-F-01 bis B-F-03, B-F-07, B-F-08, B-F-11, B-F-14 |
+| Einrichtung, Zuordnung, Abruf, Zeitplan, Hinweise, Rechte | `tests/api/test_bank.py` | B-F-02 bis B-F-15, B-K-01, B-K-04 bis B-K-06, B-R-05, B-N-01, AT-03, AT-04, AT-05, AT-18 |
+| Rückfragen über Redis | `tests/unit/test_bank_channel.py` (`BANKING_TEST_REDIS_URL`) | B-F-07, B-F-09 |
+| Testabruf im Terminal | `tests/unit/test_bank_probe.py` | B-F-09, B-F-13 |
+| Ende-zu-Ende mit axe und 360 px | `e2e/tests/grundausstattung.spec.ts` | B-F-02 bis B-F-08, B-F-15, TA-K04, AT-08 |
+| Sicherung mit Bankzugängen | CI-Job `e2e` | B-X-04 |
+
+## 8. Spätere Phasen
 
 | Phase | Tests |
 |---|---|
 | 0.2.x | AT-06 vollständig |
-| 0.4 | AT-03, AT-04, AT-05, AT-18 mit Simulation; AT-01 und AT-02 echt durch den Auftraggeber |
+| 0.4.x | AT-01 und AT-02 echt durch den Auftraggeber, danach AT-03 bis AT-05 an beiden Banken wiederholen |
 | 0.9 | AT-16 vollständig, OWASP ZAP, Gerätetests |

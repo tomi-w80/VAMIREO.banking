@@ -3,6 +3,7 @@ import { api } from "./client";
 import type {
   AccountList,
   CategoryList,
+  Connection,
   HouseholdAccess,
   Option,
   Permission,
@@ -41,6 +42,14 @@ export const useTransfers = () =>
   useQuery({ queryKey: ["transfers"], queryFn: () => api.get<TransferOverview>("/transfers") });
 export const useTasks = (enabled: boolean) =>
   useQuery({ queryKey: ["tasks"], queryFn: () => api.get<Tasks>("/tasks"), enabled });
+/** Alles, was ein Bankabruf ändert. */
+export const BANK_DATA = [...BOOKING_DATA, ["bank"], ["notifications"]];
+export const useConnections = (enabled = true) =>
+  useQuery({
+    queryKey: ["bank", "connections"],
+    queryFn: () => api.get<Connection[]>("/bank/connections"),
+    enabled,
+  });
 export const useImports = (accountId?: string) =>
   useQuery({
     queryKey: ["imports", "list", accountId ?? "all"],

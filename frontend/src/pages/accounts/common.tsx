@@ -50,9 +50,24 @@ function identification(a: Account): string {
 
 /** Herkunft des Saldos (B-UI-05). */
 export const balanceOrigin = (a: Account) =>
-  a.balance_source === "opening"
-    ? `Anfangssaldo vom ${formatDate(a.balance_date)}`
-    : `Berechnet, letzte Buchung vom ${formatDate(a.balance_date)}`;
+  a.balance_source === "bank"
+    ? `Von der Bank gemeldet, Stand ${formatDate(a.balance_date)}`
+    : a.balance_source === "opening"
+      ? `Anfangssaldo vom ${formatDate(a.balance_date)}`
+      : `Berechnet, letzte Buchung vom ${formatDate(a.balance_date)}`;
+
+/** Online oder offline (B-K-01), dazu Abweichung vom Saldo der Bank (B-K-06). */
+export function BankBadges({ account: a }: { account: Account }) {
+  return (
+    <>
+      {a.simulated && <span className="badge warn">Simulation</span>}
+      <span className="badge">{a.bank.online ? "online" : "offline"}</span>
+      {a.bank.difference !== null && Number(a.bank.difference) !== 0 && (
+        <span className="badge warn">Saldo weicht ab</span>
+      )}
+    </>
+  );
+}
 
 /** Konten nach Gruppen mit Saldo und dessen Herkunft (B-UI-03, B-UI-05). */
 export function AccountGroups({ accounts, linked = true }: { accounts: Account[]; linked?: boolean }) {
@@ -73,8 +88,9 @@ export function AccountGroups({ accounts, linked = true }: { accounts: Account[]
                   <div>
                     {linked ? <Link to={`/konten/${a.id}`}>{a.name}</Link> : <strong>{a.name}</strong>}{" "}
                     <span className="badge">{typeLabel(a.type)}</span>
+                    <BankBadges account={a} />
                     {a.archived_at && <span className="badge warn">Archiviert</span>}
-                    {!a.include_in_total && !a.archived_at && (
+                    {(!a.include_in_total || a.simulated) && !a.archived_at && (
                       <span className="badge">zählt nicht zum Gesamtsaldo</span>
                     )}
                   </div>

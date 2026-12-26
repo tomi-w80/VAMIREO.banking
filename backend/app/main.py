@@ -4,8 +4,20 @@ from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.openapi.utils import get_openapi
 
 from app.api import health
-from app.api.internal import accounts, assignment, auth, notifications, transactions
-from app.api.internal.admin import audit, kerberos, ldap, organization, roles, settings, smtp, system, templates, users
+from app.api.internal import accounts, assignment, auth, bank, notifications, transactions
+from app.api.internal.admin import (
+    audit,
+    banking,
+    kerberos,
+    ldap,
+    organization,
+    roles,
+    settings,
+    smtp,
+    system,
+    templates,
+    users,
+)
 from app.api.public import branding
 from app.authn.deps import require_system
 from app.authz.principal import Principal
@@ -35,6 +47,7 @@ def create_app() -> FastAPI:
         accounts,
         transactions,
         assignment,
+        bank,
         users,
         roles,
         organization,
@@ -42,6 +55,7 @@ def create_app() -> FastAPI:
         kerberos,
         settings,
         smtp,
+        banking,
         templates,
         audit,
         system,

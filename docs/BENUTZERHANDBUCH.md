@@ -2,12 +2,13 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.3.0 |
+| Version | 0.4.0 |
 | Stand | 26.12.2026 |
 | Zielgruppe | alle Personen des Haushalts |
 
-> **Stand 0.3.0:** Sie können Konten führen und freigeben, von Hand buchen, Kontoauszüge importieren und Buchungen
-> zuordnen. Der Abruf bei der Bank folgt mit Version 0.4. Die Anwendung ist **nicht produktionsbereit**.
+> **Stand 0.4.0:** Sie können Konten führen und freigeben, bei der Bank abrufen, von Hand buchen, Kontoauszüge
+> importieren und Buchungen zuordnen. Der Bankabruf ist bisher nur mit einer Simulation geprüft. Die Anwendung ist **nicht
+> produktionsbereit**.
 
 Personen und Rollen richtet die Systemadministration ein (Administrationshandbuch). Beide Handbücher finden Sie auch in
 der Anwendung im Profilmenü unter **Info und Handbuch**.
@@ -32,9 +33,10 @@ ersetzt einmal den Code aus der App.
 ### 2.1 Übersicht und Kontenliste
 
 Die **Übersicht** und **Konten → Kontenliste** zeigen alle Konten, die Sie sehen dürfen, nach Gruppen. Unter jedem Saldo
-steht, woher er stammt. Er ist der Anfangssaldo oder daraus und den Buchungen berechnet. Der **Gesamtsaldo** zählt nur Konten, die Sie sehen, die
-aktiv sind und die zum Gesamtsaldo zählen. **Offene Aufgaben** nennt Buchungen ohne Kategorie und Umbuchungen, die auf Sie
-warten.
+steht, woher er stammt: Anfangssaldo, daraus und den Buchungen berechnet oder von der Bank gemeldet. **online** heißt, das
+Konto wird bei der Bank abgerufen, **offline**, Sie führen es selbst. Der **Gesamtsaldo** zählt nur Konten, die Sie sehen, die
+aktiv sind und die zum Gesamtsaldo zählen. **Offene Aufgaben** nennt Buchungen ohne Kategorie, Umbuchungen und
+Bankzugänge, die auf Sie warten.
 
 ### 2.2 Konto anlegen
 
@@ -65,8 +67,11 @@ Die letzten Umsätze stehen auf der Seite des Kontos, alle unter **Konten → Um
 Notizen, IBANs und Beträge (`12,50`). Mehrere Wörter müssen alle vorkommen. Die Summen gelten für alle gefundenen
 Umsätze, nicht nur für die angezeigte Seite. Umbuchungen zwischen den angezeigten Konten zählen darin nicht mit.
 
-Zusätzlich lässt sich nach Konto, Art, Zeitraum, Kategorie, Umbuchung und Betrag filtern. Eine Hauptkategorie schließt
+Zusätzlich lässt sich nach Konto, Art, Zeitraum, Kategorie, Umbuchung, Status und Betrag filtern. Eine Hauptkategorie schließt
 ihre Unterkategorien ein.
+
+**Vorgemerkte** Umsätze hat die Bank angekündigt, aber noch nicht gebucht. Sie sind gekennzeichnet und zählen weder zum
+Kontostand noch zu den Summen. Eine Kategorie können Sie schon vergeben; sie bleibt, wenn der Umsatz gebucht wird.
 
 ### 3.2 Von Hand buchen
 
@@ -220,23 +225,87 @@ Wählen Sie je Person und Konto die Stufe. Die Änderung gilt sofort.
 - **„Was sieht …?“** zeigt genau die Kontenliste, die diese Person selbst sieht.
 - Dieselbe Einstellung finden Sie auf der Seite jedes Kontos unter „Wer sieht dieses Konto?“.
 
-## 7. Oberfläche und Einstellungen
+## 7. Kontenabruf bei der Bank
+
+**Konten → Kontenabruf** (Rolle Eltern). Die Anwendung liest Umsätze und Salden. Aufträge wie Überweisungen kann sie nicht
+erteilen. Voraussetzung ist die FinTS-Produktnummer, die die Systemadministration einträgt.
+
+### 7.1 Zugang einrichten
+
+1. **Zugang einrichten** wählen, dann Bank und Kennung angeben: bei der Volksbank VR-NetKey oder Alias, bei der Postbank die
+   Postbank-ID.
+2. PIN eingeben und entscheiden, ob sie gespeichert wird (7.4).
+3. Freigabeverfahren wählen und den Abruf in der App Ihrer Bank bestätigen oder die TAN eingeben. Je Schritt haben Sie fünf
+   Minuten.
+4. Danach erscheinen **alle Konten, die die Bank zu Ihrer Kennung meldet**. Entscheiden Sie je Konto:
+
+| Auswahl | Wirkung |
+|---|---|
+| Neues Konto anlegen | Der Anfangssaldo wird beim ersten Abruf aus dem Saldo der Bank berechnet |
+| Verbinden | Ein vorhandenes Konto wird ab jetzt abgerufen. Buchungen, Kategorien und Freigaben bleiben |
+| Nicht verwenden | Das Konto wird gemerkt und nicht mehr angeboten |
+
+5. Noch einmal **Abrufen** wählen: Jetzt kommen die Umsätze, so weit die Bank zurückreicht.
+
+Neben jedem Konto steht, was die Bank anbietet. „Nur Saldo“ kommt oft bei Kreditkarten vor, „nicht abrufbar“ zum Beispiel bei
+Depots. Umsätze solcher Konten importieren oder buchen Sie wie bisher selbst.
+
+### 7.2 Abrufen
+
+**Alle abrufen** oder **Abrufen** beim Zugang, für ein einzelnes Konto auf dessen Seite. Bereits vorhandene Umsätze werden
+erkannt, auch wenn sie von Hand oder aus einer Datei stammen. Der **Verlauf** zeigt je Konto Ergebnis, neue Buchungen und
+Saldo. Meldet eine Bank einen Fehler, laufen die übrigen Zugänge weiter.
+
+- **Saldo weicht ab:** Der berechnete Kontostand passt nicht zum Saldo der Bank. Prüfen Sie Anfangssaldo und doppelte oder
+  fehlende Buchungen.
+- **Lücke:** Lag der letzte Abruf länger zurück, als die Bank Umsätze liefert, nennt die Anwendung den fehlenden Zeitraum.
+  Importieren Sie dafür einen Kontoauszug.
+
+### 7.3 Automatisch abrufen
+
+Unter **Einstellungen** beim Zugang bis zu vier Uhrzeiten eintragen. Dafür muss die PIN gespeichert sein. Verlangt die Bank
+eine Freigabe, hält die Anwendung den Abruf an und benachrichtigt Sie. Rufen Sie dann einmal selbst ab, danach läuft der
+Zeitplan weiter. Je nach Bank kann vorher **eine** Freigabeanfrage auf dem Smartphone erscheinen. Lehnen Sie sie ab, wenn Sie
+gerade nicht selbst abrufen.
+
+### 7.4 PIN und Sicherheit
+
+- **Nicht gespeichert** (Vorgabe): Sie geben die PIN bei jedem Abruf ein.
+- **Gespeichert:** verschlüsselt auf Ihrem Server, nie wieder angezeigt, unter Einstellungen jederzeit löschbar. Wer den
+  Server vollständig übernimmt, könnte sie lesen.
+- Eine TAN wird nie gespeichert.
+- **Falsche PIN:** Die Anwendung hält den Zugang sofort an, löscht eine gespeicherte PIN und versucht es nicht noch einmal,
+  damit die Bank Sie nicht sperrt. Prüfen Sie Kennung und PIN im Online-Banking, bevor Sie erneut abrufen.
+- Den Zugang verwalten nur Sie. Andere Eltern sehen Zustand und letzten Abruf, aber keine Kennung.
+
+### 7.5 Konten der Kinder
+
+Meldet Ihr Zugang auch das Konto eines Kindes, legen Sie es wie jedes andere an und geben es unter **Personen und Freigaben**
+frei. Das Kind sieht das Konto, aber nicht Ihren Zugang.
+
+### 7.6 Verbindung lösen, Zugang löschen
+
+Beides behält Konten, Buchungen, Kategorien und Freigaben. Die Konten sind danach offline und lassen sich von Hand oder per
+Import weiterführen. Nur vorgemerkte Umsätze entfallen.
+
+## 8. Oberfläche und Einstellungen
 
 - **Links** steht die Navigation, auf dem Smartphone hinter der Schaltfläche oben links. Der Reiter **sys** erscheint nur
   mit Verwaltungsrechten. Unten können Links zu anderen VAMIREO-Anwendungen stehen.
-- **Glocke:** Benachrichtigungen. Eltern erfahren hier, wenn eine weitere Person Zugriff auf alle Konten erhält. Gelesene
-  Einträge werden nach 90 Tagen gelöscht (Standardwert).
-- **Zahnrad:** Profilbild, Darstellung (hell, dunkel, wie das Gerät), Passwort und **neue Wiederherstellungscodes**. Die
+- **Glocke:** Benachrichtigungen, etwa wenn die Bank eine Freigabe verlangt, ein automatischer Abruf scheitert, ein neues
+  Konto gemeldet wird oder ein Saldo abweicht. Eltern erfahren hier auch, wenn eine weitere Person Zugriff auf alle Konten
+  erhält. Gelesene Einträge werden nach 90 Tagen gelöscht (Standardwert).
+- **Zahnrad:** Profilbild, Darstellung (hell, dunkel, wie das Gerät), **Benachrichtigungen per E-Mail** je Art, Passwort und **neue Wiederherstellungscodes**. Die
   bisherigen Codes werden dabei ungültig.
 - Alles ist mit der Tastatur bedienbar.
 
-## 8. Info und Handbuch
+## 9. Info und Handbuch
 
 Im Profilmenü unter **Info und Handbuch** stehen die installierte Version mit allen Änderungen und die Handbücher mit
 Suche und Druckansicht. Nach einem Update erhalten Sie einmal eine E-Mail mit den Neuerungen, wenn der E-Mail-Versand
 eingerichtet und Ihre Adresse hinterlegt ist.
 
-## 9. Als App installieren
+## 10. Als App installieren
 
 | Gerät | So geht es |
 |---|---|
@@ -247,7 +316,7 @@ eingerichtet und Ihre Adresse hinterlegt ist.
 Die App braucht eine Verbindung zum Server. Kontodaten werden nicht auf dem Gerät gespeichert. Die Installation wurde
 noch nicht auf allen Geräten geprüft.
 
-## 10. Sicherheit
+## 11. Sicherheit
 
 - Geben Sie Passwörter, Codes, PIN und TAN niemals weiter, auch nicht an die Administration.
 - Nutzen Sie die Anwendung im Heimnetz oder über VPN.

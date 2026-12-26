@@ -224,6 +224,15 @@ export interface Organization {
 
 export type AccountLevel = "view" | "edit" | "manage";
 /** Konto aus Sicht der angemeldeten Person; Beträge sind Texte wie „-12.50“ (nie Gleitkommazahlen). */
+/** Bankabruf eines Kontos; Beträge als Text. */
+export interface AccountBank {
+  online: boolean;
+  last_success_at: string | null;
+  balance: string | null;
+  balance_date: string | null;
+  reported_at: string | null;
+  difference: string | null;
+}
 export interface Account {
   id: string;
   name: string;
@@ -237,8 +246,11 @@ export interface Account {
   opening_date: string;
   balance: string;
   balance_date: string;
-  balance_source: "opening" | "computed";
+  balance_source: "opening" | "computed" | "bank";
   transactions: number;
+  bank: AccountBank;
+  /** Konto der Simulationsbank (B-F-15) */
+  simulated: boolean;
   group_name: string | null;
   color: string;
   include_in_total: boolean;
@@ -268,7 +280,9 @@ export interface HouseholdAccess {
 export interface Transaction {
   id: string;
   account_id: string;
-  source: "manual" | "import";
+  source: "manual" | "import" | "bank";
+  /** Vorgemerkt: noch nicht gebucht, zählt nicht zum Saldo. */
+  pending: boolean;
   import_id: string | null;
   booking_date: string;
   value_date: string | null;
@@ -448,4 +462,114 @@ export interface ImportDetail extends StatementImport {
   balance: { date: string; file: string; computed: string; ok: boolean; derived: boolean } | null;
   revert: { removed: number; restored: number; with_own_data: number } | null;
   rows: ImportRow[];
+}
+
+// ---------------------------------------------------------------- Bankabruf
+export interface Bank {
+  id: string;
+  name: string;
+  blz: string;
+  login_label: string;
+  hint: string | null;
+  simulation: boolean;
+  ready: boolean;
+}
+export interface AccountRef {
+  id: string;
+  name: string;
+}
+export interface ConnectionAccount {
+  id: string;
+  iban: string | null;
+  product: string | null;
+  holder: string | null;
+  type: string;
+  can_balance: boolean;
+  can_transactions: boolean;
+  state: "open" | "linked" | "ignored";
+  account: AccountRef | null;
+  suggestion: AccountRef | null;
+  missing: boolean;
+  last_success_at: string | null;
+}
+export interface Connection {
+  id: string;
+  name: string;
+  bank_name: string;
+  login_label: string;
+  simulation: boolean;
+  owner_name: string;
+  is_own: boolean;
+  status: "new" | "active" | "halted";
+  halt_message: string | null;
+  approval_needed: boolean;
+  last_success_at: string | null;
+  schedule: string[];
+  accounts: ConnectionAccount[];
+  login_masked: string | null;
+  pin_saved: boolean;
+  tan_method: string | null;
+  tan_medium: string | null;
+  open_run: string | null;
+  version: number;
+}
+export interface SyncPrompt {
+  id: string;
+  kind: "pin" | "method" | "medium" | "confirm" | "tan";
+  text: string;
+  choices: { value: string; label: string }[];
+  image: string | null;
+  method: string | null;
+  expires_at: string;
+}
+export interface SyncResult {
+  label: string;
+  status: "ok" | "failed" | "skipped";
+  message: string | null;
+  messages: string[];
+  new: number;
+  merged: number;
+  known: number;
+  pending: number;
+  balance: string | null;
+  balance_date: string | null;
+}
+export interface SyncRun {
+  id: string;
+  connection_id: string;
+  connection_name: string;
+  simulation: boolean;
+  trigger: "setup" | "manual" | "schedule";
+  status:
+    "queued" | "running" | "waiting" | "done" | "partial" | "failed" | "approval" | "cancelled" | "expired";
+  prompt: SyncPrompt | null;
+  message: string | null;
+  bank_codes: string[];
+  created_at: string;
+  finished_at: string | null;
+  results: SyncResult[];
+}
+export interface BankEntry {
+  id: string;
+  kind: "fints" | "simulation";
+  name: string;
+  blz: string;
+  bic: string | null;
+  url: string;
+  login_label: string;
+  hint: string | null;
+  is_active: boolean;
+  connections: number;
+  version: number;
+}
+export interface BankingSettings {
+  product_set: boolean;
+  product_masked: string | null;
+  simulation: boolean;
+  version: number;
+}
+export interface NotificationPreference {
+  type: string;
+  label: string;
+  email: boolean;
 }

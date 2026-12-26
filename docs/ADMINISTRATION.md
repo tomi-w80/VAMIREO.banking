@@ -2,9 +2,9 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.3.0 |
+| Version | 0.4.0 |
 | Stand | 26.12.2026 |
-| Umfang | Benutzer, Rollen, Organisation, Verzeichnisdienst und Windows-Anmeldung, E-Mail-Versand, Versandprotokoll, E-Mail-Vorlagen, Einstellungen, Audit-Protokoll, Systeminformationen, Update-Mitteilungen |
+| Umfang | Benutzer, Rollen, Organisation, Verzeichnisdienst und Windows-Anmeldung, E-Mail-Versand, Versandprotokoll, E-Mail-Vorlagen, Einstellungen, Audit-Protokoll, Systeminformationen, Update-Mitteilungen, Banken und FinTS |
 
 Alle Verwaltungsseiten liegen im Bereich **sys**. Sichtbar ist nur, wofür die angemeldete Person ein Recht besitzt. Jede Änderung wird auf dem Server geprüft und im Audit-Protokoll festgehalten.
 
@@ -16,6 +16,7 @@ Oben in der Seitennavigation wechseln Sie zwischen **banking** (Konten) und **sy
 |---|---|
 | Benutzer und Rechte | Benutzer, Rollen und Rechte |
 | Organisation | Organisation |
+| Banking | Banken und FinTS |
 | Anbindungen | Verzeichnisdienst (LDAP), E-Mail-Versand, Versandprotokoll, E-Mail-Vorlagen |
 | System | Einstellungen, Audit-Protokoll, Systeminformationen |
 | Info | Software-Info, Handbuch |
@@ -267,8 +268,57 @@ Sicherung, Wiederherstellung, Update und Deinstallation laufen über die Skripte
 - Im Audit-Protokoll stehen Hochladen, Übernahme, Rücknahme und Verwerfen mit Kennung und Anzahl, ohne Dateinamen und
   Beträge.
 
-## 16. Noch nicht enthalten
+## 16. Banken und FinTS
 
-- Verwaltung von Bankzugängen (Phase 0.4).
+**sys → Banking → Banken und FinTS** (Ansehen `system.banking.read`, Ändern `system.banking.manage`). Bankzugänge richten
+die Eltern selbst ein; die Administration sieht weder Zugänge noch Kennungen.
+
+### 16.1 Produktnummer
+
+Für echte Banken braucht die Anwendung eine **eigene FinTS-Produktnummer**. Sie ist kostenlos, gilt für alle Banken und
+wird bei der [Deutschen Kreditwirtschaft](https://www.fints.org/de/hersteller/produktregistrierung) beantragt. Tragen Sie
+sie hier ein. Sie wird verschlüsselt gespeichert und nur mit den letzten Stellen angezeigt. Ohne Nummer ist kein Abruf
+möglich. Die Nummer gehört nicht in Tickets, E-Mails oder das öffentliche Repository.
+
+### 16.2 Bankenliste
+
+Angelegt sind Harzer Volksbank und Postbank. **Vergleichen Sie die FinTS-Adressen vor dem ersten Abruf mit den Angaben
+Ihrer Bank.** Weitere Banken fügen Sie mit Name, Bankleitzahl und FinTS-Adresse hinzu. Erlaubt sind nur öffentliche
+Adressen mit `https://` auf Port 443.
+
+> Ändern Sie Adresse oder Bankleitzahl einer Bank, werden alle Zugänge dieser Bank angehalten und ihre gespeicherten PINs
+> gelöscht. So geht keine PIN unbemerkt an eine neue Adresse.
+
+### 16.3 Testabruf im Terminal
+
+Prüfen Sie jede Bank zuerst mit dem Testprogramm. Es liest nur, speichert nichts und zeigt weder Kennung noch PIN, Namen,
+vollständige Kontonummern oder Beträge. Die Ausgabe können Sie deshalb für eine Fehlermeldung weitergeben.
+
+```bash
+docker compose exec bank python -m app.banking.probe
+```
+
+Starten Sie nach „Die Bank hat die Anmeldung abgelehnt“ keinen zweiten Versuch, bevor Kennung und PIN geprüft sind. Banken
+sperren den Zugang meist nach wenigen Fehlversuchen.
+
+### 16.4 Simulationsbank
+
+Mit „Simulationsbank anbieten“ lässt sich der Abruf ohne Bank ausprobieren: beliebige Kennung, PIN `12345`, TAN `123456`.
+Die Konten sind als Simulation gekennzeichnet und zählen nicht zum Gesamtsaldo. Schalten Sie sie danach wieder aus.
+
+### 16.5 Wenn der Abruf nicht läuft
+
+| Meldung | Bedeutung |
+|---|---|
+| Der Abrufdienst antwortet nicht | Dienst `bank` prüfen: `docker compose ps bank`, `docker compose logs bank` |
+| Die Bank ist nicht erreichbar | Ausgehendes HTTPS zur FinTS-Adresse ist gesperrt, oder die Bank hat eine Störung |
+| Das Zertifikat der Bank ließ sich nicht prüfen | Adresse prüfen; ein Proxy, der TLS aufbricht, ist nicht zulässig |
+| Bankleitzahl und Bankadresse passen nicht zusammen | Bankenliste korrigieren |
+| Rückmeldung der Bank mit Nummer | vierstelliger FinTS-Code; er enthält keine persönlichen Daten |
+
+Das Protokoll des Dienstes nennt nur Ergebnis, Dauer und Fehlerart. Im Audit-Protokoll stehen Einrichten, Ändern und
+Löschen von Zugängen, das Speichern und Löschen einer PIN sowie jede Zuordnung, ohne Kennung und Kontonamen.
+
+## 17. Noch nicht enthalten
+
 - Gemeinsame Anmeldung über den VAMIREO-Anmeldedienst (OpenID Connect), sobald dieser verfügbar ist.
-- E-Mail-Benachrichtigungen je Art abschaltbar (mit den ersten fachlichen E-Mails).

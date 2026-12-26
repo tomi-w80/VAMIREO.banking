@@ -31,3 +31,9 @@ def format_iban(value: str) -> str:
     """IBAN in Vierergruppen für die Anzeige."""
     v = normalize(value)
     return " ".join(v[i : i + 4] for i in range(0, len(v), 4))
+
+
+def german_iban(blz: str, number: str) -> str:
+    """IBAN aus Bankleitzahl und Kontonummer, mit berechneter Prüfziffer."""
+    bban = f"{blz}{number.zfill(10)}"
+    return f"DE{98 - _mod97(f'{bban}DE00'):02d}{bban}"

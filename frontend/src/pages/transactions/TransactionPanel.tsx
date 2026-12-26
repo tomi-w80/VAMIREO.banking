@@ -48,7 +48,9 @@ export function TransactionPanel({ account }: { account: Account }) {
           />
           {q.data.total > q.data.items.length && (
             <p>
-              <Link to={`/umsaetze?konto=${account.id}`}>Alle {q.data.total} Umsätze anzeigen</Link>
+              <Link className="btn" to={`/umsaetze?konto=${account.id}`}>
+                Alle {q.data.total} Umsätze anzeigen
+              </Link>
             </p>
           )}
         </>

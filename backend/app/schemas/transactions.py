@@ -152,7 +152,9 @@ class TransactionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     account_id: uuid.UUID
-    source: Literal["manual", "import"]
+    source: Literal["manual", "import", "bank"]
+    # Vorgemerkt: noch nicht gebucht, zählt nicht zum Saldo (B-F-12)
+    pending: bool
     import_id: uuid.UUID | None
     booking_date: date
     value_date: date | None

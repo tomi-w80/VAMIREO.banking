@@ -1916,3 +1916,49 @@ details > summary {
     padding-left: var(--space-3);
   }
 }
+
+/* Bankabruf */
+.stack-choice {
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.decide {
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.decide select {
+  max-width: 100%;
+}
+.tan-image {
+  display: block;
+  max-width: 100%;
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  /* Bildcodes brauchen auch im dunklen Design einen weißen Rand */
+  background: #fff;
+}
+.sync-results > li {
+  padding: var(--space-2) 0;
+}
+.sync-busy::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: var(--space-2);
+  vertical-align: -0.15em;
+  border: 2px solid var(--border);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  animation: sync-spin 0.9s linear infinite;
+}
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-busy::before {
+    animation: none;
+  }
+}

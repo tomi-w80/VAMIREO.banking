@@ -1,6 +1,6 @@
 [project]
 name = "vamireo-banking"
-version = "0.3.0"
+version = "0.4.0"
 description = "VAMIREO.banking – Finanzverwaltung (Backend)"
 requires-python = ">=3.12"
 dependencies = [
@@ -27,6 +27,9 @@ dependencies = [
   "defusedxml==0.7.1",
   "openpyxl==3.1.5",
   "pdfminer.six==20260107",
+  # Bankabruf über FinTS 3.0 (docs/adr/0001)
+  "fints==5.0.1",
+  "requests==2.34.2",
 ]
 
 [project.optional-dependencies]
@@ -39,6 +42,7 @@ dev = [
   "aiosmtpd==1.4.6",
   "types-defusedxml==0.7.0.20260504",
   "types-openpyxl==3.1.5.20261223",
+  "types-requests==2.33.0.20261030",
 ]
 
 [project.scripts]
@@ -81,5 +85,5 @@ no_implicit_optional = true
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["ldap3.*", "celery.*", "kombu.*", "gssapi.*"]
+module = ["ldap3.*", "celery.*", "kombu.*", "gssapi.*", "fints.*"]
 ignore_missing_imports = true

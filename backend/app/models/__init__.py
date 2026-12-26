@@ -1,6 +1,15 @@
 from app.models.accounts import Account, AccountAccess
 from app.models.assignment import Category, Rule, TransactionPart, Transfer, TransferRejection
 from app.models.audit import AuditEntry
+from app.models.banking import (
+    OPEN_RUNS,
+    BalanceSnapshot,
+    Bank,
+    BankConnection,
+    ConnectionAccount,
+    SyncResult,
+    SyncRun,
+)
 from app.models.config import BrandingAsset, LdapConfig, Setting
 from app.models.identity import (
     KerberosReplay,
@@ -14,10 +23,11 @@ from app.models.identity import (
     UserSession,
 )
 from app.models.mail import EmailMessage, EmailTemplate, SmtpConfig
-from app.models.notifications import Notification
+from app.models.notifications import Notification, NotificationPreference
 from app.models.transactions import ImportProfile, StatementImport, StatementImportRow, Transaction
 
 __all__ = [
+    "OPEN_RUNS",
     "Account",
     "AccountAccess",
     "AuditEntry",
@@ -37,6 +47,13 @@ __all__ = [
     "EmailTemplate",
     "SmtpConfig",
     "Notification",
+    "NotificationPreference",
+    "BalanceSnapshot",
+    "Bank",
+    "BankConnection",
+    "ConnectionAccount",
+    "SyncResult",
+    "SyncRun",
     "ImportProfile",
     "StatementImport",
     "StatementImportRow",

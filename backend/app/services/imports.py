@@ -44,12 +44,12 @@ ZERO = Decimal("0.00")
 TABLES = ("csv", "xlsx")
 #: So viele Tage dürfen manuelle Buchung und Umsatz der Bank auseinanderliegen (B-I-31)
 MATCH_DAYS = 5
-_ORIGINAL = (
+ORIGINAL = (
     "booking_date", "value_date", "amount", "counterparty_name", "counterparty_iban", "counterparty_bic", "purpose",
     "booking_text", "bank_reference", "end_to_end_id", "mandate_reference", "creditor_id", "original_amount",
     "card_last4",
 )  # fmt: skip
-_MANUAL = ("booking_date", "amount", "counterparty_name", "purpose")
+MANUAL = ("booking_date", "amount", "counterparty_name", "purpose")
 _ALLOWED: dict[str, tuple[Decision, ...]] = {
     "new": ("import", "skip"),
     "match": ("merge", "import", "skip"),
@@ -170,6 +170,7 @@ def classify(db: Session, account: Account, entries: list[bs.Entry]) -> list[Out
         for tx in db.scalars(
             select(Transaction).where(
                 Transaction.account_id == account.id,
+                Transaction.pending.is_(False),
                 Transaction.booking_date.between(min(days) - window, max(days) + window),
             )
         )
@@ -185,14 +186,14 @@ def classify(db: Session, account: Account, entries: list[bs.Entry]) -> list[Out
         if ref and ref in known_refs:
             pool.pop(known_refs[ref], None)
             out[i] = ("duplicate", ["Bereits übernommen (gleiche Bankreferenz)."], known_refs[ref])
-    # 2. und 3. frühere Importe: erst alle Angaben gleich, dann nur Tag und Betrag
+    # 2. und 3. frühere Importe und Abrufe: erst alle Angaben gleich, dann nur Tag und Betrag
     for key, message in (
         (bs.fingerprint, "Bereits vorhanden: gleicher Tag, Betrag, Gegenkonto und Text."),
         (bs.loose_key, "Möglicherweise vorhanden: gleicher Tag und Betrag, Angaben weichen ab."),
     ):
         by_key: dict[str | None, list[Transaction]] = defaultdict(list)
         for tx in pool.values():
-            if tx.source == "import":
+            if tx.source != "manual":
                 by_key[key(_as_entry(tx))].append(tx)
         for i in todo:
             if out[i] is None and (hit := take(by_key[key(entries[i])])):
@@ -420,10 +421,10 @@ def apply(db: Session, principal: Principal, import_id: uuid.UUID, version: int,
     for row, entry in zip(rows, entries, strict=True):
         if row.decision == "skip":
             continue
-        values = {f: getattr(entry, f) for f in _ORIGINAL}
+        values = {f: getattr(entry, f) for f in ORIGINAL}
         if row.decision == "merge" and row.match_id:
             tx = merged[row.match_id]
-            tx.manual_data = {k: str(v) if v is not None else None for k in _MANUAL for v in [getattr(tx, k)]}
+            tx.manual_data = {k: str(v) if v is not None else None for k in MANUAL for v in [getattr(tx, k)]}
             for k, v in values.items():
                 setattr(tx, k, v)
             tx.source, tx.import_id = "import", imp.id
@@ -463,7 +464,7 @@ def revert(db: Session, principal: Principal, import_id: uuid.UUID, version: int
             removed += 1
             continue
         original = tx.manual_data
-        for k in set(_ORIGINAL) - set(_MANUAL):
+        for k in set(ORIGINAL) - set(MANUAL):
             setattr(tx, k, None)
         tx.booking_date = date.fromisoformat(original["booking_date"])
         tx.amount = Decimal(original["amount"])
@@ -505,6 +506,7 @@ def _balance(
         return None
     stmt = select(func.sum(Transaction.amount)).where(
         Transaction.account_id == account.id,
+        Transaction.pending.is_(False),
         Transaction.booking_date > account.opening_date,
         Transaction.booking_date <= day,
     )

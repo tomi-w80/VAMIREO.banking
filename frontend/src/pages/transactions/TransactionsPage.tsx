@@ -21,6 +21,7 @@ const FILTERS = {
   suche: "q",
   kategorie: "category",
   umbuchung: "transfer",
+  vorgemerkt: "pending",
   ab: "amount_min",
   hoechstens: "amount_max",
 } as const;
@@ -206,6 +207,16 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
                   { value: "", label: "Alle" },
                   { value: "yes", label: "Nur Umbuchungen" },
                   { value: "no", label: "Ohne Umbuchungen" },
+                ]}
+              />
+              <SelectField
+                label="Status"
+                value={params.get("vorgemerkt") ?? ""}
+                onChange={(v) => set("vorgemerkt", v)}
+                options={[
+                  { value: "", label: "Alle" },
+                  { value: "false", label: "Gebucht" },
+                  { value: "true", label: "Vorgemerkt" },
                 ]}
               />
             </>

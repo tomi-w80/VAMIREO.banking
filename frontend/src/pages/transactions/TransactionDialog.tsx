@@ -327,6 +327,8 @@ function Facts({ t, account }: { t: Transaction; account?: Account }) {
       "Von Hand erfasst",
       m && [formatDate(m.booking_date), m.counterparty_name, m.purpose].filter(Boolean).join(" · "),
     ],
+    ["Status", t.pending && "Vorgemerkt: noch nicht gebucht, zählt nicht zum Kontostand"],
+    ["Quelle", t.source === "bank" && "Bankabruf"],
     ["Herkunft", t.import_id && <Link to={`/import/${t.import_id}`}>Importierte Datei ansehen</Link>],
   ];
   return (

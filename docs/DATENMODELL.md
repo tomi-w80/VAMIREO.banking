@@ -2,8 +2,8 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.3.0 |
-| Schema | Alembic-Migrationen `0001` (Grundausstattung), `0002` (Konten und Kontenfreigaben), `0003` (Buchungen und Dateiimport), `0004` (Kategorien, Regeln, Umbuchungen) |
+| Stand | 26.12.2026, Version 0.4.0 |
+| Schema | Alembic-Migrationen `0001` (Grundausstattung), `0002` (Konten und Kontenfreigaben), `0003` (Buchungen und Dateiimport), `0004` (Kategorien, Regeln, Umbuchungen), `0005` (Bankabruf) |
 | Grundlage | Pflichtenheft §12 (fachlicher Mindestentwurf), VAMIREO.sys |
 
 ## 1. Regeln für alle Tabellen
@@ -80,7 +80,7 @@ erDiagram
 
 | Tabelle | Inhalt | Regeln |
 |---|---|---|
-| `transactions` | Buchungstag, Wertstellung, Betrag, Gegenseite, Texte, Referenzen, Originalbetrag, letzte vier Kartenziffern; getrennt davon eigener Name und Notiz | `source` `manual` oder `import`; Originaldaten importierter Buchungen sind über die Schnittstelle nicht änderbar (B-I-32); Bankreferenz je Konto eindeutig; `manual_data` bewahrt die Handbuchung beim Zusammenführen |
+| `transactions` | Buchungstag, Wertstellung, Betrag, Gegenseite, Texte, Referenzen, Originalbetrag, letzte vier Kartenziffern; getrennt davon eigener Name und Notiz | `source` `manual`, `import` oder `bank`; `pending` = vorgemerkt, zählt nicht zum Saldo; Originaldaten importierter Buchungen sind über die Schnittstelle nicht änderbar (B-I-32); Bankreferenz je Konto eindeutig; `manual_data` bewahrt die Handbuchung beim Zusammenführen |
 | `statement_imports` | Datei, Format, Prüfsumme, Zustand, Zuordnung, Ergebnis der Prüfung | `preview` → `applied` und zurück; PDF ohne Leseprofil `filed` |
 | `statement_import_rows` | gelesene Umsätze mit Ergebnis des Abgleichs und Entscheidung | nur Arbeitsstand der Vorschau |
 | `import_profiles` | Spaltenzuordnung je Konto und Format | wird bei der Übernahme gespeichert |
@@ -119,8 +119,32 @@ erDiagram
   auch solange die Gegenbuchung noch erwartet wird.
 - Vorschläge werden bei jeder Anzeige berechnet und nicht gespeichert.
 
-## 6. Geplant
+## 6. Bankabruf (0.4.0)
 
-Bankzugänge beschreibt Pflichtenheft Abschnitt 12. Jede Phase legt ihre
-Tabellen mit eigener Migration an und ergänzt dieses Dokument. Ein Kennzeichen „online/offline“ (B-K-01) entsteht mit
-dem Bankabruf in 0.4: Ein Konto ist online, sobald ihm ein Bankzugang zugeordnet ist.
+```mermaid
+erDiagram
+  banks ||--o{ bank_connections : "Zugänge bei"
+  users ||--o{ bank_connections : besitzt
+  bank_connections ||--o{ connection_accounts : "meldet"
+  accounts |o--o| connection_accounts : "abgerufen über"
+  bank_connections ||--o{ sync_runs : "Abrufe"
+  sync_runs ||--o{ sync_results : "je Konto"
+  accounts ||--o{ balance_snapshots : "Saldo der Bank"
+  users ||--o{ notification_preferences : "E-Mail je Art"
+```
+
+| Tabelle | Inhalt | Regeln |
+|---|---|---|
+| `banks` | Name, BLZ, BIC, FinTS-Adresse, Bezeichnung der Kennung, Hinweis | BLZ eindeutig; Adresse nur `https://`; Startbestand Harzer Volksbank, Postbank und Simulationsbank |
+| `bank_connections` | Person, Bank, Kennung, PIN, Freigabeverfahren, Zeitplan, Zustand | Kennung, PIN und Zustand der Bibliothek nur verschlüsselt; `new`/`active`/`halted`; die Produktnummer liegt verschlüsselt in `settings` |
+| `connection_accounts` | von der Bank gemeldetes Konto, Angebot, Verbindung zum eigenen Konto, abgerufen bis | ein Konto wird nur über einen Zugang abgerufen (B-K-05); „nicht verwenden“ wird gemerkt |
+| `sync_runs` | Auslöser, Zustand, offene Rückfrage, Fehlerart, Rückmeldecodes, Frist | höchstens ein offener Abruf je Zugang; enthält nie eine Antwort der Person |
+| `sync_results` | je Konto neue, zusammengeführte, bekannte und vorgemerkte Umsätze, Saldo, Lücke | Verlauf (B-F-05) |
+| `balance_snapshots` | von der Bank gemeldeter Saldo mit Datum | Vergleich mit dem berechneten Saldo (B-K-06) |
+| `notification_preferences` | Person, Art, E-Mail ja/nein | ohne Zeile keine E-Mail |
+
+- Ein Konto ist **online**, solange ein gemeldetes Konto damit verbunden ist, sonst offline (B-K-01). Umsätze, Kategorien und
+  Freigaben hängen am Konto und bleiben beim Wechsel unberührt (B-K-04).
+- **Vorgemerkte Umsätze** werden mit jedem Abruf abgeglichen. Wird einer gebucht, geht dieselbe Zeile in die Buchung über und
+  behält ihre Kategorie (B-F-12); sonst entfällt sie.
+- `accounts.simulated` kennzeichnet Konten der Simulationsbank. Sie zählen nie zum Gesamtsaldo.

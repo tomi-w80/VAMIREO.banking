@@ -10,7 +10,8 @@ import { Alert, ErrorAlert, Loading, useConfirm } from "../../components/ui";
 import { TransactionPanel } from "../transactions/TransactionPanel";
 import { AccessSelect } from "./AccessSelect";
 import { AccountForm } from "./AccountForm";
-import { LEVEL_LABELS, Money, balanceOrigin, typeLabel } from "./common";
+import { BankBadges, LEVEL_LABELS, Money, balanceOrigin, typeLabel } from "./common";
+import { AccountBankInfo } from "../bank/AccountBankInfo";
 
 const REFRESH = [["accounts"], ["household"]];
 
@@ -89,7 +90,10 @@ export function AccountDetailPage() {
             {a.bank_name && ` · ${a.bank_name}`} · Ihre Stufe: {LEVEL_LABELS[a.level]}
           </p>
         </div>
-        {a.archived_at && <span className="badge warn">Archiviert</span>}
+        <div className="row">
+          <BankBadges account={a} />
+          {a.archived_at && <span className="badge warn">Archiviert</span>}
+        </div>
       </div>
       {message && <Alert kind="ok">{message}</Alert>}
       <section className="card" aria-label="Kontostand">
@@ -100,6 +104,7 @@ export function AccountDetailPage() {
           </div>
           <div className="small muted">{balanceOrigin(a)}</div>
         </div>
+        <AccountBankInfo account={a} />
         {!manage && (
           <dl className="facts">
             {a.holder && (

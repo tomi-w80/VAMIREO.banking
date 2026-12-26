@@ -2,9 +2,9 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.3.0 |
+| Stand | 26.12.2026, Version 0.4.0 |
 | Verbindliche Vorgabe | [VAMIREO.sys – Technische Anforderungen](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md), Fassung 1.3 |
-| Entscheidungen | `docs/adr/` (0001 Bankanbindung – vorgeschlagen, 0002 Herkunft der Grundausstattung) |
+| Entscheidungen | `docs/adr/` (0001 Bankanbindung – vorgeschlagen, 0002 Herkunft der Grundausstattung, 0003 Ablauf des Bankabrufs) |
 
 Dieses Dokument beschreibt nur den Aufbau von VAMIREO.banking und die **Abweichungen** von der Systemvorgabe.
 Was dort steht, wird hier nicht wiederholt.
@@ -30,7 +30,7 @@ Was dort steht, wird hier nicht wiederholt.
 | Virenprüfung | ClamAV (`clamd`, INSTREAM über das interne Netz) |
 | Anmeldung | lokal (Argon2id, TOTP), LDAP/AD (LDAPS/StartTLS), Windows-Anmeldung (Kerberos/SPNEGO) |
 | Tests | pytest (echte PostgreSQL), Vitest, Playwright mit axe |
-| Bankanbindung (geplant, 0.4) | `BankingAdapter`-Schnittstelle, Simulation für Tests, python-fints (ADR 0001); noch nicht enthalten |
+| Bankanbindung | eigene Schnittstelle mit python-fints und Simulationsbank (ADR 0001, 0003); an echten Banken noch nicht geprüft |
 
 ## 3. Container und Netze
 
@@ -46,12 +46,15 @@ flowchart LR
     B --> R[(redis)]
     W[worker] --> DB
     W --> R
+    K[bank] --> DB
+    K --> R
     S[scheduler] --> R
     B --> C[clamav]
     W --> C
   end
   B -->|egress: LDAP, SMTP| X[AD / Mailserver]
   W -->|egress: SMTP| X
+  K -->|egress: HTTPS, FinTS| Y[Banken]
 ```
 
 | Dienst | Aufgabe | Netze |
@@ -60,12 +63,12 @@ flowchart LR
 | `migrate` | Alembic-Migrationen vor dem Start | internal |
 | `backend` | API | edge, internal, egress |
 | `worker` | Mailversand, LDAP-Nachprüfung, Bereinigung | internal, egress |
+| `bank` | Bankabrufe; einziger Dienst mit Verbindung zu Banken | internal, egress |
 | `scheduler` | Zeitplan | internal |
 | `db`, `redis` | ohne veröffentlichten Port (TA-B01) | internal |
 | `clamav` | Virenprüfung; Signaturaktualisierung über eigenes Netz | internal, clamav_update |
 
-Geplante Erweiterung in Phase 0.4: ausgehende TLS-Verbindungen nur zu den eingerichteten FinTS-Adressen. Scheitert
-python-fints, kommt ein interner Dienst mit HBCI4Java ohne veröffentlichten Port hinzu (ADR 0001).
+Der Dienst `bank` verbindet sich nur mit den Adressen der Bankenliste. Scheitert python-fints an einer der Banken, kommt ein interner Dienst mit HBCI4Java ohne veröffentlichten Port hinzu (ADR 0001).
 
 Testergänzungen (`compose.test.yaml`): `mailpit` (SMTP-Simulation), `test-ad` (Samba-AD mit Kerberos, Simulation).
 
@@ -74,13 +77,15 @@ Testergänzungen (`compose.test.yaml`): `mailpit` (SMTP-Simulation), `test-ad` (
 ```text
 backend/app/
 ├── api/internal/        Router (dünn): auth, accounts, transactions (mit Import), assignment (Kategorien, Regeln,
-│                        Umbuchungen), notifications, admin/*
+│                        Umbuchungen), bank (Zugänge, Abruf), notifications, admin/*
 ├── authn/               Anmeldung, Sitzungen, CSRF
 ├── authz/               Rechtekatalog, Principal, Sichtbarkeit der Konten (accounts.py)
+├── banking/             Schnittstelle zur Bank: base.py, fints_adapter.py, simulation.py, channel.py (Rückfragen),
+│                        probe.py (Testabruf im Terminal)
 ├── domain/              reine Fachfunktionen ohne Datenbank: iban.py, statement_files.py (Dateityp),
 │                        bank_statements.py (CAMT, MT940), statement_tables.py (CSV, Excel, easybank-PDF),
 │                        pdf_tables.py (PDF-Tabellen, eigener Prozess)
-├── services/            Anwendungslogik: accounts, transactions, imports, categories, rules, transfers, files (Ablage), outbox (queue_mail), organization, settings, ldap …
+├── services/            Anwendungslogik: bank_* (Zugänge, Abruf, Verbuchung, Hinweise), accounts, transactions, imports, categories, rules, transfers, files (Ablage), outbox (queue_mail), organization, settings, ldap …
 ├── models/              SQLAlchemy-Modelle (siehe DATENMODELL.md)
 ├── workers/             Celery-Aufgaben und Zeitplan
 └── cli.py               banking-cli (create-admin, Bereinigung)
@@ -91,6 +96,7 @@ backend/app/
 - **Dateiimport:** Typ nach Inhalt erkennen → Virenprüfung im Arbeitsspeicher → lesen → Vorschau in der Datenbank, Datei verschlüsselt ablegen. Eine Datei mit Virenfund wird **abgewiesen und nicht aufbewahrt**; eine Quarantäne entfällt deshalb. XML ohne DTD und Entitäten (`defusedxml`), Excel nur Werte, ZIP und Tabellen mit Größengrenzen. PDF liest ein eigener Prozess ohne Umgebungsvariablen, mit höchstens 40 Sekunden, 512 MB und 200 Seiten.
 - **Umbuchungen:** `services/transfers.py` erkennt Paare über alle Konten des Haushalts, in dieser Reihenfolge: erwartete Gegenbuchung, IBAN eines eigenen Kontos, Regel mit Gegenkonto. Änderungen laufen über eine Sperre nacheinander. Was eine Person davon erfährt, entscheidet allein die Ausgabe (`to_out` in `services/transactions.py`): Ist eines der Konten für sie nicht sichtbar, fehlt jeder Hinweis (B-U-07).
 - **Regeln:** `services/rules.py` wendet Regeln beim Erfassen und nach einem Import an. Die erste passende entscheidet; Zuordnungen von Hand und aufgeteilte Buchungen bleiben unberührt (B-C-06).
+- **Bankabruf:** `services/bank_sync.py` führt einen Abruf durch (ADR 0003). Verbucht wird je Konto in einer eigenen Transaktion, damit ein Fehler die übrigen Konten nicht aufhält. Umsätze durchlaufen denselben Abgleich wie importierte Dateien. Fehlertexte der Bibliothek werden nie protokolliert, nur Art und Rückmeldecode.
 - **Anmeldung:** Eine Sitzung durchläuft Stufen (Code eingeben → Passwort ändern → Zwei-Faktor einrichten → vollständig). Vor der letzten Stufe liefert der Server keine Rechte und keine Daten (B-X-02).
 - **E-Mail:** transaktionale Outbox (`email_messages`); fachliche Module rufen nur `queue_mail(template_key, recipient, context, related, idempotency_key)` auf (TA-M04).
 
@@ -103,6 +109,7 @@ frontend/src/
 ├── pages/accounts/      Kontenliste, Kontoformular, Freigaben
 ├── pages/transactions/  Umsatzliste, Buchung erfassen und ansehen
 ├── pages/assignment/    Kategorien, Regeln, Umbuchungen
+├── pages/bank/          Bankzugänge, Abrufdialog, Verlauf
 ├── pages/imports/       Dateien, Vorschau, Spaltenzuordnung
 ├── pages/admin/         sys-Seiten
 ├── pages/info/          Software-Info, Handbuch (aus docs/ beim Build)
@@ -110,7 +117,7 @@ frontend/src/
 ```
 
 - Navigation aus `nav.ts`; `nav.test.ts` prüft die Reihenfolge der Sys-Gruppen, das Recht jedes Punktes und dass jede Route dasselbe Recht verlangt (TA-N06).
-- Weitere Menügruppen (Auswertungen, Bankzugänge) kommen erst mit ihrer Phase hinzu.
+- Die Menügruppe Auswertungen kommt erst mit ihrer Phase hinzu. Zugänge und Abruf stehen gemeinsam unter **Konten → Kontenabruf** statt auf zwei Seiten (B-UI-02).
 - Beträge bleiben im Browser Text (`components/money.ts`); verbindlich rechnet nur der Server. Beim Aufteilen zeigt die Oberfläche den offenen Rest, gerechnet in ganzen Cent.
 
 ## 6. Navigationsfarbe (TA-F01–F04)
@@ -149,7 +156,6 @@ Kontraste (WCAG 2.2, geprüft in `frontend/src/styles/contrast.test.ts`):
 | Navigation einklappen (TA-N04) | nur mobil als Schublade, keine Symbolleiste am Computer | offen, auch in der Vorlage |
 | Quarantäne für Uploads (TA-X02) | Dateien mit Befund werden abgewiesen, nicht aufbewahrt | Schadcode muss nicht auf dem Server liegen; die Person hat das Original |
 | Gemeinsame Anmeldung (TA-SSO01–10) | nicht vorhanden | der Anmeldedienst existiert noch nicht |
-| E-Mail je Benachrichtigungsart (TA-M08) | nicht vorhanden | mit den ersten fachlichen E-Mails |
 
 Herkunft der Grundausstattung und Vorschläge für die Vorlage: ADR 0002.
 
