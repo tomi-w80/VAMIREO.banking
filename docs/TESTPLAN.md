@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.4.0 |
+| Stand | 26.12.2026, Version 0.5.0 |
 | Grundlagen | VAMIREO.sys Abschnitt 13 (TA-T01–T03), Pflichtenheft Abschnitt 15 (AT-01 bis AT-18) |
 | Ergebnisse | `TESTREPORT.md` |
 
@@ -124,7 +124,17 @@ laufen gegen die Simulationsbank.
 | Ende-zu-Ende mit axe und 360 px | `e2e/tests/grundausstattung.spec.ts` | B-F-02 bis B-F-08, B-F-15, TA-K04, AT-08 |
 | Sicherung mit Bankzugängen | CI-Job `e2e` | B-X-04 |
 
-## 8. Spätere Phasen
+## 8. Tests der Phase 0.5
+
+| Bereich | Tests | Anforderungen |
+|---|---|---|
+| Zeiträume, wiederkehrende Zahlungen, CSV, Achsen | `tests/unit/test_reports_rules.py` | B-A-01, B-A-05, B-A-07 |
+| Auswertungen, Export, Budgets, Vorschau, Hinweise, Sicht des Kindes | `tests/api/test_reports.py` | B-A-01 bis B-A-07, B-N-02, B-I-07, AT-08, AT-11 |
+| Zeiträume und Adressen der Oberfläche | `frontend/src/pages/reports/period.test.ts` | B-A-01, B-UI-03 |
+| Ende-zu-Ende mit axe und 360 px | `e2e/tests/grundausstattung.spec.ts` | B-A-01 bis B-A-07, B-N-02, B-UI-02, B-UI-03, AT-08 |
+| Sicherung mit Budgets und Hinweisen | CI-Job `e2e` | B-X-04 |
+
+## 9. Spätere Phasen
 
 | Phase | Tests |
 |---|---|

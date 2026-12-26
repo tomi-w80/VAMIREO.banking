@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { api } from "../../api/client";
 import { useAction, useReport } from "../../api/hooks";
 import type { Forecast, Recurring } from "../../api/types";
@@ -56,10 +57,6 @@ export function ForecastPage() {
 }
 
 function Result({ r }: { r: Forecast }) {
-  const hide = useAction(
-    (v: { key: string; hidden: boolean }) => api.put("/forecast/hidden", v),
-    [["reports"]],
-  );
   const name = (id: string) => r.accounts.find((a) => a.id === id)?.name ?? "";
   if (r.accounts.length === 0) return <Included accounts={r.accounts} />;
   return (
@@ -181,7 +178,6 @@ function Result({ r }: { r: Forecast }) {
           Erkannt aus den Buchungen der letzten Zeit. Was nicht weiterläuft, können Sie aus Ihrer Vorschau
           herausnehmen.
         </p>
-        <ErrorAlert error={hide.error} />
         {r.recurring.length === 0 ? (
           <p>
             Noch keine wiederkehrenden Zahlungen erkannt. Dafür braucht es mehrere gleichartige Buchungen.
@@ -200,22 +196,41 @@ function Result({ r }: { r: Forecast }) {
                   </span>
                 </strong>
                 <Money value={s.amount} />
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={!s.hidden}
-                    disabled={hide.isPending}
-                    onChange={(e) => hide.mutate({ key: s.key, hidden: !e.target.checked })}
-                  />
-                  <span>
-                    In der Vorschau<span className="sr-only">: {s.name}</span>
-                  </span>
-                </label>
+                <IncludeToggle recurring={s} />
               </li>
             ))}
           </ul>
         )}
       </section>
+    </>
+  );
+}
+
+/** Zeigt die neue Auswahl sofort; schlägt das Speichern fehl, springt sie mit einer Meldung zurück. */
+function IncludeToggle({ recurring: s }: { recurring: Recurring }) {
+  const [on, setOn] = useState(!s.hidden);
+  const save = useAction(
+    (hidden: boolean) => api.put("/forecast/hidden", { key: s.key, hidden }),
+    [["reports"]],
+  );
+  return (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={save.isPending}
+          onChange={(e) => {
+            const next = e.target.checked;
+            setOn(next);
+            save.mutate(!next, { onError: () => setOn(!next) });
+          }}
+        />
+        <span>
+          In der Vorschau<span className="sr-only">: {s.name}</span>
+        </span>
+      </label>
+      <ErrorAlert error={save.error} />
     </>
   );
 }

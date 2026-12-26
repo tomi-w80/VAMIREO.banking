@@ -211,7 +211,7 @@ def by_category(r: CategoryReport) -> Document:
     side = "Ausgaben" if outgoing else "Einnahmen"
     columns = [
         "Kategorie", f"{side} in EUR", "Anteil", "Vorzeitraum in EUR",
-        f"{'Erstattungen' if outgoing else 'Abgänge'} in EUR", "Buchungen",
+        f"{'Eingänge' if outgoing else 'Ausgänge'} in EUR", "Buchungen",
     ]  # fmt: skip
     top = r.rows[:12]
     return _document(

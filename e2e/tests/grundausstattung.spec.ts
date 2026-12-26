@@ -122,6 +122,7 @@ test("Versandprotokoll, Benachrichtigungen und Info sind erreichbar und barriere
 const START_PW = "Startpasswort-fuer-Tests-1";
 const FAMILY_PW = "Familien-Passwort-2026";
 const codes: Record<string, string[]> = {};
+const keys: Record<string, string> = {};
 
 /** Aufruf der internen Schnittstelle mit der Sitzung der Seite. */
 async function call(page: Page, method: string, path: string, body?: unknown) {
@@ -156,6 +157,7 @@ async function firstLogin(page: Page, user: string) {
   await page.getByRole("button", { name: "Passwort ändern" }).click();
   await page.getByRole("button", { name: "Einrichtung starten" }).click();
   const key = (await page.locator("code").first().innerText()).trim();
+  keys[user] = key;
   await page.getByLabel("Code aus der App").fill(totp(key));
   await page.getByRole("button", { name: "Aktivieren" }).click();
   await expect(page.locator(".codes li")).toHaveCount(10);
@@ -166,7 +168,8 @@ async function firstLogin(page: Page, user: string) {
 
 async function again(page: Page, user: string) {
   await signIn(page, user, FAMILY_PW);
-  await page.getByLabel("Code").fill(codes[user]!.shift()!);
+  // Sind die zehn Ersatzcodes verbraucht, folgt der Code aus der App; er gilt nur einmal je Zeitfenster
+  await page.getByLabel("Code").fill(codes[user]!.shift() ?? totp(keys[user]!));
   await page.getByRole("button", { name: "Bestätigen" }).click();
   await expect(page.getByRole("heading", { name: /Willkommen/ })).toBeVisible();
 }
@@ -719,7 +722,7 @@ test("Zeitplan, Verlauf, TAN mit Bild, Abbruch und Benachrichtigungswahl (B-F-05
   await expect(page.getByText("Der Zugang wurde gelöscht.")).toBeVisible();
 
   await page.goto("/app/konto");
-  await expect(page.getByRole("heading", { name: "Benachrichtigungen per E-Mail" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Benachrichtigungen" })).toBeVisible();
   await axe(page, "Benutzereinstellungen (360 px)");
   expect(problems).toEqual([]);
 });
@@ -730,4 +733,149 @@ test("Kind sieht weder Bankzugänge noch abgerufene Konten der Eltern (AT-08, B-
   await expect(page.locator("main")).not.toContainText("Simulation");
   await page.goto("/app/bankzugaenge");
   await expect(page.locator("main")).not.toContainText("Zugang einrichten");
+});
+
+/* ---- 0.5: Auswertungen, Budgets, Vorschau, Export und Hinweise ---- */
+const euro = (text: string) => Number(text.replace(/[^\d,-]/g, "").replace(",", "."));
+
+test("Auswertungen: Zahlen führen zu genau ihren Umsätzen, Export als CSV und PDF (B-A-01 bis B-A-05)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  const accounts = (await call(page, "GET", "/accounts")).json.accounts as { id: string; name: string }[];
+  const home = accounts.find((a) => a.name === "Haushaltskonto")!.id;
+  const categories = (await call(page, "GET", "/categories")).json.categories as { id: string; name: string }[];
+  const rent = categories.find((c) => c.name === "Miete" || c.name === "Wohnen")!.id;
+  for (let n = 1; n <= 5; n++)
+    for (const [amount, name, category_id] of [["-640.00", "Hausverwaltung Beispiel", rent], ["1800.00", "Muster AG", null]]) {
+      const r = await call(page, "POST", "/transactions", {
+        account_id: home, amount, booking_date: day(-30 * n), counterparty_name: name, category_id,
+      });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+    }
+
+  await page.goto("/app/auswertungen/einnahmen-ausgaben?zeitraum=12monate");
+  await expect(page.getByRole("heading", { name: "Einnahmen und Ausgaben", level: 1 })).toBeVisible();
+  await expect(page.locator(".report-accounts")).toContainText("Haushaltskonto");
+  await expect(page.locator(".report-accounts")).not.toContainText("Simulation");
+  await axe(page, "Einnahmen und Ausgaben");
+  const chart = page.getByRole("group", { name: /^Einnahmen und Ausgaben\. Mit den Pfeiltasten/ });
+  await chart.focus();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".chart-tip")).toContainText("Ausgaben");
+  const out = page.getByRole("link", { name: /^Ausgaben: .*Umsätze anzeigen$/ });
+  const sum = euro(await out.innerText());
+  expect(sum).toBeLessThan(-3000);
+  await out.click();
+  await expect(page.getByRole("heading", { name: "Umsätze", level: 1 })).toBeVisible();
+  expect(euro((await page.locator(".tx-summary .money").nth(1).innerText()))).toBe(sum);
+
+  // Der Export der Liste enthält alle gefundenen Umsätze
+  let download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Als CSV speichern" }).click();
+  const csv = readFileSync((await (await download).path())!, "utf8");
+  expect(csv).toContain("Hausverwaltung Beispiel");
+  expect(csv).not.toContain("Muster AG");
+
+  await page.goto("/app/auswertungen/kategorien?zeitraum=12monate");
+  await expect(page.locator(".cat-report > li").first()).toContainText("Wohnen");
+  await page.locator(".cat-report summary").first().click();
+  await axe(page, "Kategorien im Vergleich");
+  const row = page.locator(".cat-report > li").first().getByRole("link").first();
+  const wohnen = euro(await row.innerText());
+  await row.click();
+  expect(euro((await page.locator(".tx-summary .money").nth(1).innerText()))).toBe(wohnen);
+  await page.goBack();
+  download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Als PDF" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+  expect(readFileSync((await (await download).path())!).subarray(0, 4).toString()).toBe("%PDF");
+
+  // Nur ein Konto: Die Auswahl steht in der Adresse und gilt sofort
+  await page.goto("/app/auswertungen/vermoegen");
+  await page.locator(".picker > summary").click();
+  await axe(page, "Vermögensverlauf mit Kontenauswahl");
+  await page.getByRole("checkbox", { name: "Haushaltskonto" }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".series-grid > li")).toHaveCount(1);
+  await expect(page).toHaveURL(new RegExp(`konto=${home}`));
+  await page.getByText("Werte als Tabelle").click();
+  await axe(page, "Vermögensverlauf");
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await axe(page, "Vermögensverlauf dunkel");
+  expect(problems).toEqual([]);
+});
+
+test("Budgets, Vorschau und Hinweise (B-A-06, B-A-07, B-N-02), 360 px", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await page.goto("/app/auswertungen/budgets");
+  await page.getByRole("button", { name: "Budget anlegen" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Kategorie").selectOption({ label: "Lebensmittel (allgemein)" });
+  await dialog.getByLabel("Betrag je Monat in Euro").fill("1,00");
+  await axe(page, "Budget anlegen");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Budget für „Lebensmittel“ gespeichert.")).toBeVisible();
+  await expect(page.getByRole("meter", { name: "Lebensmittel" })).toBeVisible();
+  await page.getByRole("button", { name: "Budget Lebensmittel ändern" }).click();
+  await dialog.getByLabel("Betrag je Monat in Euro").fill("300");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.locator(".budget-list")).toContainText(/von 300,00/);
+  // Die Unterkategorien bleiben wählbar, die Hauptkategorie selbst nicht
+  await page.getByRole("button", { name: "Budget anlegen" }).click();
+  await expect(dialog.getByLabel("Kategorie").locator("option", { hasText: "Lebensmittel (allgemein)" })).toHaveCount(0);
+  await dialog.getByLabel("Kategorie").selectOption({ label: "Drogerie" });
+  await dialog.getByLabel("Betrag je Monat in Euro").fill("20");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("meter", { name: "Lebensmittel › Drogerie" })).toBeVisible();
+  await axe(page, "Budgets");
+
+  await page.goto("/app/auswertungen/vorschau");
+  await expect(page.getByRole("region", { name: "Erwartete Zahlungen als Tabelle" })).toContainText("Hausverwaltung Beispiel");
+  await axe(page, "Vorschau");
+  await page.getByLabel("In der Vorschau: Hausverwaltung Beispiel").uncheck();
+  await expect(page.getByRole("region", { name: "Erwartete Zahlungen als Tabelle" })).not.toContainText("Hausverwaltung");
+
+  await page.goto("/app/konten");
+  await page.getByRole("link", { name: "Haushaltskonto" }).click();
+  await page.getByText("Meine Hinweise").click();
+  await page.getByLabel(/Kontostand unter diesen Betrag/).fill("200,00");
+  await page.getByLabel(/kein Auszug importiert/).fill("35");
+  await axe(page, "Hinweise zum Konto");
+  await page.getByRole("button", { name: "Hinweise speichern" }).click();
+  await expect(page.getByText("aktiv: Kontostand, Auszug")).toBeVisible();
+  await page.goto("/app/konto");
+  await page.getByLabel("Ab Betrag in Euro").fill("500");
+  await page.keyboard.press("Enter");
+  await page.reload();
+  await expect(page.getByLabel("Ab Betrag in Euro")).toHaveValue("500,00");
+  await axe(page, "Benachrichtigungen einstellen");
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const path of ["", "auswertungen/einnahmen-ausgaben", "auswertungen/kategorien", "auswertungen/vermoegen", "auswertungen/budgets", "auswertungen/vorschau", "konto", "umsaetze"]) {
+    await page.goto(`/app/${path}`);
+    await expect(page.locator("main .card").first()).toBeVisible();
+    await expect(page.getByText("Wird geladen …")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(await narrow(page), path).toBe(true);
+    await axe(page, `${path || "Startseite"} (360 px)`);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("Kind: Auswertungen und Budgets nur mit eigenen Konten (AT-08)", async ({ page }) => {
+  await again(page, "kim");
+  await page.goto("/app/auswertungen/einnahmen-ausgaben");
+  await expect(page.locator(".report-accounts")).toHaveText(/Einbezogen:\s*Taschengeld Kim$/);
+  for (const path of ["kategorien?art=in", "vermoegen", "vorschau", "budgets"]) {
+    await page.goto(`/app/auswertungen/${path}`);
+    await expect(page.locator(".report-accounts")).toContainText("Taschengeld Kim");
+    await expect(page.locator("main")).not.toContainText("Haushaltskonto");
+    await expect(page.locator("main")).not.toContainText("Umbuchung mit");
+  }
+  await expect(page.locator("main")).toContainText("Diese Budgets sehen nur Sie.");
+  await expect(page.locator("main")).toContainText("Für diesen Monat gibt es kein Budget.");
 });

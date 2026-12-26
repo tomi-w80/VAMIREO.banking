@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.4.0 |
+| Stand | 26.12.2026, Version 0.5.0 |
 | Quelle der Wahrheit | `backend/app/authz/permissions.py`, `backend/app/authz/accounts.py` |
 | Anforderungen | B-R-01 bis B-R-08, TA-A03, TA-A04, TA-P01, TA-R03, TA-S02 |
 
@@ -13,11 +13,11 @@ Eine Person darf etwas mit einem Konto nur, wenn **beides** passt:
 1. **Rolle** (vergibt die Systemadministration): Was darf die Person grundsätzlich?
 2. **Freigabe je Konto** (vergeben die Eltern): Welche Konten sieht sie und mit welcher Stufe?
 
-| Stufe | Darf in 0.4.0 | Kommt später dazu |
-|---|---|---|
-| Sehen | Saldo, Umsätze, Kontodaten, importierte Dateien herunterladen | Auswertungen |
-| Bearbeiten | Buchungen erfassen, ändern, löschen; Auszüge importieren und zurücknehmen; Kategorien zuordnen, aufteilen, Umbuchungen (Stufe auf beiden Konten nötig) | – |
-| Verwalten | Kontodaten ändern, archivieren, löschen; mit einem eigenen Bankzugang verbinden; mit dem Recht „Freigeben“ auch freigeben | – |
+| Stufe | Darf |
+|---|---|
+| Sehen | Saldo, Umsätze, Kontodaten, importierte Dateien herunterladen, Auswertungen, Vorschau, Export, eigene Hinweise |
+| Bearbeiten | Buchungen erfassen, ändern, löschen; Auszüge importieren und zurücknehmen; Kategorien zuordnen, aufteilen, Umbuchungen (Stufe auf beiden Konten nötig) |
+| Verwalten | Kontodaten ändern, archivieren, löschen; mit einem eigenen Bankzugang verbinden; mit dem Recht „Freigeben“ auch freigeben |
 
 ## 2. Rollen
 
@@ -30,6 +30,7 @@ Eine Person darf etwas mit einem Konto nur, wenn **beides** passt:
 | `accounts.all` | alle Konten, auch künftige, Stufe Verwalten | ● | – | – | – |
 | `categories.manage` | gemeinsame Kategorien pflegen | ● | – | – | – |
 | `rules.manage` | eigene Regeln pflegen; mit „Alle Konten“ auch die anderer | ● | ● | – | – |
+| `budgets.manage` | Budgets pflegen: mit „Alle Konten“ die des Haushalts, sonst eigene | ● | ● | – | – |
 | `connections.manage` | eigene Bankzugänge einrichten und abrufen; Stand der Zugänge anderer sehen | ● | – | – | – |
 | `system.*`, `config.templates.*`, `audit.read` | Verwaltung (sys), je Seite getrennt nach Ansehen und Ändern | – | – | – | ● |
 | `audit.export` | Protokoll exportieren | – | – | – | – (einzeln vergebbar) |

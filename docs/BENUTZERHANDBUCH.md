@@ -2,12 +2,12 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.4.0 |
+| Version | 0.5.0 |
 | Stand | 26.12.2026 |
 | Zielgruppe | alle Personen des Haushalts |
 
-> **Stand 0.4.0:** Sie können Konten führen und freigeben, bei der Bank abrufen, von Hand buchen, Kontoauszüge
-> importieren und Buchungen zuordnen. Der Bankabruf ist bisher nur mit einer Simulation geprüft. Die Anwendung ist **nicht
+> **Stand 0.5.0:** Sie können Konten führen und freigeben, bei der Bank abrufen, von Hand buchen, Kontoauszüge
+> importieren, Buchungen zuordnen und auswerten. Der Bankabruf ist bisher nur mit einer Simulation geprüft. Die Anwendung ist **nicht
 > produktionsbereit**.
 
 Personen und Rollen richtet die Systemadministration ein (Administrationshandbuch). Beide Handbücher finden Sie auch in
@@ -36,7 +36,8 @@ Die **Übersicht** und **Konten → Kontenliste** zeigen alle Konten, die Sie se
 steht, woher er stammt: Anfangssaldo, daraus und den Buchungen berechnet oder von der Bank gemeldet. **online** heißt, das
 Konto wird bei der Bank abgerufen, **offline**, Sie führen es selbst. Der **Gesamtsaldo** zählt nur Konten, die Sie sehen, die
 aktiv sind und die zum Gesamtsaldo zählen. **Offene Aufgaben** nennt Buchungen ohne Kategorie, Umbuchungen und
-Bankzugänge, die auf Sie warten.
+Bankzugänge, die auf Sie warten. Darunter stehen Einnahmen und Ausgaben des laufenden Monats; ein Tipp auf eine Zahl
+zeigt ihre Umsätze.
 
 ### 2.2 Konto anlegen
 
@@ -67,8 +68,9 @@ Die letzten Umsätze stehen auf der Seite des Kontos, alle unter **Konten → Um
 Notizen, IBANs und Beträge (`12,50`). Mehrere Wörter müssen alle vorkommen. Die Summen gelten für alle gefundenen
 Umsätze, nicht nur für die angezeigte Seite. Umbuchungen zwischen den angezeigten Konten zählen darin nicht mit.
 
-Zusätzlich lässt sich nach Konto, Art, Zeitraum, Kategorie, Umbuchung, Status und Betrag filtern. Eine Hauptkategorie schließt
-ihre Unterkategorien ein.
+Zusätzlich lässt sich nach einem oder mehreren Konten, Art, Zeitraum, Kategorie, Umbuchung, Status und Betrag filtern.
+Eine Hauptkategorie schließt ihre Unterkategorien ein. **Als CSV speichern** lädt alle gefundenen Umsätze herunter, nicht
+nur die angezeigte Seite. Aufgeteilte Buchungen haben darin eine Zeile je Teil.
 
 **Vorgemerkte** Umsätze hat die Bank angekündigt, aber noch nicht gebucht. Sie sind gekennzeichnet und zählen weder zum
 Kontostand noch zu den Summen. Eine Kategorie können Sie schon vergeben; sie bleibt, wenn der Umsatz gebucht wird.
@@ -288,24 +290,82 @@ frei. Das Kind sieht das Konto, aber nicht Ihren Zugang.
 Beides behält Konten, Buchungen, Kategorien und Freigaben. Die Konten sind danach offline und lassen sich von Hand oder per
 Import weiterführen. Nur vorgemerkte Umsätze entfallen.
 
-## 8. Oberfläche und Einstellungen
+## 8. Auswertungen
+
+Alle Auswertungen stehen in der Navigation unter **Auswertungen**. Es zählen nur Konten, die Sie sehen. Ohne eigene Auswahl
+sind es die Konten, die zum Gesamtsaldo zählen; unter jeder Auswertung steht, welche einbezogen sind. Zeitraum und Konten
+stehen in der Adresse, Sie können die Ansicht also als Lesezeichen speichern.
+
+Umbuchungen zwischen den einbezogenen Konten zählen nicht mit, vorgemerkte Umsätze auch nicht. Wählen Sie nur ein Konto,
+zählen Umbuchungen auf andere Konten dort als Eingang oder Ausgang.
+
+**Als PDF** und **Als CSV** speichern die Auswertung mit den gewählten Filtern. Die Datei enthält Ihre Finanzdaten; geben Sie
+sie nur bewusst weiter.
+
+### 8.1 Einnahmen und Ausgaben
+
+Diagramm und Tabelle je Monat oder Jahr, dazu der Vergleich zum Vorzeitraum. Ein laufender Monat oder ein laufendes Jahr wird
+nur bis heute verglichen. Beginnen die Daten eines Kontos erst später, weist die Seite darauf hin. Ein Tipp auf einen Betrag
+zeigt genau die Umsätze, aus denen er besteht.
+
+### 8.2 Kategorien im Vergleich
+
+Summen je Hauptkategorie, unter **Unterkategorien** aufgeschlüsselt. **Erstattungen** sind Eingänge in einer
+Ausgabenkategorie; sie werden genannt, aber nicht abgezogen. Eigene Zeilen gibt es für **Nicht zugeordnet** und für Umbuchungen
+mit Konten, die nicht einbezogen sind.
+
+### 8.3 Vermögensverlauf
+
+Gesamtsaldo und Stand je Konto, bis 92 Tage täglich, sonst zum Monatsende. **Gestrichelt** ist die Linie, wenn für mindestens
+ein Konto gesicherte Daten fehlen: Die Buchungen beginnen erst später, beim Bankabruf fehlt ein Abschnitt oder der letzte
+Auszug ist älter. Die Tabelle nennt die betroffenen Konten.
+
+### 8.4 Budgets
+
+**Budget anlegen**, Kategorie und Betrag je Monat angeben. Der Betrag gilt ab dem gezeigten Monat, bis Sie ihn ändern oder das
+Budget beenden; frühere Monate bleiben, wie sie waren. Erstattungen werden abgezogen. Ein Budget für eine Hauptkategorie
+umfasst ihre Unterkategorien.
+
+Wer alle Konten verwaltet, führt die Budgets des Haushalts gemeinsam. Kinder legen eigene Budgets an, die **nur sie selbst**
+sehen, auch die Eltern nicht.
+
+### 8.5 Vorschau
+
+Die Anwendung erkennt Zahlungen, die wöchentlich, monatlich, vierteljährlich, halbjährlich oder jährlich wiederkehren, und
+rechnet damit bis zu sechs Monate voraus. **Alltägliche Einkäufe und einmalige Zahlungen sind nicht enthalten.** Der
+wirkliche Stand kann also niedriger sein. Läuft eine Zahlung nicht weiter, nehmen Sie das Häkchen **In der Vorschau**
+heraus; das gilt nur für Sie.
+
+### 8.6 Hinweise einstellen
+
+| Hinweis | Einstellen |
+|---|---|
+| Kontostand unter Ihrem Wert | Seite des Kontos → **Meine Hinweise** |
+| Auszug überfällig | Seite des Kontos → **Meine Hinweise**, z. B. nach 35 Tagen bei einem monatlichen Auszug |
+| Hohe Abbuchung | **Zahnrad → Benachrichtigungen**, Betrag eintragen; gilt für neue Umsätze aus Abruf und Import |
+| Budget überschritten | von selbst, sobald es ein Budget gibt |
+
+Unter **Zahnrad → Benachrichtigungen** wählen Sie je Art, ob der Hinweis in der Glocke erscheint und ob er zusätzlich per
+E-Mail kommt. Die E-Mail nennt weder Konto noch Betrag. Die Anwendung prüft alle fünf Minuten.
+
+## 9. Oberfläche und Einstellungen
 
 - **Links** steht die Navigation, auf dem Smartphone hinter der Schaltfläche oben links. Der Reiter **sys** erscheint nur
   mit Verwaltungsrechten. Unten können Links zu anderen VAMIREO-Anwendungen stehen.
 - **Glocke:** Benachrichtigungen, etwa wenn die Bank eine Freigabe verlangt, ein automatischer Abruf scheitert, ein neues
   Konto gemeldet wird oder ein Saldo abweicht. Eltern erfahren hier auch, wenn eine weitere Person Zugriff auf alle Konten
   erhält. Gelesene Einträge werden nach 90 Tagen gelöscht (Standardwert).
-- **Zahnrad:** Profilbild, Darstellung (hell, dunkel, wie das Gerät), **Benachrichtigungen per E-Mail** je Art, Passwort und **neue Wiederherstellungscodes**. Die
-  bisherigen Codes werden dabei ungültig.
+- **Zahnrad:** Profilbild, Darstellung (hell, dunkel, wie das Gerät), **Benachrichtigungen** je Art (Abschnitt 8.6),
+  Passwort und **neue Wiederherstellungscodes**. Die bisherigen Codes werden dabei ungültig.
 - Alles ist mit der Tastatur bedienbar.
 
-## 9. Info und Handbuch
+## 10. Info und Handbuch
 
 Im Profilmenü unter **Info und Handbuch** stehen die installierte Version mit allen Änderungen und die Handbücher mit
 Suche und Druckansicht. Nach einem Update erhalten Sie einmal eine E-Mail mit den Neuerungen, wenn der E-Mail-Versand
 eingerichtet und Ihre Adresse hinterlegt ist.
 
-## 10. Als App installieren
+## 11. Als App installieren
 
 | Gerät | So geht es |
 |---|---|
@@ -316,7 +376,7 @@ eingerichtet und Ihre Adresse hinterlegt ist.
 Die App braucht eine Verbindung zum Server. Kontodaten werden nicht auf dem Gerät gespeichert. Die Installation wurde
 noch nicht auf allen Geräten geprüft.
 
-## 11. Sicherheit
+## 12. Sicherheit
 
 - Geben Sie Passwörter, Codes, PIN und TAN niemals weiter, auch nicht an die Administration.
 - Nutzen Sie die Anwendung im Heimnetz oder über VPN.

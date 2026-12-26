@@ -14,24 +14,31 @@ export function CategoryIcon({ category, size = 18 }: { category: Category | und
   );
 }
 
-function Options({ current, only }: { current: string; only?: (c: Category) => boolean }) {
+function Options({ current, only = () => true }: { current: string; only?: (c: Category) => boolean }) {
   const all = useCategories().data?.categories ?? [];
-  return selectableTree(only ? all.filter(only) : all, current).map(({ main, children }) =>
-    children.length === 0 ? (
-      <option key={main.id} value={main.id}>
-        {main.name}
-      </option>
-    ) : (
+  return selectableTree(all, current).map((node) => {
+    const { main } = node;
+    // Unterkategorien bleiben wählbar, auch wenn ihre Hauptkategorie ausgeschlossen ist
+    const children = node.children.filter(only);
+    if (children.length === 0)
+      return (
+        only(main) && (
+          <option key={main.id} value={main.id}>
+            {main.name}
+          </option>
+        )
+      );
+    return (
       <optgroup key={main.id} label={main.name}>
-        <option value={main.id}>{main.name} (allgemein)</option>
+        {only(main) && <option value={main.id}>{main.name} (allgemein)</option>}
         {children.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
           </option>
         ))}
       </optgroup>
-    ),
-  );
+    );
+  });
 }
 
 export function CategoryField({

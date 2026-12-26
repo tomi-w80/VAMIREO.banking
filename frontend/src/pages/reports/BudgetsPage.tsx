@@ -37,7 +37,7 @@ export function BudgetsPage() {
           <ExportLinks path="/budgets/export" query={`month=${month}`} />
         </div>
       </div>
-      <nav className="row" aria-label="Monat">
+      <nav className="row month-nav" aria-label="Monat">
         <button className="btn" onClick={() => go(-1)}>
           Vorheriger Monat
         </button>

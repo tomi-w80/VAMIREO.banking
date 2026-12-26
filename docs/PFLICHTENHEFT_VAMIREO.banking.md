@@ -1,6 +1,6 @@
 # Pflichtenheft – VAMIREO.banking
 
-**Fassung:** 0.4 · 26.12.2026  
+**Fassung:** 0.5 · 26.12.2026  
 **Adressat:** Claude Code  
 **Projektziel:** Eigenständige, selbst gehostete Finanzverwaltung für Haushalt und Familie im Browser, mit automatischem Bankabruf und Offline-Konten; funktional angelehnt an WISO Mein Geld  
 **Status:** Fachlicher Entwurf zur Abstimmung; keine Produktivfreigabe
@@ -335,6 +335,19 @@ Bei der Umsetzung von 0.4 festgelegt, jederzeit änderbar:
 - **B-UI-02:** Zugänge und Abruf stehen auf einer Seite („Kontenabruf“).
 - Weitere Eltern sehen Zustand und letzten Abruf eines fremden Zugangs, können ihn aber nicht starten (B-F-10).
 
+Bei der Umsetzung von 0.5 festgelegt, jederzeit änderbar:
+
+- **B-A-04:** Ohne eigene Auswahl zählen die Konten, die zum Gesamtsaldo zählen. Archivierte Konten bleiben in vergangenen
+  Einnahmen und Ausgaben enthalten, nicht im Vermögensverlauf.
+- **B-A-01:** Ein laufender Zeitraum wird nur bis heute mit dem Vorzeitraum verglichen.
+- **B-A-02:** Erstattungen werden bei Kategorien genannt, aber nicht verrechnet; bei Budgets werden sie abgezogen.
+- **B-A-03:** Nicht gesicherte Abschnitte erscheinen gestrichelt statt als Unterbrechung; ohne jede Daten bleibt eine Lücke.
+  Rein von Hand geführte Konten gelten als gesichert.
+- **B-A-06:** Budgets des Haushalts pflegen alle Personen mit dem Recht „Alle Konten“ gemeinsam. Budgets eines Kindes sieht
+  nur das Kind, auch die Eltern nicht.
+- **B-A-07:** Die Vorschau enthält nur wiederkehrende Zahlungen, keine Schätzung für alltägliche Einkäufe.
+- **B-N-02:** „Budget überschritten“ ist eingeschaltet, sobald es ein Budget gibt; die übrigen Hinweise brauchen einen Wert.
+
 ### 16.2 Offen
 
 | Nr. | Frage | Vorschlag | Nötig bis |
@@ -367,3 +380,4 @@ Bei der Umsetzung von 0.4 festgelegt, jederzeit änderbar:
 | 0.2 | 26.12.2026 | Entscheidungen zu PIN, Zwei-Faktor, easybank und Altdaten; Excel-Import und Profil easybank-Kreditkarte; Logo und Navigationsfarbe; Registrierung klargestellt |
 | 0.3 | 26.12.2026 | Festlegungen zu Umbuchungen, Regeln und Kategorien aus der Umsetzung von 0.3 (Abschnitt 16.1) |
 | 0.4 | 26.12.2026 | Festlegungen zum Bankabruf aus der Umsetzung von 0.4 (Abschnitt 16.1) |
+| 0.5 | 26.12.2026 | Festlegungen zu Auswertungen, Budgets, Vorschau und Hinweisen aus der Umsetzung von 0.5 (Abschnitt 16.1) |

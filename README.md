@@ -3,9 +3,9 @@
 Selbst gehostete Finanzverwaltung für Haushalt und Familie. Eigenständige Anwendung der VAMIREO-Familie, Betrieb mit
 Docker Compose auf dem eigenen Server.
 
-> **Status:** Version 0.4.0, **nicht produktionsbereit**. Konten mit Freigaben je Person, Buchungen, der Import von
-> Kontoauszügen (CSV, Excel, CAMT, MT940, PDF der easybank-Kreditkarte), Kategorien, Regeln, Umbuchungen und der
-> Bankabruf per FinTS sind umgesetzt. Der Abruf ist bisher nur mit Simulationen geprüft, nicht an echten Banken.
+> **Status:** Version 0.5.0, **nicht produktionsbereit**. Konten mit Freigaben je Person, Buchungen, der Import von
+> Kontoauszügen (CSV, Excel, CAMT, MT940, PDF der easybank-Kreditkarte), Kategorien, Regeln, Umbuchungen,
+> Auswertungen, Budgets und der Bankabruf per FinTS sind umgesetzt. Der Abruf ist bisher nur mit Simulationen geprüft, nicht an echten Banken.
 
 ## Starten
 
@@ -39,4 +39,5 @@ Die Anmeldung braucht HTTPS oder `localhost`; Einzelheiten in der [Installations
 **Keine echten Bankdaten einchecken:** Kontoauszüge, IBANs, Kennungen und die FinTS-Produktnummer gehören nicht in
 dieses öffentliche Repository, auch nicht als Testdaten.
 
-Lizenz: [GNU General Public License v3](LICENSE).
+Lizenz: [GNU General Public License v3](LICENSE). Beiliegende Schrift DejaVu Sans:
+[eigene freie Lizenz](backend/app/assets/fonts/LICENSE_DEJAVU).

@@ -82,7 +82,9 @@ function NotificationCard({ hasMail }: { hasMail: boolean }) {
   );
 }
 
-function PreferenceRow({ p, hasMail }: { p: NotificationPreference; hasMail: boolean }) {
+function PreferenceRow({ p: saved, hasMail }: { p: NotificationPreference; hasMail: boolean }) {
+  // Die neue Auswahl gilt in der Ansicht sofort; schlägt das Speichern fehl, springt sie mit einer Meldung zurück
+  const [p, setP] = useState(saved);
   const [text, setText] = useState(p.amount ? moneyInput(p.amount) : "");
   const [error, setError] = useState<string>();
   const save = useAction(
@@ -95,11 +97,15 @@ function PreferenceRow({ p, hasMail }: { p: NotificationPreference; hasMail: boo
       }),
     [["notification-preferences"]],
   );
+  const change = (v: Partial<NotificationPreference>) => {
+    setP({ ...p, ...v });
+    save.mutate(v, { onError: () => setP(p) });
+  };
   const applyAmount = () => {
     const amount = text.trim() ? parseMoney(text) : null;
     const ok = !text.trim() || (amount !== null && !amount.startsWith("-") && /[1-9]/.test(amount));
     setError(ok ? undefined : "Betrag über 0, zum Beispiel 500,00");
-    if (ok && amount !== p.amount) save.mutate({ amount });
+    if (ok && amount !== p.amount) change({ amount });
   };
   return (
     <li>
@@ -124,7 +130,7 @@ function PreferenceRow({ p, hasMail }: { p: NotificationPreference; hasMail: boo
             aria-label={`${p.label}: Glocke`}
             checked={p.enabled}
             disabled={save.isPending}
-            onChange={(e) => save.mutate({ enabled: e.target.checked })}
+            onChange={(e) => change({ enabled: e.target.checked })}
           />
           <span>Glocke</span>
         </label>
@@ -135,7 +141,7 @@ function PreferenceRow({ p, hasMail }: { p: NotificationPreference; hasMail: boo
           aria-label={`${p.label}: E-Mail`}
           checked={p.email && p.enabled}
           disabled={!hasMail || !p.enabled || save.isPending}
-          onChange={(e) => save.mutate({ email: e.target.checked })}
+          onChange={(e) => change({ email: e.target.checked })}
         />
         <span>E-Mail</span>
       </label>

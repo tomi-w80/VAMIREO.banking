@@ -49,6 +49,11 @@ function Result({ r }: { r: CategoryReport }) {
   const total = Math.abs(Number(r.total));
   const word = r.direction === "out" ? "Ausgaben" : "Einnahmen";
 
+  /** Bei einer Kategorie sind Beträge der Gegenrichtung Erstattungen, ohne Kategorie nur Ein- oder Ausgänge. */
+  const oppositeName = (key: string) => {
+    if (key === "none" || key === "transfer") return r.direction === "out" ? "Eingänge" : "Ausgänge";
+    return r.direction === "out" ? "Erstattungen" : "Rückzahlungen";
+  };
   const line = (row: CategorySum) => {
     const value = Math.abs(Number(row.amount));
     const share = total
@@ -73,8 +78,7 @@ function Result({ r }: { r: CategoryReport }) {
               <br />
               {trend && `${trend} zum Vorzeitraum`}
               {trend && opposite && " · "}
-              {opposite &&
-                `${r.direction === "out" ? "Erstattungen" : "Rückzahlungen"} ${formatMoney(row.opposite)}`}
+              {opposite && `${oppositeName(row.key)} ${formatMoney(row.opposite)}`}
             </span>
           )}
         </span>

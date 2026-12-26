@@ -27,9 +27,13 @@ export function WealthPage() {
 }
 
 function Result({ r }: { r: Wealth }) {
-  const labels = r.points.map((p) =>
-    r.unit === "month" ? `${p.day.slice(5, 7)}/${p.day.slice(2, 4)}` : shortDay(p.day),
-  );
+  // Der erste Punkt ist der Beginn des Zeitraums; sein Monat steht schon beim Monatsende
+  const month = (day: string) => `${day.slice(5, 7)}/${day.slice(2, 4)}`;
+  const labels = r.points.map((p, i) => {
+    if (r.unit === "day") return shortDay(p.day);
+    const next = r.points[i + 1];
+    return next && month(next.day) === month(p.day) ? "" : month(p.day);
+  });
   const last = r.points.at(-1);
   const name = (id: string) => r.accounts.find((a) => a.id === id)?.name ?? "";
   const uncertain = r.points.some((p) => p.uncertain.length > 0);

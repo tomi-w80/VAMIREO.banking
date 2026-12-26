@@ -13,8 +13,12 @@ const BOTTOM = 20;
 const TOP = 10;
 const RIGHT = 8;
 
-const axis = (v: number) =>
-  v.toLocaleString("de-DE", { maximumFractionDigits: Math.abs(v) >= 10 || v === 0 ? 0 : 2 });
+/** Achsenwerte mit so vielen Stellen, dass sie sich unterscheiden. */
+const axis = (v: number, step: number) =>
+  v.toLocaleString("de-DE", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: Number.isInteger(step) ? 0 : 2,
+  });
 
 /** Breite des Rahmens, damit Schrift und Linien auf jedem Gerät gleich groß bleiben. */
 function useWidth() {
@@ -108,7 +112,7 @@ function Frame({
               y2={y(t)}
             />
             <text x={LEFT - 6} y={y(t) + 4} textAnchor="end">
-              {axis(t)}
+              {axis(t, high - low === 0 ? 1 : ticks[1]! - ticks[0]!)}
             </text>
           </g>
         ))}
@@ -124,7 +128,7 @@ function Frame({
         {children({ x, y, slot, active: current })}
         {labels.map(
           (l, i) =>
-            i % every === 0 && (
+            (n - 1 - i) % every === 0 && (
               <text key={i} x={x(i)} y={height - 5} textAnchor="middle">
                 {l}
               </text>

@@ -4,7 +4,6 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ADMIN_NAV } from "../components/shell/nav";
 import { Alert, ErrorAlert, Loading } from "../components/ui";
-import { formatMoney } from "../components/money";
 import { today } from "../components/format";
 import { AccountGroups, Money, TotalStat } from "./accounts/common";
 import { bankTasks } from "./bank/bank";
@@ -129,13 +128,13 @@ function MonthOverview() {
           <Link
             key={s.label}
             className="stat"
-            aria-label={`${s.label}: ${formatMoney(s.value)}, Umsätze anzeigen`}
             to={listLink({ accounts: r.accounts, from, to, direction: s.direction })}
           >
             <span className="stat-label">{s.label}</span>
             <span className="stat-value">
               <Money value={s.value} />
             </span>
+            <span className="sr-only">Umsätze anzeigen</span>
           </Link>
         ))}
       </div>

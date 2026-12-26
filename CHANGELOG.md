@@ -3,6 +3,28 @@
 Alle wesentlichen Änderungen an VAMIREO.banking. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.5.0] – 2026-12-26
+
+### Hinzugefügt
+
+- **Einnahmen und Ausgaben** je Monat, Jahr oder in einem freien Zeitraum, mit Diagramm, Tabelle und Vergleich zum
+  Vorzeitraum. Jede Zahl führt zu den Umsätzen, aus denen sie besteht.
+- **Kategorien im Vergleich:** Summen je Haupt- und Unterkategorie, mit Anteil, Erstattungen und Vorzeitraum.
+- **Vermögensverlauf** für alle Konten zusammen und einzeln. Zeiträume ohne gesicherte Daten sind gestrichelt.
+- **Budgets** je Kategorie und Monat. Wer alle Konten verwaltet, führt sie gemeinsam; Kinder haben eigene Budgets, die nur
+  sie sehen.
+- **Vorschau:** Die Anwendung erkennt wiederkehrende Zahlungen und schätzt daraus die Kontostände der nächsten Wochen.
+- **Export:** Umsatzliste als CSV, Auswertungen und Budgets als CSV und PDF. Enthalten sind nur Konten, die Sie sehen.
+- **Einstellbare Hinweise** in der Glocke und auf Wunsch per E-Mail: Kontostand unter einem Wert, hohe Abbuchung, Budget
+  überschritten, Auszug überfällig.
+- Startseite mit Einnahmen und Ausgaben des laufenden Monats.
+- Umsatzliste: mehrere Konten gleichzeitig wählen.
+
+### Geändert
+
+- Neues Recht „Budgets verwalten“. Die Rollen Eltern und Kind erhalten es beim Update automatisch.
+- Die Einstellungen für Benachrichtigungen stehen jetzt je Hinweis getrennt für Glocke und E-Mail.
+
 ## [0.4.0] – 2026-12-26
 
 ### Hinzugefügt
