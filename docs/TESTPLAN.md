@@ -1,0 +1,97 @@
+# Testplan – VAMIREO.banking
+
+| Merkmal | Wert |
+|---|---|
+| Stand | 26.12.2026, Version 0.1.0 |
+| Grundlagen | VAMIREO.sys Abschnitt 13 (TA-T01–T03), Pflichtenheft Abschnitt 15 (AT-01 bis AT-18) |
+| Ergebnisse | `TESTREPORT.md` |
+
+## 1. Grundsätze
+
+- Ausschließlich **fiktive Daten** (B-X-05): Namen wie „Erika Mustermann“, Adressen unter `example.invalid`, Beispiel-IBANs aus öffentlichen Dokumentationen, künstliche CSV-Dateien.
+- Tests gegen Test-AD (Samba), lokalen SMTP-Testserver, Mailpit und künftig den Bank-Simulationsadapter heißen **Simulation** und werden im Testreport so gekennzeichnet (TA-T03, V-F-08).
+- Nicht ausgeführte Tests gelten nie als bestanden; übersprungene Tests werden mit Grund aufgeführt.
+- Echte Banktests (AT-01, AT-02) führt nur der Auftraggeber auf seinem Server aus, nur lesend und ohne Protokollierung von PIN und TAN.
+
+## 2. Testebenen und Werkzeuge
+
+| Ebene | Werkzeug | Ort | Umgebung |
+|---|---|---|---|
+| Unit | pytest | `backend/tests/unit` | ohne Dienste bzw. mit Test-DB |
+| API | pytest + FastAPI-TestClient | `backend/tests/api` | PostgreSQL 17, eigene Datenbank je Lauf, eingeschränkte Anwendungsrolle |
+| Integration LDAP/Kerberos | pytest + ldap3 / gssapi | `backend/tests/ldap` | Samba-AD-Testcontainer mit Test-CA und KDC (**Simulation**) |
+| E-Mail | pytest | `backend/tests/api/test_mail.py`, `test_release_notes.py` | lokaler SMTP-Testserver (aiosmtpd) mit Test-CA (**Simulation**) |
+| Frontend-Unit | Vitest | `frontend/src/**/*.test.ts` | jsdom |
+| Kontrast | Vitest | `frontend/src/styles/contrast.test.ts` | liest `tokens.css` |
+| End-to-End und Barrierefreiheit | Playwright (Chromium) mit axe (WCAG 2.2 A/AA) | `e2e/tests` | vollständiger Stack (CI: Compose mit Test-AD und Mailpit) |
+| Parallelbetrieb | `scripts/check-parallel.sh` | CI-Job `e2e` | Compose-Stack plus Fremdprojekt |
+| Statische Prüfung | ruff, mypy, ESLint, tsc | – | – |
+| Abhängigkeiten / Images | pip-audit, npm audit, Trivy | CI | – |
+| Schwachstellenscan | OWASP ZAP | vor Freigabe (TA-X07) | laufender Stack |
+
+**Rechteabdeckungstest** (`tests/api/test_policy_coverage.py`): Jeder interne Endpunkt muss eine Prüfung aus
+`app/authz` tragen; Verwaltungsendpunkte verlangen Systemrechte. Ein neuer Endpunkt ohne Prüfung lässt den Test
+fehlschlagen. **Navigationstest** (`nav.test.ts`): jede Route der Navigation existiert mit demselben Recht (TA-N06).
+
+## 3. Testumgebung
+
+### 3.1 Backend
+
+```bash
+docker compose -f compose.dev.yaml up -d db test-ad
+```
+
+```bash
+cd backend && pip install -e ".[dev]" && pytest -q -rs
+```
+
+- `BANKING_TEST_DB_ADMIN_URL` zeigt auf einen PostgreSQL-Superuser (Standard `postgresql+psycopg://postgres:postgres@127.0.0.1:15432/postgres`).
+- `BANKING_TEST_REQUIRE_LDAP=1` lässt LDAP-Tests fehlschlagen statt sie zu überspringen (CI).
+- Für die Kerberos-Tests muss die Keytab des Test-AD unter `deploy/test-ad/certs/http.keytab` liegen (wird vom Testcontainer erzeugt; nicht versioniert).
+- Fiktive AD-Konten: `erika.musterfrau`, `lena.beispiel`, `ohne.gruppe`, `gesperrt.konto`, `verschachtelt.konto`.
+
+### 3.2 End-to-End
+
+```bash
+docker compose -f compose.yaml -f compose.test.yaml up -d --wait
+```
+
+```bash
+docker compose -f compose.yaml -f compose.test.yaml exec -T backend banking-cli create-admin --username admin --first-name Test --last-name Administrator --password-stdin
+```
+
+```bash
+cd e2e && npm ci && E2E_ADMIN_PASSWORD='<Passwort>' npx playwright test --trace off
+```
+
+- Die Suite braucht einen **leeren** Stack und einen Administrator ohne eingerichtete Zwei-Faktor-Anmeldung; sie richtet diese selbst ein.
+- `E2E_BASE_URL` (Standard `http://127.0.0.1:8491`).
+
+### 3.3 Parallelbetrieb
+
+```bash
+scripts/check-parallel.sh -f compose.yaml -f compose.test.yaml
+```
+
+## 4. Tests der Phase 0.1
+
+| Bereich | Tests | Anforderungen |
+|---|---|---|
+| Konten und Freigaben | `tests/api/test_accounts.py` | B-R-02 bis B-R-08, B-K-02, B-K-03, B-K-05 bis B-K-07, AT-08, AT-09, AT-15 |
+| Anmeldung und Zwei-Faktor | `test_auth_local.py`, `test_smoke.py` | B-X-02, AT-17, TA-P02, TA-P06, TA-R01, TA-R02, TA-A02 |
+| Rechte und Administration | `test_authorization.py`, `test_admin.py`, `test_policy_coverage.py` | TA-A03, TA-A04, TA-P01, TA-R03, TA-S02 |
+| AD und Windows-Anmeldung | `tests/ldap/*` (**Simulation**) | TA-L01–L09, TA-SSO19–26, AT-17 |
+| E-Mail, Update-Mitteilung | `test_mail.py`, `test_release_notes.py` (**Simulation**) | TA-M01–M07 |
+| Beträge und IBAN | `money.test.ts`, `tests/unit/test_iban.py` | B-K-03, B-K-06 |
+| Navigation, Info, Kontrast | `nav.test.ts`, `info.test.ts`, `contrast.test.ts` | B-UI-01, B-UI-02, TA-N06, TA-F02 |
+| Ende-zu-Ende mit axe, hell, dunkel und 360 px | `e2e/tests/grundausstattung.spec.ts` | B-UI-03, B-R-06, B-R-08, TA-G08, TA-D02 |
+| Sicherung und Wiederherstellung | CI-Job `e2e` | B-X-04, TA-B05, TA-B06, Teil von AT-16 |
+
+## 5. Spätere Phasen
+
+| Phase | Tests |
+|---|---|
+| 0.2 | AT-06, AT-07, AT-13 |
+| 0.3 | AT-10, AT-11, AT-12, AT-14 |
+| 0.4 | AT-03, AT-04, AT-05, AT-18 mit Simulation; AT-01 und AT-02 echt durch den Auftraggeber |
+| 0.9 | AT-16 vollständig, OWASP ZAP, Gerätetests |

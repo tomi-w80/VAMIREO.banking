@@ -1,0 +1,150 @@
+# Architektur – VAMIREO.banking
+
+| Merkmal | Wert |
+|---|---|
+| Stand | 26.12.2026, Version 0.1.0 |
+| Verbindliche Vorgabe | [VAMIREO.sys – Technische Anforderungen](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md), Fassung 1.3 |
+| Entscheidungen | `docs/adr/` (0001 Bankanbindung – vorgeschlagen, 0002 Herkunft der Grundausstattung) |
+
+Dieses Dokument beschreibt nur den Aufbau von VAMIREO.banking und die **Abweichungen** von der Systemvorgabe.
+Was dort steht, wird hier nicht wiederholt.
+
+## 1. Grundsätze
+
+- Ein Haushalt je Installation (B-R-01).
+- Fachlogik im Backend; die Oberfläche zeigt nur an, was der Server erlaubt (TA-R03).
+- Originaldaten (Importzeilen, Bankumsätze) bleiben ab 0.2 unverändert; Kategorien und Umbuchungen liegen getrennt daneben.
+- Geldbeträge als `Decimal`/`numeric(14,2)`, in der Schnittstelle als Text, nie als Gleitkommazahl (B-K-06).
+- Zeitpunkte in UTC (`timestamptz`), Fachdaten (Buchungstag, Datum des Anfangssaldos) als `date` in Europe/Berlin (TA-G06).
+- Wiederholbare Hintergrundaufträge sind idempotent: Eindeutigkeitsschlüssel in der Datenbank statt Prüfung im Code.
+
+## 2. Technologie
+
+| Bereich | Technik |
+|---|---|
+| Backend | Python 3.12, FastAPI, Pydantic 2, SQLAlchemy 2, Alembic |
+| Datenbank | PostgreSQL 17 |
+| Hintergrundaufträge | Celery mit Redis als Broker; Zeitplan über `scheduler` (Celery beat) |
+| Oberfläche | React 19, TypeScript, Vite, TanStack Query; Systemschrift, keine externen Dateien |
+| Proxy | nginx (CSP `default-src 'self'`, HSTS, Rate-Limits) |
+| Virenprüfung | ClamAV (`clamd`, INSTREAM über das interne Netz) |
+| Anmeldung | lokal (Argon2id, TOTP), LDAP/AD (LDAPS/StartTLS), Windows-Anmeldung (Kerberos/SPNEGO) |
+| Tests | pytest (echte PostgreSQL), Vitest, Playwright mit axe |
+| Bankanbindung (geplant, 0.4) | `BankingAdapter`-Schnittstelle, Simulation für Tests, python-fints (ADR 0001); in 0.1.0 nicht enthalten |
+
+## 3. Container und Netze
+
+```mermaid
+flowchart LR
+  U[Browser / App] -->|HTTPS über Reverse-Proxy| P[proxy<br/>nginx]
+  subgraph edge
+    P
+  end
+  P --> B[backend]
+  subgraph internal
+    B --> DB[(db<br/>PostgreSQL)]
+    B --> R[(redis)]
+    W[worker] --> DB
+    W --> R
+    S[scheduler] --> R
+    B --> C[clamav]
+    W --> C
+  end
+  B -->|egress: LDAP, SMTP| X[AD / Mailserver]
+  W -->|egress: SMTP| X
+```
+
+| Dienst | Aufgabe | Netze |
+|---|---|---|
+| `proxy` | einziger veröffentlichter Port (Standard 8491), statische Dateien, Weiterleitung `/api/` | edge |
+| `migrate` | Alembic-Migrationen vor dem Start | internal |
+| `backend` | API | edge, internal, egress |
+| `worker` | Mailversand, LDAP-Nachprüfung, Bereinigung | internal, egress |
+| `scheduler` | Zeitplan | internal |
+| `db`, `redis` | ohne veröffentlichten Port (TA-B01) | internal |
+| `clamav` | Virenprüfung; Signaturaktualisierung über eigenes Netz | internal, clamav_update |
+
+Geplante Erweiterung in Phase 0.4: ausgehende TLS-Verbindungen nur zu den eingerichteten FinTS-Adressen. Scheitert
+python-fints, kommt ein interner Dienst mit HBCI4Java ohne veröffentlichten Port hinzu (ADR 0001).
+
+Testergänzungen (`compose.test.yaml`): `mailpit` (SMTP-Simulation), `test-ad` (Samba-AD mit Kerberos, Simulation).
+
+## 4. Backend
+
+```text
+backend/app/
+├── api/internal/        Router (dünn): auth, accounts, notifications, admin/*
+├── authn/               Anmeldung, Sitzungen, CSRF
+├── authz/               Rechtekatalog, Principal, Sichtbarkeit der Konten (accounts.py)
+├── domain/              reine Fachfunktionen ohne Datenbank: iban.py
+├── services/            Anwendungslogik: accounts, outbox (queue_mail), organization, settings, ldap …
+├── models/              SQLAlchemy-Modelle (siehe DATENMODELL.md)
+├── workers/             Celery-Aufgaben und Zeitplan
+└── cli.py               banking-cli (create-admin, Bereinigung)
+```
+
+- **Rechteprüfung:** Jeder interne Endpunkt hängt an `require(...)` aus `app/authz`; `tests/api/test_policy_coverage.py` schlägt fehl, wenn ein Endpunkt ohne Prüfung hinzukommt.
+- **Sichtbarkeit der Konten:** Alle Zugriffe laufen über `visible_accounts` und `account_or_404` in `app/authz/accounts.py`. Dort werden Rolle und Freigabe zusammengeführt; nicht sichtbare Konten liefern dieselbe Antwort wie nicht vorhandene (B-R-06). Spätere Umsätze, Auswertungen und Exporte bauen auf derselben Abfrage auf.
+- **Anmeldung:** Eine Sitzung durchläuft Stufen (Code eingeben → Passwort ändern → Zwei-Faktor einrichten → vollständig). Vor der letzten Stufe liefert der Server keine Rechte und keine Daten (B-X-02).
+- **E-Mail:** transaktionale Outbox (`email_messages`); fachliche Module rufen nur `queue_mail(template_key, recipient, context, related, idempotency_key)` auf (TA-M04).
+
+## 5. Oberfläche
+
+```text
+frontend/src/
+├── components/shell/    Kopfzeile, Navigation (nav.ts ist die Konfiguration), Theme
+├── pages/               Übersicht, Benutzereinstellungen, Benachrichtigungen
+├── pages/accounts/      Kontenliste, Kontoformular, Freigaben
+├── pages/admin/         sys-Seiten
+├── pages/info/          Software-Info, Handbuch (aus docs/ beim Build)
+└── styles/tokens.css    alle Farben (hell und dunkel)
+```
+
+- Navigation aus `nav.ts`; `nav.test.ts` prüft die Reihenfolge der Sys-Gruppen, das Recht jedes Punktes und dass jede Route dasselbe Recht verlangt (TA-N06).
+- Weitere Menügruppen (Umsätze, Auswertungen, Bankzugänge) kommen erst mit ihrer Phase hinzu.
+- Beträge bleiben im Browser Text (`components/money.ts`); gerechnet wird nur auf dem Server.
+
+## 6. Navigationsfarbe (TA-F01–F04)
+
+**Dunkles Marineblau** aus dem Schriftzug des Logos, Akzent **Türkis** aus der Bildmarke (OE-11, Vorschlag). Andere
+Anwendungen der Familie verwenden Violett (verein), Petrol (recruiting) und Blau `#0069B4` (Gesamtsystem).
+
+| Variable | Hell | Dunkel |
+|---|---|---|
+| `--shell-nav` (Grundfarbe, Manifest, `theme-color`) | `#002b66` | `#0a2148` |
+| `--shell-nav-hover` | `#0b3a7d` | `#123163` |
+| `--shell-nav-active` | `#124c99` | `#1a427f` |
+| `--shell-tab-active` | `#0f4289` | `#16386d` |
+| `--shell-head` (Kopfzeile, neutral) | `#1e252e` | `#12161b` |
+| `--shell-accent` (Markierung, Fokus) | `#4fe3da` | `#4fe3da` |
+
+Kontraste (WCAG 2.2, geprüft in `frontend/src/styles/contrast.test.ts`):
+
+| Paar | Hell | Dunkel | Mindestwert |
+|---|---|---|---|
+| Schrift auf Navigation | 13,7 : 1 | 15,9 : 1 | 4,5 : 1 |
+| Schrift auf Hover | 11,0 : 1 | 12,8 : 1 | 4,5 : 1 |
+| Schrift auf aktivem Punkt | 8,3 : 1 | 9,9 : 1 | 4,5 : 1 |
+| Schrift auf aktivem Reiter | 9,7 : 1 | 11,5 : 1 | 4,5 : 1 |
+| Markierung auf Navigation | 8,7 : 1 | 10,1 : 1 | 3 : 1 |
+| Markierung auf aktivem Punkt | 5,3 : 1 | 6,3 : 1 | 3 : 1 |
+| gedämpfte Schrift auf Navigation | 9,3 : 1 | 10,8 : 1 | 4,5 : 1 |
+| Name des Haushalts auf Kopfzeile | 12,3 : 1 | 14,5 : 1 | 4,5 : 1 |
+
+## 7. Abweichungen von der Systemvorgabe
+
+| Thema | Umsetzung | Begründung |
+|---|---|---|
+| Zwei-Faktor (TA-P07) | für alle Pflicht statt freiwillig | Entscheidung des Auftraggebers (OE-01, B-X-02) |
+| Changelog (TA-C01) | Versionsliste auf der Seite Software-Info, kein eigener Menüpunkt | wie VAMIREO.verein |
+| Navigation einklappen (TA-N04) | nur mobil als Schublade, keine Symbolleiste am Computer | offen, auch in der Vorlage |
+| Gemeinsame Anmeldung (TA-SSO01–10) | nicht vorhanden | der Anmeldedienst existiert noch nicht |
+| E-Mail je Benachrichtigungsart (TA-M08) | nicht vorhanden | mit den ersten fachlichen E-Mails |
+
+Herkunft der Grundausstattung und Vorschläge für die Vorlage: ADR 0002.
+
+## 8. Betrieb
+
+- Installation, Update und Sicherung: `INSTALLATION.md`, `ADMINISTRATION.md`.
+- Standardport 8491; produktiv hinter einem Reverse-Proxy mit HTTPS.
+- Build hinter TLS-prüfenden Proxys: optionales BuildKit-Secret `extra_ca` (siehe `INSTALLATION.md`).

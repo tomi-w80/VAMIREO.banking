@@ -1,0 +1,91 @@
+import { Link } from "react-router-dom";
+import type { Account, AccountLevel } from "../../api/types";
+import { formatDate } from "../../components/format";
+import { formatIban, formatMoney, isNegative } from "../../components/money";
+
+export const ACCOUNT_TYPES: { value: string; label: string }[] = [
+  { value: "girokonto", label: "Girokonto" },
+  { value: "tagesgeld", label: "Tagesgeld / Sparkonto" },
+  { value: "festgeld", label: "Festgeld" },
+  { value: "kreditkarte", label: "Kreditkarte" },
+  { value: "darlehen", label: "Darlehen" },
+  { value: "bausparen", label: "Bausparen" },
+  { value: "bargeld", label: "Bargeld" },
+  { value: "sonstiges", label: "Sonstiges" },
+];
+export const typeLabel = (t: string) => ACCOUNT_TYPES.find((x) => x.value === t)?.label ?? t;
+
+export const LEVEL_LABELS: Record<AccountLevel, string> = {
+  view: "Sehen",
+  edit: "Bearbeiten",
+  manage: "Verwalten",
+};
+
+export function Money({ value }: { value: string }) {
+  return <span className={`money${isNegative(value) ? " negative" : ""}`}>{formatMoney(value)}</span>;
+}
+
+/** Kennung unter dem Kontonamen: Bank und IBAN bzw. die letzten vier Kartenstellen. */
+function identification(a: Account): string {
+  return [
+    a.bank_name,
+    a.iban && formatIban(a.iban),
+    a.card_last4 && `Karte •••• ${a.card_last4}`,
+    a.holder && `Inhaber: ${a.holder}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Konten nach Gruppen mit Saldo und dessen Herkunft (B-UI-03, B-UI-05). */
+export function AccountGroups({ accounts, linked = true }: { accounts: Account[]; linked?: boolean }) {
+  const groups = new Map<string, Account[]>();
+  for (const a of accounts) {
+    const key = a.group_name ?? "";
+    groups.set(key, [...(groups.get(key) ?? []), a]);
+  }
+  return (
+    <>
+      {[...groups].map(([group, items]) => (
+        <section key={group} className="account-group">
+          {(group || groups.size > 1) && <h3>{group || "Ohne Gruppe"}</h3>}
+          <ul className="plain">
+            {items.map((a) => (
+              <li key={a.id} className={`account-row acc-${a.color}`}>
+                <div className="account-main">
+                  <div>
+                    {linked ? <Link to={`/konten/${a.id}`}>{a.name}</Link> : <strong>{a.name}</strong>}{" "}
+                    <span className="badge">{typeLabel(a.type)}</span>
+                    {a.archived_at && <span className="badge warn">Archiviert</span>}
+                    {!a.include_in_total && !a.archived_at && (
+                      <span className="badge">zählt nicht zum Gesamtsaldo</span>
+                    )}
+                  </div>
+                  <div className="small muted">{identification(a)}</div>
+                </div>
+                <div className="account-balance">
+                  <Money value={a.balance} />
+                  <div className="small muted">Anfangssaldo vom {formatDate(a.balance_date)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
+export function TotalStat({ total, counted }: { total: string; counted: number }) {
+  return (
+    <div className="stat total">
+      <div className="stat-label">Gesamtsaldo</div>
+      <div className="stat-value">
+        <Money value={total} />
+      </div>
+      <div className="small muted">
+        {counted === 1 ? "aus 1 Konto" : `aus ${counted} Konten`}, ohne archivierte und ausgenommene Konten
+      </div>
+    </div>
+  );
+}
