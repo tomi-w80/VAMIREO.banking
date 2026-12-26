@@ -201,7 +201,7 @@ def test_import_detects_account_and_books_only_after_confirmation(db, mum, giro,
 
     text = " ".join(f"{a.action} {a.details}" for a in db.scalars(select(AuditEntry)))
     assert "statement.applied" in text
-    for secret in ("Supermarkt", "42", IBAN, "umsaetze.csv"):
+    for secret in ("Supermarkt", "42.90", "42,90", "100.00", IBAN, "umsaetze.csv"):
         assert secret not in text
 
 
