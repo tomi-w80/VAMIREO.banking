@@ -212,10 +212,7 @@ def tasks(principal: Principal = Depends(_read), db: Session = Depends(get_db)) 
     """Offene Zuordnungen; wer nichts bearbeiten darf, hat keine Aufgaben."""
     if not principal.holds("accounts.write") or not transfers.account_ids(db, principal, "edit", active=True):
         return Tasks(unassigned=0, proposals=0, waiting=0)
-    page = tx_svc.list_transactions(
-        db, principal, account_id=None, q=None, date_from=None, date_to=None, direction=None, import_id=None,
-        category="none", transfer=None, amount_min=None, amount_max=None, offset=0, limit=1,
-    )  # fmt: skip
+    page = tx_svc.list_transactions(db, principal, tx_svc.Filter(category="none"), 0, 1)
     return Tasks(
         unassigned=page.total,
         proposals=len(transfers.proposals(db, principal)),

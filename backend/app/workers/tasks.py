@@ -117,3 +117,12 @@ def bank_supervise() -> dict[str, int]:
 
     with get_sessionmaker()() as db:
         return supervise(db)
+
+
+@celery_app.task(name="banking.alerts")
+def alerts() -> int:
+    """Einstellbare Hinweise prüfen (B-N-02)."""
+    from app.services.alerts import check_all
+
+    with get_sessionmaker()() as db:
+        return check_all(db)

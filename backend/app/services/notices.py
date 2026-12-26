@@ -1,4 +1,4 @@
-"""Hinweise zum Bankabruf: Glocke immer, E-Mail nur auf Wunsch je Art (B-N-01, TA-K04, TA-M08).
+"""Hinweise: Glocke immer, E-Mail nur auf Wunsch je Art (B-N-01, B-N-02, TA-K04, TA-M08).
 
 Weder Hinweis noch E-Mail nennen Kontonamen, IBAN oder Beträge.
 """
@@ -35,7 +35,22 @@ TYPES: dict[str, tuple[str, str]] = {
         "Saldo weicht ab",
         "Bei einem Konto weicht der berechnete Saldo vom Saldo der Bank ab. Bitte prüfen Sie die Buchungen.",
     ),
+    "balance_low": (
+        "Kontostand unter Ihrem Wert",
+        "Der Stand eines Kontos liegt unter dem Wert, den Sie festgelegt haben.",
+    ),
+    "large_debit": (
+        "Hohe Abbuchung",
+        "Auf einem Konto gibt es eine Abbuchung über Ihrem Wert. Bitte prüfen Sie den Umsatz.",
+    ),
+    "budget_exceeded": ("Budget überschritten", "Ein Budget ist in diesem Monat überschritten."),
+    "statement_overdue": (
+        "Auszug überfällig",
+        "Für ein Konto fehlt der erwartete Kontoauszug. Bitte importieren Sie die Datei.",
+    ),
 }
+#: Einstellbare Hinweise (B-N-02); alle anderen betreffen eigene Bankzugänge
+OPTIONAL = ("balance_low", "large_debit", "budget_exceeded", "statement_overdue")
 
 
 def send(db: Session, user_id: uuid.UUID, type: str, key: str, link: str = LINK) -> None:

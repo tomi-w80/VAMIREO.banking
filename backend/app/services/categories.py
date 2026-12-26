@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.authz.accounts import sees_all, visible_accounts
 from app.authz.principal import Principal
 from app.core.errors import bad_request, conflict, not_found
-from app.models import Account, Category, Rule, Transaction, TransactionPart
+from app.models import Account, Budget, Category, Rule, Transaction, TransactionPart
 from app.schemas.assignment import CategoryIn, CategoryList, CategoryOut
 from app.services import audit
 
@@ -40,6 +40,12 @@ def list_categories(db: Session, principal: Principal) -> CategoryList:
         ],
         complete=sees_all(principal.permissions),
     )
+
+
+def full_names(db: Session) -> dict[uuid.UUID, str]:
+    """Kennung → „Hauptkategorie › Unterkategorie“."""
+    found = {c.id: c for c in db.scalars(select(Category))}
+    return {i: f"{found[c.parent_id].name} › {c.name}" if c.parent_id else c.name for i, c in found.items()}
 
 
 def assignable(db: Session, category_id: uuid.UUID | None, current: uuid.UUID | None = None) -> None:
@@ -124,6 +130,17 @@ def set_active(db: Session, principal: Principal, category_id: uuid.UUID, versio
     _save(db, principal, "activated" if active else "deactivated", category)
 
 
+def _move_budgets(db: Session, source: uuid.UUID, target: uuid.UUID) -> None:
+    """Budgets übernehmen, soweit das Ziel im Haushalt oder bei derselben Person noch keine hat."""
+    taken = set(db.scalars(select(Budget.user_id).where(Budget.category_id == target).distinct()))
+    for b in db.scalars(select(Budget).where(Budget.category_id == source)).all():
+        if b.user_id in taken:
+            db.delete(b)
+        else:
+            b.category_id = target
+    db.flush()
+
+
 def _absorb(db: Session, source: Category, target: Category) -> None:
     for child in _children(db, source.id):
         twin = next((c for c in _children(db, target.id) if c.name.lower() == child.name.lower()), None)
@@ -139,6 +156,7 @@ def _absorb(db: Session, source: Category, target: Category) -> None:
             .values(category_id=target.id)
             .execution_options(synchronize_session=False)
         )
+    _move_budgets(db, source.id, target.id)
     db.delete(source)
     db.flush()
 

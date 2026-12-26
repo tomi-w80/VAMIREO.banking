@@ -24,6 +24,7 @@ from app.models.identity import (
 )
 from app.models.mail import EmailMessage, EmailTemplate, SmtpConfig
 from app.models.notifications import Notification, NotificationPreference
+from app.models.planning import AccountAlert, Budget, HiddenRecurring
 from app.models.transactions import ImportProfile, StatementImport, StatementImportRow, Transaction
 
 __all__ = [
@@ -63,4 +64,7 @@ __all__ = [
     "TransactionPart",
     "Transfer",
     "TransferRejection",
+    "AccountAlert",
+    "Budget",
+    "HiddenRecurring",
 ]

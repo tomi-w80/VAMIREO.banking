@@ -27,6 +27,9 @@ dependencies = [
   "defusedxml==0.7.1",
   "openpyxl==3.1.5",
   "pdfminer.six==20260107",
+  # Auswertungen als PDF (B-A-05), Logo skalieren
+  "reportlab==5.2.0",
+  "pillow==13.0.0",
   # Bankabruf über FinTS 3.0 (docs/adr/0001)
   "fints==5.0.1",
   "requests==2.34.2",
@@ -54,6 +57,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["assets/fonts/*"]
 
 [tool.ruff]
 line-length = 120
@@ -85,5 +91,5 @@ no_implicit_optional = true
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["ldap3.*", "celery.*", "kombu.*", "gssapi.*", "fints.*"]
+module = ["ldap3.*", "celery.*", "kombu.*", "gssapi.*", "fints.*", "reportlab.*"]
 ignore_missing_imports = true

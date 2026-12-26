@@ -2,8 +2,9 @@
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Numeric, String, UniqueConstraint, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -30,9 +31,17 @@ class Notification(Base):
 
 
 class NotificationPreference(Base):
-    """Persönliche Wahl je Art der Benachrichtigung: zusätzlich per E-Mail (B-N-01, TA-K04). Ohne Zeile: nein."""
+    """Persönliche Wahl je Art der Benachrichtigung: zusätzlich per E-Mail (B-N-01, TA-K04). Ohne Zeile: nein.
+
+    Hinweise nach B-N-02 lassen sich zusätzlich abschalten; „hohe Abbuchung“ braucht einen Betrag.
+    """
 
     __tablename__ = "notification_preferences"
+    __table_args__ = (CheckConstraint("amount > 0", name="amount"),)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     type: Mapped[str] = mapped_column(String(40), primary_key=True)
     email: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    # Seit wann der Betrag gilt: Ältere Buchungen lösen keinen Hinweis aus
+    since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

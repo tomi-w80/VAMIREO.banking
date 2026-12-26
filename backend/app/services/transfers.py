@@ -38,6 +38,10 @@ def lock(db: Session) -> None:
     db.execute(select(func.pg_advisory_xact_lock(_LOCK)))
 
 
+def accounts(db: Session, principal: Principal) -> list[Account]:
+    return [a for a, _ in db.execute(visible_accounts(principal)).tuples()]
+
+
 def account_ids(db: Session, principal: Principal, minimum: str = "view", active: bool = False) -> list[uuid.UUID]:
     rows = db.execute(visible_accounts(principal)).tuples()
     return [a.id for a, level in rows if RANK[level] >= RANK[minimum] and not (active and a.archived_at)]
