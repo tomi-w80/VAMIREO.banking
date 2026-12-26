@@ -1,0 +1,22 @@
+# Lokale Konfiguration und Geheimnisse – niemals committen
+.env
+secrets/
+backups/
+
+# Echte Kontoauszüge und Musterdateien – niemals committen
+/muster/
+/import/
+/private/
+*.sta
+*.mt940
+Umsätze*.xlsx
+Umsaetze*.xlsx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Node
+node_modules/
+frontend/dist/
