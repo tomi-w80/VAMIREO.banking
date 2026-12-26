@@ -4,8 +4,9 @@ Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Da
 
 ## Version 0.1.0 – 26.12.2026
 
-Lokale Ergebnisse. Den Lauf der CI (Bau der ausgelieferten Images, Trivy, vollständiger Stack) zeigt GitHub Actions
-zum jeweiligen Commit.
+Lokale Ergebnisse. Zusätzlich ist die CI für Commit `bff3d87` vollständig grün
+([Lauf 51953383935](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/51953383935)): Jobs backend, frontend, e2e
+und images, darin Bau der ausgelieferten Images, Trivy und der vollständige Stack.
 
 | Prüfung | Ergebnis |
 |---|---|
