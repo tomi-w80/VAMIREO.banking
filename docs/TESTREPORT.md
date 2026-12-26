@@ -2,6 +2,36 @@
 
 Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Daten sind fiktiv (B-X-05).
 
+## Version 0.5.0 – 26.12.2026
+
+Lokale Ergebnisse. Der Lauf der CI wird nachgetragen.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend: pytest mit PostgreSQL 17, Redis, ClamAV und Test-AD (Bank, AD, Windows-Anmeldung und E-Mail: **Simulation**) | 406 bestanden, keiner übersprungen |
+| davon Auswertungen, Budgets, Vorschau, Export und Hinweise (`test_reports.py`, `test_reports_rules.py`) | 23 und 21 bestanden |
+| ruff, ruff format, mypy (128 Dateien) | ohne Befund |
+| Migration von 0.4.0 mit Bestandsdaten, `alembic check` | Konten und Buchungen unverändert, neues Recht für Eltern und Kind vergeben |
+| Oberfläche: ESLint, Prettier, TypeScript, Build; Vitest | ohne Befund; 68 bestanden |
+| `npm audit`; `pip-audit` | ohne Befund; eine begründete Ausnahme (CVE-2026-137940, siehe `ARCHITEKTUR.md` Abschnitt 7) |
+| Browser im Compose-Stack: Playwright (Chromium) mit axe, hell, dunkel und 360 px Breite | 23 bestanden |
+| Sicherung, Löschen von Budgets, Zugängen, Buchungen und Dateien, Wiederherstellung | alles identisch; Wiederherstellung 43 s |
+| Parallelbetrieb neben einem Fremdprojekt | bestanden |
+| Tempo mit 100.000 Umsätzen in 12 Konten | Auswertungen 0,1 bis 0,5 s, Vorschau 1,5 s, PDF 0,2 s, CSV aller Umsätze 16 s |
+| PDF und Seiten als Bild durchgesehen (hell, dunkel, Smartphone) | nach Korrekturen in Ordnung |
+
+Für den lokalen Browsertest gelten dieselben Einschränkungen beim Bau der Images wie in 0.1.0.
+
+**Gefunden und behoben:** Schnelle Mehrfachauswahl von Konten konnte Klicks verlieren. Unterkategorien fehlten in der
+Auswahl für Budgets, wenn ihre Hauptkategorie schon eines hatte. Zwei Verweise auf der Startseite waren für Vorleseprogramme
+falsch benannt.
+
+**Abnahmetests:** AT-08 und AT-11 auch für Auswertungen, Budgets, Vorschau und Export bestanden.
+
+**Nicht ausgeführt:** Auswertungen an echten Kontodaten, echter Versand der Hinweise per E-Mail, AT-01 und AT-02 (echte
+Banken), Excel-Export und Monatsabrechnung der easybank an Originalen, echtes Active Directory, Installation als App,
+OWASP ZAP.
+
 ## Version 0.4.0 – 26.12.2026
 
 Lokale Ergebnisse. Zusätzlich ist die CI für Commit `ea23f0b` vollständig grün

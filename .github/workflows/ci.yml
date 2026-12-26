@@ -73,7 +73,10 @@ jobs:
           BANKING_TEST_REQUIRE_LDAP: "1"
         run: pytest -q -rs
       - name: Abhängigkeiten auf bekannte Schwachstellen prüfen
-        run: pip-audit --skip-editable
+        # CVE-2026-137940 (Pillow, ImageMath mit präpariertem TIFF): noch keine korrigierte Version, ältere haben weitere
+        # Lücken. Die Anwendung nutzt ImageMath nicht und liest kein TIFF (tests/unit/test_reports_rules.py).
+        # Ausnahme entfernen, sobald es eine korrigierte Version gibt.
+        run: pip-audit --skip-editable --ignore-vuln CVE-2026-137940
 
   frontend:
     runs-on: ubuntu-24.04

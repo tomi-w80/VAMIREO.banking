@@ -1,14 +1,18 @@
 """Zeiträume, wiederkehrende Zahlungen und Ausgabeformate ohne Datenbank (B-A-01, B-A-05, B-A-07)."""
 
+import io
+import subprocess
+import sys
 from datetime import date, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
 from app.domain import periods
 from app.domain.periods import add_months
 from app.domain.recurring import Item, detect, group_text
-from app.services import exports
+from app.services import exports, pdf
 from app.services.pdf import scale
 
 TODAY = date(2026, 7, 15)
@@ -99,3 +103,14 @@ def test_german_amounts():
 def test_axis_includes_zero_and_all_values(low, high):
     ticks, a, b = scale(Decimal(low), Decimal(high))
     assert a <= min(float(low), 0) and b >= max(float(high), 0) and 0 in ticks and 2 <= len(ticks) <= 7
+
+
+def test_pillow_reads_only_logo_formats_and_never_calculates():
+    """Begründung der Ausnahme für CVE-2026-137940 in der CI: kein TIFF, kein ImageMath."""
+    tiff = io.BytesIO()
+    pdf.Picture.new("I", (2, 2)).save(tiff, "TIFF")
+    db = SimpleNamespace(get=lambda *_: SimpleNamespace(data=tiff.getvalue()))
+    with pytest.raises(OSError):
+        pdf._logo(db)
+    code = "import sys, app.services.pdf, reportlab.lib.utils; sys.exit('PIL.ImageMath' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0  # noqa: S603

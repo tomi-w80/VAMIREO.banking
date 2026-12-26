@@ -164,6 +164,11 @@ Kontraste (WCAG 2.2, geprüft in `frontend/src/styles/contrast.test.ts`):
 | Quarantäne für Uploads (TA-X02) | Dateien mit Befund werden abgewiesen, nicht aufbewahrt | Schadcode muss nicht auf dem Server liegen; die Person hat das Original |
 | Gemeinsame Anmeldung (TA-SSO01–10) | nicht vorhanden | der Anmeldedienst existiert noch nicht |
 
+**Ausnahme in der Schwachstellenprüfung:** CVE-2026-137940 (Pillow, Bibliothek für das Logo im PDF) ist ausgenommen, weil es noch
+keine korrigierte Version gibt. Die Lücke betrifft Berechnungen mit `ImageMath` auf präparierten TIFF-Dateien. Die Anwendung ruft
+`ImageMath` nicht auf und liest nur PNG, JPEG und WebP; ein Test prüft beides. Die Ausnahme entfällt mit der nächsten
+korrigierten Version.
+
 Herkunft der Grundausstattung und Vorschläge für die Vorlage: ADR 0002.
 
 ## 8. Betrieb

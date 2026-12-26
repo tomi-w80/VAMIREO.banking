@@ -54,7 +54,9 @@ def _style(size: float, color: Any = INK, bold: bool = False, **extra: Any) -> P
 
 def _logo(db: Session) -> Picture.Image:
     asset = db.get(BrandingAsset, "logo")
-    picture = Picture.open(io.BytesIO(asset.data if asset else original_logo()))
+    # Nur die Formate, die auch das Hochladen erlaubt; andere Leser von Pillow bleiben ungenutzt
+    data = io.BytesIO(asset.data if asset else original_logo())
+    picture = Picture.open(data, formats=("PNG", "JPEG", "WEBP"))
     picture.load()
     picture.thumbnail((900, 400))
     # Durchsichtige Flächen auf Weiß, Formen und Farben unverändert (TA-O05)

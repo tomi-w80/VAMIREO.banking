@@ -26,6 +26,8 @@
 - **Echter Bankabruf:** Der Abruf ist nur mit Simulationen geprüft. Der Echttest bei Harzer Volksbank (AT-01) und Postbank
   (AT-02) braucht die FinTS-Produktnummer (OE-03) und läuft auf dem Server des Auftraggebers. Welche Konten die Banken
   melden, wie weit sie zurückreichen und wann sie eine Freigabe verlangen, ist bis dahin offen.
+- **Pillow aktualisieren:** Sobald CVE-2026-137940 behoben ist, Version anheben und die Ausnahme in der CI entfernen
+  (`ARCHITEKTUR.md` Abschnitt 7).
 - **Kontoauszüge der Bank als PDF (B-F-16, SOLL):** erst nach dem Echttest.
 - **Monatsabrechnung und Excel-Export der easybank (B-I-40):** wartet auf Musterdateien. Der Excel-Export ist nur mit
   einer künstlichen Datei getestet. Ob die Transaktionsansicht über mehrere Seiten gleich aufgebaut ist, zeigt erst ein
