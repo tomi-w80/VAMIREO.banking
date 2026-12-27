@@ -136,7 +136,7 @@ def start(db: Session, principal: Principal) -> str:
         raise forbidden()
     audit.record(db, "household.exported", principal.actor, object_type="household")
     db.commit()
-    return f"VAMIREO.banking_Export_{utcnow().astimezone(BERLIN):%Y-%m-%d}.zip"
+    return f"VAMIREO.banking-Export-{utcnow().astimezone(BERLIN):%Y-%m-%d}.zip"
 
 
 def stream(principal: Principal) -> Iterator[bytes]:

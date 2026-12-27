@@ -151,7 +151,7 @@ Nennt die Datei einen Endsaldo, vergleicht die Anwendung ihn mit dem Kontostand.
 müssen Sie ausdrücklich bestätigen. Häufigste Ursache: Ein Auszug dazwischen fehlt, oder der Anfangssaldo stimmt nicht.
 
 **Berichtigen:** Ist eine Zeile falsch oder nicht lesbar, wählen Sie **Berichtigen** und tragen die richtigen Werte ein. Bei
-PDF-Dateien steht das Original daneben, auf dem Smartphone darüber. Berichtigte Buchungen bleiben gekennzeichnet; beim Öffnen
+PDF-Dateien steht das Original daneben, auf dem Smartphone darunter. Berichtigte Buchungen bleiben gekennzeichnet; beim Öffnen
 sehen Sie, was in der Datei stand. Ändern Sie danach die Spaltenzuordnung, gehen die Berichtigungen verloren.
 
 ### 4.2 Spalten zuordnen

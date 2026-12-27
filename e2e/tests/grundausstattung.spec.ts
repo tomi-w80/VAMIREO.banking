@@ -914,6 +914,11 @@ test("Importvorschau neben dem PDF berichtigen (B-I-22)", async ({ page }) => {
       }),
     )
     .toBeGreaterThan(200);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(sheet).toBeVisible();
+  expect(await narrow(page), "Importvorschau (360 px)").toBe(true);
+  await axe(page, "Importvorschau (360 px)");
+  await page.setViewportSize({ width: 1400, height: 900 });
   await rows.first().getByRole("button", { name: /berichtigen/ }).click();
   const form = page.getByRole("form", { name: /berichtigen/ });
   await axe(page, "Berichtigen neben dem PDF");
@@ -1083,7 +1088,7 @@ test("Wiederkehrende Buchungen, Importordner und Export aller Daten (B-I-33, B-I
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Bestätigen" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^VAMIREO\.banking_Export_.*\.zip$/);
+  expect(file.suggestedFilename()).toMatch(/^VAMIREO\.banking-Export-.*\.zip$/);
   const zip = readFileSync((await file.path())!).toString("latin1");
   expect(zip.slice(0, 2)).toBe("PK");
   for (const name of ["LIESMICH.txt", "umsaetze.csv", "daten/transactions.json", "_rechnung.pdf"]) expect(zip).toContain(name);

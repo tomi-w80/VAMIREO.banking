@@ -1977,7 +1977,8 @@ details > summary {
   }
   .import-rows > li .tx-amount:has(select) {
     grid-column: 1 / -1;
-    flex-direction: row;
+    flex-flow: row wrap;
+    gap: var(--space-2);
     justify-content: space-between;
     align-items: center;
   }
