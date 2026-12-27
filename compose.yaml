@@ -27,6 +27,8 @@ x-backend: &backend
   tmpfs: [/tmp]
   volumes:
     - documents:/data/documents
+    # Überwachter Ordner für Kontoauszüge (B-I-06): eigenes Volume oder ein Ordner des Servers
+    - ${BANKING_INBOX:-inbox}:/data/inbox
   security_opt: [no-new-privileges:true]
   cap_drop: [ALL]
   logging: &logging
@@ -217,6 +219,8 @@ volumes:
     name: ${COMPOSE_PROJECT_NAME:-vamireo-banking}_redis_data
   documents:
     name: ${COMPOSE_PROJECT_NAME:-vamireo-banking}_documents
+  inbox:
+    name: ${COMPOSE_PROJECT_NAME:-vamireo-banking}_inbox
   clamav_db:
     name: ${COMPOSE_PROJECT_NAME:-vamireo-banking}_clamav_db
 

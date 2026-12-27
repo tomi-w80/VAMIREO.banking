@@ -1,9 +1,10 @@
+import re
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.time import berlin_today
 from app.domain import statement_tables as tables
@@ -16,10 +17,39 @@ def _squeeze(v: object) -> object:
     return (" ".join(v.split()) or None) if isinstance(v, str) else v
 
 
+def _not_zero(v: Decimal) -> Decimal:
+    if v == 0:
+        raise ValueError("Bitte einen Betrag ungleich 0 angeben")
+    return v
+
+
+def _tag(v: str) -> str:
+    v = " ".join(v.split()).lstrip("#").strip()
+    if not v or len(v) > 40:
+        raise ValueError("Schlagwörter haben 1 bis 40 Zeichen")
+    if "," in v or ";" in v:
+        raise ValueError("Schlagwörter enthalten weder Komma noch Semikolon")
+    return v
+
+
+def _unique(v: list[str]) -> list[str]:
+    """Groß- und Kleinschreibung unterscheidet Schlagwörter nicht."""
+    seen: dict[str, str] = {}
+    for t in v:
+        seen.setdefault(t.casefold(), t)
+    return list(seen.values())
+
+
+Tag = Annotated[str, AfterValidator(_tag)]
+#: Schlagwörter einer Buchung (B-C-09)
+Tags = Annotated[list[Tag], Field(max_length=10), AfterValidator(_unique)]
+
+
 class OwnData(BaseModel):
     """Eigene Angaben, bei jeder Buchung änderbar (B-I-32)."""
 
     model_config = ConfigDict(extra="forbid")
+    tags: Tags = Field(default_factory=list)
     display_name: str | None = Field(default=None, max_length=140)
     note: str | None = Field(default=None, max_length=500)
     _clean_own = field_validator("display_name", "note", mode="before")(_squeeze)
@@ -34,6 +64,7 @@ class TransactionIn(BaseModel):
     counterparty_name: str | None = Field(default=None, max_length=140)
     purpose: str | None = Field(default=None, max_length=500)
     note: str | None = Field(default=None, max_length=500)
+    tags: Tags = Field(default_factory=list)
     _clean_text = field_validator("counterparty_name", "purpose", "note", mode="before")(_squeeze)
 
     @field_validator("booking_date")
@@ -43,12 +74,7 @@ class TransactionIn(BaseModel):
             raise ValueError("Das Datum darf nicht in der Zukunft liegen")
         return v
 
-    @field_validator("amount")
-    @classmethod
-    def _amount(cls, v: Decimal) -> Decimal:
-        if v == 0:
-            raise ValueError("Bitte einen Betrag ungleich 0 angeben")
-        return v
+    _amount = field_validator("amount")(_not_zero)
 
     @model_validator(mode="after")
     def _described(self) -> "TransactionIn":
@@ -82,12 +108,7 @@ class PartIn(BaseModel):
     transfer: TransferIn | None = None
     _clean_note = field_validator("note", mode="before")(_squeeze)
 
-    @field_validator("amount")
-    @classmethod
-    def _amount(cls, v: Decimal) -> Decimal:
-        if v == 0:
-            raise ValueError("Bitte einen Betrag ungleich 0 angeben")
-        return v
+    _amount = field_validator("amount")(_not_zero)
 
 
 class PartsUpdate(BaseModel):
@@ -108,6 +129,78 @@ class CategorizeOut(BaseModel):
     changed: int
     # Aufgeteilte Buchungen haben mehrere Kategorien und bleiben unverändert
     skipped: int
+
+
+class TagIn(BaseModel):
+    """Schlagwörter für mehrere markierte Buchungen."""
+
+    model_config = ConfigDict(extra="forbid")
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    add: Tags = Field(default_factory=list)
+    remove: Tags = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _any(self) -> "TagIn":
+        if not (self.add or self.remove):
+            raise ValueError("Bitte ein Schlagwort angeben")
+        return self
+
+
+class TagOut(BaseModel):
+    name: str
+    count: int
+
+
+class TagRename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Tag
+    # Leer: das Schlagwort überall entfernen
+    new_name: Tag | None
+
+
+class Changed(BaseModel):
+    changed: int
+
+
+class ReceiptOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    file_name: str
+    mime: str
+    file_size: int
+
+
+class CashCountIn(BaseModel):
+    """Kassensturz: gezählter Betrag eines Bargeldkontos (B-I-34)."""
+
+    model_config = ConfigDict(extra="forbid")
+    counted: Money = Field(ge=0)
+    # Kontostand, den die Person beim Zählen gesehen hat
+    expected: Money
+    category_id: uuid.UUID | None = None
+
+
+class CandidateOut(BaseModel):
+    """Offener Teilbetrag auf einem anderen Konto, der zu einer Sammelbuchung gehören kann (B-U-09)."""
+
+    part_id: uuid.UUID
+    transaction_id: uuid.UUID
+    account_id: uuid.UUID
+    booking_date: date
+    name: str | None
+    purpose: str | None
+    amount: Decimal
+
+
+class CollectIn(BaseModel):
+    """Gegenbuchungen einer Sammelbuchung. Eine Differenz wird ein eigener Teilbetrag."""
+
+    model_config = ConfigDict(extra="forbid")
+    version: int
+    part_ids: list[uuid.UUID] = Field(min_length=1, max_length=49)
+    rest_category_id: uuid.UUID | None = None
+    rest_note: str | None = Field(default=None, max_length=500)
+    _clean_note = field_validator("rest_note", mode="before")(_squeeze)
 
 
 class TransactionUpdate(TransactionIn):
@@ -172,6 +265,12 @@ class TransactionOut(BaseModel):
     card_last4: str | None
     display_name: str | None
     note: str | None
+    tags: list[str]
+    receipts: list[ReceiptOut]
+    # Differenz aus einem Kassensturz (B-I-34)
+    adjustment: bool
+    # In der Importvorschau berichtigt: Feld → gelesener Wert (B-I-22)
+    corrected: dict[str, Any] | None
     manual_data: dict[str, Any] | None
     parts: list[PartOut]
     version: int
@@ -224,6 +323,19 @@ class DecisionIn(BaseModel):
     decision: Decision
 
 
+class CorrectionIn(BaseModel):
+    """Berichtigte Angaben eines gelesenen Umsatzes (B-I-22)."""
+
+    model_config = ConfigDict(extra="forbid")
+    version: int
+    booking_date: date
+    amount: Money
+    counterparty_name: str | None = Field(default=None, max_length=140)
+    purpose: str | None = Field(default=None, max_length=500)
+    _clean_text = field_validator("counterparty_name", "purpose", mode="before")(_squeeze)
+    _amount = field_validator("amount")(_not_zero)
+
+
 class ApplyIn(BaseModel):
     version: int
     # Ausdrückliche Bestätigung, wenn Zeilen fehlerhaft sind oder Salden abweichen (B-I-21)
@@ -253,6 +365,8 @@ class ImportRowOut(BaseModel):
     messages: list[str]
     decision: Decision
     match: MatchOut | None
+    # Berichtigt: Feld → in der Datei gelesener Wert; None: unverändert
+    original: dict[str, Any] | None
 
 
 class BalanceCheck(BaseModel):
@@ -300,3 +414,104 @@ class ImportDetail(ImportOut):
     # Folgen einer Rücknahme: entfernte, wiederhergestellte und mit eigenen Angaben versehene Buchungen (B-I-05)
     revert: dict[str, int] | None
     rows: list[ImportRowOut]
+
+
+# ------------------------------------------------------------------------------------------------- Vorlagen, Ordner
+
+TemplateInterval = Literal["weekly", "biweekly", "monthly", "quarterly", "halfyearly", "yearly"]
+
+
+class TemplateIn(BaseModel):
+    """Vorlage einer wiederkehrenden Buchung (B-I-33)."""
+
+    model_config = ConfigDict(extra="forbid")
+    account_id: uuid.UUID
+    amount: Money
+    counterparty_name: str | None = Field(default=None, max_length=140)
+    purpose: str | None = Field(default=None, max_length=500)
+    note: str | None = Field(default=None, max_length=500)
+    tags: Tags = Field(default_factory=list)
+    category_id: uuid.UUID | None = None
+    # Umbuchung: Die Gegenbuchung auf diesem Konto entsteht mit
+    counter_account_id: uuid.UUID | None = None
+    interval: TemplateInterval
+    next_date: date
+    end_date: date | None = None
+    automatic: bool = False
+    is_active: bool = True
+    _clean_text = field_validator("counterparty_name", "purpose", "note", mode="before")(_squeeze)
+    _amount = field_validator("amount")(_not_zero)
+
+    @model_validator(mode="after")
+    def _complete(self) -> "TemplateIn":
+        if not self.counterparty_name and not self.purpose:
+            raise ValueError("Bitte angeben, an wen, von wem oder wofür")
+        if self.end_date and self.end_date < self.next_date:
+            raise ValueError("Das Ende liegt vor dem nächsten Termin")
+        if self.counter_account_id == self.account_id:
+            raise ValueError("Eine Umbuchung braucht zwei verschiedene Konten")
+        return self
+
+
+class TemplateUpdate(TemplateIn):
+    version: int
+
+
+class TemplateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    account_id: uuid.UUID
+    amount: Decimal
+    counterparty_name: str | None
+    purpose: str | None
+    note: str | None
+    tags: list[str]
+    category_id: uuid.UUID | None
+    counter_account_id: uuid.UUID | None
+    interval: TemplateInterval
+    # Leer: alle Termine sind gebucht
+    next_date: date | None
+    end_date: date | None
+    automatic: bool
+    is_active: bool
+    version: int
+    due: bool = False
+    # Darf die Person beide Konten bearbeiten?
+    editable: bool = False
+
+
+class TemplateBookIn(BaseModel):
+    """Fälligen Termin buchen, auf Wunsch mit anderem Betrag oder Tag."""
+
+    model_config = ConfigDict(extra="forbid")
+    version: int
+    amount: Money | None = None
+    booking_date: date | None = None
+
+
+class InboxIn(BaseModel):
+    """Überwachter Ordner eines Kontos (B-I-06)."""
+
+    model_config = ConfigDict(extra="forbid")
+    folder: str = Field(max_length=60)
+    automatic: bool = False
+
+    @field_validator("folder", mode="before")
+    @classmethod
+    def _folder(cls, v: object) -> object:
+        if isinstance(v, str):
+            v = v.strip().lower()
+            if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", v):
+                raise ValueError("Erlaubt sind Buchstaben ohne Umlaute, Ziffern, Bindestrich und Unterstrich")
+        return v
+
+
+class InboxOut(BaseModel):
+    # Kann der Server den Importordner lesen und beschreiben?
+    available: bool
+    folder: str | None
+    automatic: bool
+    last_file_at: datetime | None
+    last_error: str | None
+    # Eingelesen wird mit den Rechten der Person, die den Ordner eingerichtet hat
+    set_by: str | None

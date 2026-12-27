@@ -54,8 +54,11 @@ class Settings(BaseSettings):
     # Maximale Dauer einer LDAP-Anfrage während einer Benutzeranfrage (Sekunden)
     ldap_request_timeout: int = Field(default=5, ge=1, le=30)
 
-    # Ablage der Dokumente und Belege ab Phase 0.2 (Docker-Volume, nicht öffentlich erreichbar, TA-B02)
+    # Verschlüsselte Ablage der Kontoauszüge und Belege (Docker-Volume, nicht öffentlich erreichbar, TA-B02)
     documents_dir: Path = Path("/data/documents")
+
+    # Überwachte Importordner, je Konto ein Unterordner (B-I-06)
+    inbox_dir: Path = Path("/data/inbox")
 
     # Virenscanner (clamd, INSTREAM-Protokoll) im internen Netz
     clamav_host: str = "clamav"

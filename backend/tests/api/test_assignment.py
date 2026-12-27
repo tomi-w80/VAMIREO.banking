@@ -219,7 +219,8 @@ def test_bulk_category_and_filters(family, mum, giro):  # noqa: F811
     assert ([t["id"] for t in page["items"]], page["sum_out"]) == ([split["id"]], "-1.00")
     assert listing(mum, amount_min="2", amount_max="2.50")["total"] == 1
     assert mum.client.get(f"{API}/transactions?category=quatsch").status_code == 400
-    assert ok(mum.client.get(f"{API}/tasks")) == {"unassigned": 1, "proposals": 0, "waiting": 0}
+    assert ok(mum.client.get(f"{API}/tasks")) == {
+        "unassigned": 1, "proposals": 0, "waiting": 0, "templates": 0, "imports": 0}  # fmt: skip
     # fremde Buchung in der Auswahl: nichts wird geändert
     assert family["kind"].client.post(url, json=body).status_code == 404
     assert ok(family["oma"].client.get(f"{API}/tasks"))["unassigned"] == 0

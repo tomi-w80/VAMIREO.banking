@@ -1,4 +1,4 @@
-"""Dateiimport von Kontoauszügen (B-I-01 bis B-I-05, B-I-10, B-I-11, B-I-21, B-I-24, B-I-31).
+"""Dateiimport von Kontoauszügen (B-I-01 bis B-I-05, B-I-10, B-I-11, B-I-21, B-I-22, B-I-24, B-I-31).
 
 Ablauf: Datei hochladen → Vorschau, nichts gebucht → Entscheidungen je Umsatz → übernehmen oder verwerfen.
 Ein übernommener Import lässt sich als Ganzes zurücknehmen und steht danach wieder als Vorschau bereit.
@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, cast
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.authz.accounts import RANK, account_or_404, visible_accounts
@@ -26,9 +26,18 @@ from app.core.time import berlin_today, utcnow
 from app.domain import bank_statements as bs
 from app.domain import iban as iban_rules
 from app.domain import statement_files, statement_tables
-from app.models import Account, ImportProfile, StatementImport, StatementImportRow, Transaction, TransactionPart
+from app.models import (
+    Account,
+    ImportProfile,
+    Receipt,
+    StatementImport,
+    StatementImportRow,
+    Transaction,
+    TransactionPart,
+)
 from app.schemas.transactions import (
     BalanceCheck,
+    CorrectionIn,
     Decision,
     ImportDetail,
     ImportOut,
@@ -49,6 +58,8 @@ ORIGINAL = (
     "booking_text", "bank_reference", "end_to_end_id", "mandate_reference", "creditor_id", "original_amount",
     "card_last4",
 )  # fmt: skip
+#: In der Vorschau korrigierbar (B-I-22)
+CORRECTABLE = ("booking_date", "amount", "counterparty_name", "purpose")
 MANUAL = ("booking_date", "amount", "counterparty_name", "purpose")
 _ALLOWED: dict[str, tuple[Decision, ...]] = {
     "new": ("import", "skip"),
@@ -285,6 +296,37 @@ def _analyze(db: Session, imp: StatementImport, account: Account, result: bs.Par
     db.flush()
 
 
+def _reclassify(db: Session, account: Account, rows: list[StatementImportRow], entries: list[bs.Entry]) -> bool:
+    """Vorschau an den jetzigen Stand des Kontos anpassen. Entscheidungen bleiben, wo sich nichts geändert hat."""
+    changed = False
+    for row, (action, messages, match_id) in zip(rows, classify(db, account, entries), strict=True):
+        if (row.action, row.match_id) != (action, match_id):
+            row.action, row.messages, row.match_id = action, messages, match_id
+            row.decision = _ALLOWED.get(action, ("skip",))[0]
+            changed = True
+    return changed
+
+
+def _correct(row: StatementImportRow, wanted: dict[str, Any]) -> None:
+    """Angaben einer Zeile ersetzen und die gelesenen Werte daneben aufheben (B-I-22)."""
+    read = {**row.values, **(row.original or {}).get("values", {})}
+    errors = (row.original or {}).get("errors", row.messages if row.action == "error" else [])
+    changed = {k: read[k] for k in CORRECTABLE if read.get(k) != wanted[k]}
+    values = {**read, **wanted}
+    if changed or errors:
+        # Der Betrag ist jetzt von Hand in Euro angegeben, auch wenn die Datei eine andere Währung nennt
+        if read.get("currency") != "EUR":
+            changed["currency"] = read.get("currency")
+            values["currency"] = "EUR"
+        row.original = {"values": changed, "errors": errors}
+        if row.action == "error":
+            row.decision = "import"
+    else:
+        row.original = None
+    # Der Abgleich danach legt Aktion und Hinweise neu fest
+    row.values, row.action, row.messages, row.match_id = values, "new", [], None
+
+
 # ------------------------------------------------------------------------------------------------- Ablauf
 
 
@@ -298,11 +340,6 @@ def _record(db: Session, principal: Principal, action: str, imp: StatementImport
         object_id=imp.id,
         details={"account_id": str(imp.account_id), "format": imp.format, **details},
     )
-
-
-def _file_name(name: str | None) -> str:
-    base = (name or "").replace("\\", "/").rsplit("/", 1)[-1]
-    return "".join(ch for ch in base if ch.isprintable()).strip()[:255] or "Kontoauszug"
 
 
 def upload(
@@ -341,7 +378,7 @@ def upload(
         account_id=account.id,
         format=result.format if result else "pdf",
         status="preview" if result else "filed",
-        file_name=_file_name(file_name),
+        file_name=files.clean_name(file_name, "Kontoauszug"),
         file_sha256=hashlib.sha256(data).hexdigest(),
         file_size=len(data),
         summary={"warnings": notes},
@@ -376,15 +413,72 @@ def set_mapping(db: Session, principal: Principal, import_id: uuid.UUID, version
 def set_decision(
     db: Session, principal: Principal, import_id: uuid.UUID, row_id: uuid.UUID, version: int, decision: Decision
 ) -> None:
-    imp, _ = _changeable(db, principal, import_id, version)
-    row = db.get(StatementImportRow, row_id)
-    if imp.status != "preview" or row is None or row.import_id != imp.id:
-        raise not_found()
+    imp, _, row = _preview_row(db, principal, import_id, row_id, version)
     if decision not in _ALLOWED.get(row.action, ()):
         raise bad_request("Diese Entscheidung ist für den Umsatz nicht möglich.")
     row.decision = decision
     _touch(imp)
     db.commit()
+
+
+def _preview_row(
+    db: Session, principal: Principal, import_id: uuid.UUID, row_id: uuid.UUID, version: int
+) -> tuple[StatementImport, Account, StatementImportRow]:
+    imp, account = _changeable(db, principal, import_id, version)
+    row = db.get(StatementImportRow, row_id)
+    if imp.status != "preview" or row is None or row.import_id != imp.id:
+        raise not_found()
+    return imp, account, row
+
+
+def correct(
+    db: Session, principal: Principal, import_id: uuid.UUID, row_id: uuid.UUID, version: int, data: CorrectionIn
+) -> None:
+    """Falsch oder nicht gelesene Angaben berichtigen; danach wird neu abgeglichen (B-I-22)."""
+    imp, account, row = _preview_row(db, principal, import_id, row_id, version)
+    if row.action == "pending":
+        raise bad_request("Vorgemerkte Umsätze werden nicht übernommen und lassen sich nicht berichtigen.")
+    _correct(row, {"booking_date": data.booking_date.isoformat(), "amount": str(data.amount.quantize(ZERO)),
+                   "counterparty_name": data.counterparty_name, "purpose": data.purpose})  # fmt: skip
+    _after_correction(db, imp, account)
+
+
+def restore_row(db: Session, principal: Principal, import_id: uuid.UUID, row_id: uuid.UUID, version: int) -> None:
+    """Berichtigung verwerfen: wieder die Angaben der Datei."""
+    imp, account, row = _preview_row(db, principal, import_id, row_id, version)
+    if row.original is None:
+        raise bad_request("Dieser Umsatz ist nicht berichtigt.")
+    row.values = {**row.values, **row.original["values"]}
+    errors = row.original["errors"]
+    row.original = None
+    row.action, row.messages, row.decision = ("error", errors, "skip") if errors else ("new", [], "import")
+    row.match_id = None
+    _after_correction(db, imp, account)
+
+
+def _after_correction(db: Session, imp: StatementImport, account: Account) -> None:
+    rows = _rows(db, imp)
+    _reclassify(db, account, rows, [_entry(r) for r in rows])
+    # Berichtigte Zeilen beginnen als „neu“; ihre Entscheidung folgt dem Ergebnis des Abgleichs
+    for row in rows:
+        if row.decision not in _ALLOWED.get(row.action, ("skip",)):
+            row.decision = _ALLOWED.get(row.action, ("skip",))[0]
+    _touch(imp)
+    db.commit()
+
+
+def _keep_corrections(db: Session, imp: StatementImport, account: Account, before: list[StatementImportRow]) -> None:
+    """Berichtigungen nach der Rücknahme eines Imports wieder eintragen, sofern die Zeile dieselbe ist."""
+    corrected = {r.position: r for r in before if r.original}
+    if not corrected:
+        return
+    rows = _rows(db, imp)
+    for row in rows:
+        old = corrected.get(row.position)
+        if old and old.original and {**old.values, **old.original["values"]} == row.values:
+            _correct(row, {k: old.values[k] for k in CORRECTABLE})
+    db.flush()
+    _reclassify(db, account, rows, [_entry(r) for r in rows])
 
 
 def apply(db: Session, principal: Principal, import_id: uuid.UUID, version: int, confirm: bool) -> None:
@@ -401,13 +495,7 @@ def apply(db: Session, principal: Principal, import_id: uuid.UUID, version: int,
         raise bad_request("Bitte ordnen Sie zuerst die Spalten zu.")
     rows = _rows(db, imp)
     entries = [_entry(r) for r in rows]
-    stale = False
-    for row, (action, messages, match_id) in zip(rows, classify(db, account, entries), strict=True):
-        if (row.action, row.match_id) != (action, match_id):
-            row.action, row.messages, row.match_id = action, messages, match_id
-            row.decision = _ALLOWED.get(action, ("skip",))[0]
-            stale = True
-    if stale:
+    if _reclassify(db, account, rows, entries):
         _touch(imp)
         db.commit()
         raise conflict("Das Konto hat sich seit der Vorschau geändert. Bitte prüfen Sie die aktualisierte Vorschau.")
@@ -422,6 +510,7 @@ def apply(db: Session, principal: Principal, import_id: uuid.UUID, version: int,
         if row.decision == "skip":
             continue
         values = {f: getattr(entry, f) for f in ORIGINAL}
+        values["corrected"] = _corrected(row)
         if row.decision == "merge" and row.match_id:
             tx = merged[row.match_id]
             tx.manual_data = {k: str(v) if v is not None else None for k in MANUAL for v in [getattr(tx, k)]}
@@ -448,6 +537,29 @@ def apply(db: Session, principal: Principal, import_id: uuid.UUID, version: int,
     db.commit()
 
 
+def apply_if_clean(db: Session, principal: Principal, import_id: uuid.UUID) -> bool:
+    """Ohne Rückfrage übernehmen: nur wenn alles gelesen ist und der Endsaldo der Datei stimmt (B-I-06)."""
+    imp, account, _ = get_import(db, principal, import_id, "edit")
+    rows = _rows(db, imp)
+    s = imp.summary
+    if imp.status != "preview" or s["errors"] or s["needs_mapping"] or _problems(db, imp, account, rows):
+        return False
+    check = _balance(db, imp, account, rows)
+    if check is None or not check.ok or any(r.action == "possible_duplicate" for r in rows):
+        return False
+    if all(r.decision == "skip" for r in rows):
+        return False
+    apply(db, principal, import_id, imp.version, False)
+    return True
+
+
+def _corrected(row: StatementImportRow) -> dict[str, Any] | None:
+    """Kennzeichen an der Buchung: Feld → gelesener Wert, auch wenn dieser gar nicht lesbar war."""
+    if row.original is None:
+        return None
+    return {k: v for k, v in row.original["values"].items() if k in CORRECTABLE} or None
+
+
 def revert(db: Session, principal: Principal, import_id: uuid.UUID, version: int) -> None:
     """Import als Ganzes zurücknehmen (B-I-05). Zusammengeführte Buchungen werden wieder zu manuellen."""
     imp, account = _changeable(db, principal, import_id, version)
@@ -456,6 +568,7 @@ def revert(db: Session, principal: Principal, import_id: uuid.UUID, version: int
     require_active(account)
     removed = restored = 0
     booked = list(db.scalars(select(Transaction).where(Transaction.import_id == imp.id)))
+    receipts = files.receipt_ids(db, and_(Transaction.import_id == imp.id, Transaction.manual_data.is_(None)))
     # Umbuchungen warten danach wieder auf ihre Gegenbuchung (B-U-03)
     transfers.before_delete(db, [tx for tx in booked if tx.manual_data is None])
     for tx in booked:
@@ -469,14 +582,19 @@ def revert(db: Session, principal: Principal, import_id: uuid.UUID, version: int
         tx.booking_date = date.fromisoformat(original["booking_date"])
         tx.amount = Decimal(original["amount"])
         tx.counterparty_name, tx.purpose = original["counterparty_name"], original["purpose"]
-        tx.source, tx.import_id, tx.manual_data = "manual", None, None
+        tx.source, tx.import_id, tx.manual_data, tx.corrected = "manual", None, None, None
         restored += 1
     imp.status, imp.applied_at, imp.applied_by = "preview", None, None
     db.flush()
     data = files.load(imp.id)
+    before = _rows(db, imp)
+    for row in before:
+        db.expunge(row)
     _analyze(db, imp, account, _parse(_kind(imp, data), data, account.iban, imp.mapping))
+    _keep_corrections(db, imp, account, before)
     _record(db, principal, "reverted", imp, removed=removed, restored=restored)
     db.commit()
+    files.remove_receipts(receipts)
 
 
 def discard(db: Session, principal: Principal, import_id: uuid.UUID, version: int) -> None:
@@ -528,6 +646,24 @@ def _balance(
     )
 
 
+def _file_adds_up(imp: StatementImport, rows: list[StatementImportRow]) -> bool:
+    """Ergeben Anfangssaldo und Umsätze den Endsaldo der Datei? Berichtigte Beträge zählen mit ihrem neuen Wert."""
+    statements = imp.summary.get("statements", [])
+    change = ZERO
+    for r in rows:
+        if r.original:
+            read = {**r.values, **r.original["values"]}["amount"]
+            # Unlesbare Zeilen fehlen in der Summe der Datei ganz
+            change += Decimal(r.values["amount"]) - (Decimal(read) if read and not r.original["errors"] else ZERO)
+    if not change:
+        return all(s["balance_ok"] is not False for s in statements)
+    known = [s for s in statements if s["balance_ok"] is not None]
+    if len(known) < len(statements):
+        return True
+    moved = sum((Decimal(s["closing_balance"]) - Decimal(s["opening_balance"]) for s in known), ZERO)
+    return moved == sum((Decimal(s["entry_sum"]) for s in known), ZERO) + change
+
+
 def _problems(db: Session, imp: StatementImport, account: Account, rows: list[StatementImportRow]) -> list[str]:
     """Punkte, die vor der Übernahme ausdrücklich zu bestätigen sind (B-I-21, AT-07)."""
     out = []
@@ -537,7 +673,7 @@ def _problems(db: Session, imp: StatementImport, account: Account, rows: list[St
             if broken == 1
             else f"{broken} Zeilen sind nicht lesbar und werden nicht übernommen."
         )
-    if any(s["balance_ok"] is False for s in imp.summary.get("statements", [])):
+    if not _file_adds_up(imp, rows):
         out.append("In der Datei ergeben Anfangssaldo und Umsätze nicht den Endsaldo.")
     check = _balance(db, imp, account, rows)
     if check and not check.ok:
@@ -586,6 +722,13 @@ def list_imports(db: Session, principal: Principal, account_id: uuid.UUID | None
     return [ImportOut(**_out(i, *accounts[i.account_id], counts.get(i.id, 0))) for i in imports]
 
 
+def open_previews(db: Session, principal: Principal) -> int:
+    """Vorschauen, die noch zu übernehmen oder zu verwerfen sind."""
+    ids = transfers.account_ids(db, principal, "edit", active=True)
+    stmt = select(func.count()).where(StatementImport.account_id.in_(ids), StatementImport.status == "preview")
+    return db.scalar(stmt) or 0
+
+
 def detail(db: Session, principal: Principal, import_id: uuid.UUID) -> ImportDetail:
     db.expire_all()
     imp, account, level = get_import(db, principal, import_id)
@@ -615,6 +758,8 @@ def detail(db: Session, principal: Principal, import_id: uuid.UUID) -> ImportDet
             )
         )
     )
+    receipts = select(Receipt.transaction_id).join(Transaction, Transaction.id == Receipt.transaction_id)
+    with_receipt = set(db.scalars(receipts.where(Transaction.import_id == imp.id)))
     s = imp.summary
     chosen_days = [r.values["booking_date"] for r in rows if r.decision != "skip"]
     if before := sum(date.fromisoformat(d) <= account.opening_date for d in chosen_days):
@@ -644,7 +789,9 @@ def detail(db: Session, principal: Principal, import_id: uuid.UUID) -> ImportDet
             "removed": sum(t.manual_data is None for t in booked),
             "restored": sum(t.manual_data is not None for t in booked),
             "with_own_data": sum(
-                t.manual_data is None and bool(t.note or t.display_name or t.id in assigned) for t in booked
+                t.manual_data is None
+                and bool(t.note or t.display_name or t.tags or t.id in assigned or t.id in with_receipt)
+                for t in booked
             ),
         }
         if imp.status == "applied"
@@ -657,6 +804,7 @@ def detail(db: Session, principal: Principal, import_id: uuid.UUID) -> ImportDet
                 messages=r.messages,
                 decision=cast(Decision, r.decision),
                 match=matches.get(r.match_id) if r.match_id else None,
+                original=r.original["values"] if r.original else None,
                 **{k: r.values.get(k) for k in ("booking_date", "value_date", "amount", "counterparty_name", "purpose",
                                                 "booking_text", "original_amount")},
             )

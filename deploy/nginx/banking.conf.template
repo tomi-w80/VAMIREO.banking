@@ -34,8 +34,8 @@ server {
         proxy_pass http://${BANKING_BACKEND};
         include /etc/nginx/snippets/proxy_params.inc;
     }
-    # Kontoauszüge: bis 10 MB je Datei, dazu Platz für den Rahmen des Formulars (B-I-02)
-    location = /api/internal/v1/imports {
+    # Kontoauszüge und Belege: bis 10 MB je Datei, dazu Platz für den Rahmen des Formulars (B-I-02, B-C-10)
+    location ~ ^/api/internal/v1/(imports|transactions/[0-9a-f-]+/receipts)$ {
         client_max_body_size 11m;
         limit_req zone=banking_api burst=60 nodelay;
         proxy_pass http://${BANKING_BACKEND};

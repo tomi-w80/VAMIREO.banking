@@ -1,4 +1,7 @@
-"""Buchungen: Liste, manuelle Erfassung, eigene Angaben und Zuordnung (B-I-30, B-I-32, B-UI-04, B-C-01, B-C-04)."""
+"""Buchungen: Liste, manuelle Erfassung, eigene Angaben und Zuordnung (B-I-30, B-I-32, B-UI-04, B-C-01, B-C-04).
+
+Schlagwörter siehe ``tags``, Belege ``receipts``, Sammelbuchungen ``collective``.
+"""
 
 import re
 import uuid
@@ -15,7 +18,7 @@ from app.authz.accounts import account_or_404, visible_accounts
 from app.authz.principal import Principal
 from app.core.errors import bad_request, conflict, not_found
 from app.core.ids import uuid7
-from app.models import Account, Category, Transaction, TransactionPart, Transfer
+from app.models import Account, Category, Receipt, Transaction, TransactionPart, Transfer
 from app.schemas.transactions import (
     CategorizeOut,
     OwnData,
@@ -27,7 +30,7 @@ from app.schemas.transactions import (
     TransactionOut,
     TransactionPage,
 )
-from app.services import audit, categories, rules, transfers
+from app.services import audit, categories, files, rules, tags, transfers
 
 ZERO = Decimal("0.00")
 
@@ -43,6 +46,7 @@ def _search(term: str) -> ColumnElement[bool]:
         Transaction.purpose,
         Transaction.booking_text,
         Transaction.note,
+        func.array_to_string(Transaction.tags, " "),
     )
     conditions: list[ColumnElement[bool]] = [c.ilike(_like(term), escape="\\") for c in columns]
     compact = "".join(term.split())
@@ -71,6 +75,8 @@ class Filter:
     pending: bool | None = None
     amount_min: Decimal | None = None
     amount_max: Decimal | None = None
+    tag: str | None = None
+    receipt: bool | None = None
 
 
 def _conditions(
@@ -95,6 +101,11 @@ def _conditions(
         where.append(func.abs(Transaction.amount) >= amount_min)
     if amount_max is not None:
         where.append(func.abs(Transaction.amount) <= amount_max)
+    if f.tag:
+        where.append(Transaction.tags.contains([f.tag]))
+    if f.receipt is not None:
+        has = exists().where(Receipt.transaction_id == Transaction.id)
+        where.append(has if f.receipt else ~has)
     # Bedingungen an den Teilbetrag: Summen zählen nur die Teilbeträge, auf die sie zutreffen
     parts = part_conditions(f, visible, ids)
     if f.direction:
@@ -110,7 +121,8 @@ def select_all(db: Session, principal: Principal, f: Filter) -> Iterator[list[Tr
     last: tuple[date, uuid.UUID] | None = None
     while True:
         page = where if last is None else [*where, tuple_(Transaction.booking_date, Transaction.id) < last]
-        stmt = select(Transaction).where(*page).options(selectinload(Transaction.parts))
+        related = (selectinload(Transaction.parts), selectinload(Transaction.receipts))
+        stmt = select(Transaction).where(*page).options(*related)
         block = list(db.scalars(stmt.order_by(Transaction.booking_date.desc(), Transaction.id.desc()).limit(500)))
         if not block:
             return
@@ -141,7 +153,7 @@ def list_transactions(db: Session, principal: Principal, f: Filter, offset: int,
     items = db.scalars(
         select(Transaction)
         .where(*where)
-        .options(selectinload(Transaction.parts))
+        .options(selectinload(Transaction.parts), selectinload(Transaction.receipts))
         .order_by(Transaction.booking_date.desc(), Transaction.id.desc())
         .offset(offset)
         .limit(limit)
@@ -281,9 +293,7 @@ def require_active(account: Account) -> None:
         raise bad_request("Das Konto ist archiviert. Stellen Sie es wieder her, um Buchungen zu ändern.")
 
 
-def _writable(
-    db: Session, principal: Principal, transaction_id: uuid.UUID, version: int
-) -> tuple[Transaction, Account]:
+def writable(db: Session, principal: Principal, transaction_id: uuid.UUID, version: int) -> tuple[Transaction, Account]:
     tx, account = get_transaction(db, principal, transaction_id, "edit")
     require_active(account)
     if tx.version != version:
@@ -291,7 +301,7 @@ def _writable(
     return tx, account
 
 
-def _audit(db: Session, principal: Principal, action: str, tx: Transaction, **details: object) -> None:
+def record(db: Session, principal: Principal, action: str, tx: Transaction, **details: object) -> None:
     # Weder Betrag noch Text: Das Protokoll liest auch die Systemadministration (TA-A04)
     audit.record(
         db,
@@ -304,12 +314,20 @@ def _audit(db: Session, principal: Principal, action: str, tx: Transaction, **de
 
 
 def create(db: Session, principal: Principal, data: TransactionCreate) -> TransactionOut:
+    tx = add(db, principal, data)
+    db.commit()
+    return one_out(db, principal, tx)
+
+
+def add(db: Session, principal: Principal, data: TransactionCreate) -> Transaction:
+    """Buchung anlegen; der Aufrufer schreibt fest."""
     account, _ = account_or_404(db, principal, data.account_id, "edit")
     require_active(account)
     categories.assignable(db, data.category_id)
     values = data.model_dump(exclude={"category_id", "transfer"})
+    values["tags"] = tags.known_spelling(db, principal, data.tags)
     tx = Transaction(id=uuid7(), **values, source="manual", created_by=principal.user.id)
-    _set_category(tx.parts[0], data.category_id)
+    set_category(tx.parts[0], data.category_id)
     db.add(tx)
     db.flush()
     if data.transfer:
@@ -317,9 +335,8 @@ def create(db: Session, principal: Principal, data: TransactionCreate) -> Transa
         transfers.connect(db, principal, tx, tx.parts[0], data.transfer.account_id, data.transfer.create)
     else:
         rules.assign_new(db, [tx])
-    _audit(db, principal, "created", tx)
-    db.commit()
-    return one_out(db, principal, tx)
+    record(db, principal, "created", tx)
+    return tx
 
 
 def _save(
@@ -330,7 +347,7 @@ def _save(
         setattr(tx, k, values[k])
     if changed:
         db.flush()
-        _audit(db, principal, "updated", tx, changed=sorted(changed))
+        record(db, principal, "updated", tx, changed=sorted(changed))
         db.commit()
     return one_out(db, principal, tx)
 
@@ -338,7 +355,7 @@ def _save(
 def update_manual(
     db: Session, principal: Principal, transaction_id: uuid.UUID, version: int, data: TransactionIn
 ) -> TransactionOut:
-    tx, _ = _writable(db, principal, transaction_id, version)
+    tx, _ = writable(db, principal, transaction_id, version)
     if tx.source != "manual":
         raise bad_request("Angaben der Bank sind unveränderlich. Name und Notiz können Sie ergänzen.")
     moved = (data.amount, data.booking_date) != (tx.amount, tx.booking_date)
@@ -356,32 +373,36 @@ def update_manual(
         tx.amount, tx.booking_date = data.amount, data.booking_date
         transfers.match(db, [tx])
         transfers.touch(tx)
-    return _save(db, principal, tx, data.model_dump(), ["amount", "booking_date"] if moved else ())
+    values = data.model_dump() | {"tags": tags.known_spelling(db, principal, data.tags)}
+    return _save(db, principal, tx, values, ["amount", "booking_date"] if moved else ())
 
 
 def update_own(
     db: Session, principal: Principal, transaction_id: uuid.UUID, version: int, data: OwnData
 ) -> TransactionOut:
-    tx, _ = _writable(db, principal, transaction_id, version)
-    return _save(db, principal, tx, {"display_name": data.display_name, "note": data.note})
+    tx, _ = writable(db, principal, transaction_id, version)
+    own = data.model_dump() | {"tags": tags.known_spelling(db, principal, data.tags)}
+    return _save(db, principal, tx, own)
 
 
 def delete(db: Session, principal: Principal, transaction_id: uuid.UUID, version: int) -> None:
-    tx, _ = _writable(db, principal, transaction_id, version)
+    tx, _ = writable(db, principal, transaction_id, version)
     if tx.source != "manual":
         if tx.source == "bank":
             raise bad_request("Umsätze aus dem Bankabruf lassen sich nicht löschen. Sie stehen so bei der Bank.")
         raise bad_request("Importierte Buchungen lassen sich nur mit dem ganzen Import zurücknehmen.")
-    _audit(db, principal, "deleted", tx)
+    record(db, principal, "deleted", tx)
+    receipts = files.receipt_ids(db, Transaction.id == tx.id)
     transfers.before_delete(db, [tx])
     db.delete(tx)
     db.commit()
+    files.remove_receipts(receipts)
 
 
 # ------------------------------------------------------------------------------------------------- Zuordnung
 
 
-def _set_category(part: TransactionPart, category_id: uuid.UUID | None) -> None:
+def set_category(part: TransactionPart, category_id: uuid.UUID | None) -> None:
     """Kategorie von Hand setzen (B-C-06). Ohne Kategorie ist der Teilbetrag wieder offen für Regeln."""
     if part.category_id != category_id or part.category_source == "rule":
         part.category_id, part.rule_id = category_id, None
@@ -397,7 +418,7 @@ def set_parts(
 ) -> TransactionOut:
     """Kategorie, Aufteilung und Umbuchungen einer Buchung festlegen (B-C-01, B-C-04, B-U-08)."""
     transfers.lock(db)
-    tx, _ = _writable(db, principal, transaction_id, version)
+    tx, _ = writable(db, principal, transaction_id, version)
     if difference := tx.amount - sum((p.amount for p in wanted), ZERO):
         raise bad_request(
             f"Die Teilbeträge ergeben nicht den Betrag der Buchung. Differenz: {_euro(difference)}.",
@@ -421,7 +442,7 @@ def set_parts(
         categories.assignable(db, data.category_id, part.category_id)
         # Eine unverändert übernommene Zuordnung durch eine Regel bleibt als solche erkennbar
         if data.category_id != part.category_id:
-            _set_category(part, data.category_id)
+            set_category(part, data.category_id)
         if old and data.amount != old.amount:
             transfers.release(db, tx, old, reject=False)
         part.position, part.amount, part.note = position, data.amount, data.note
@@ -432,7 +453,7 @@ def set_parts(
     transfers.touch(tx)
     db.flush()
     transfers.match(db, [tx])
-    _audit(db, principal, "assigned", tx, parts=len(wanted))
+    record(db, principal, "assigned", tx, parts=len(wanted))
     db.commit()
     db.refresh(tx, ["parts"])
     return one_out(db, principal, tx)
@@ -466,9 +487,9 @@ def categorize(db: Session, principal: Principal, ids: list[uuid.UUID], category
         if len(tx.parts) != 1:
             skipped += 1
             continue
-        _set_category(tx.parts[0], category_id)
+        set_category(tx.parts[0], category_id)
         transfers.touch(tx)
         changed += 1
-        _audit(db, principal, "assigned", tx, parts=1)
+        record(db, principal, "assigned", tx, parts=1)
     db.commit()
     return CategorizeOut(changed=changed, skipped=skipped)

@@ -29,7 +29,7 @@ from app.schemas.assignment import (
     TransferOverview,
     WaitingOut,
 )
-from app.services import categories, rules, transfers
+from app.services import booking_templates, categories, imports, rules, transfers
 from app.services import transactions as tx_svc
 
 router = APIRouter(tags=["Zuordnung"])
@@ -211,10 +211,12 @@ def dissolve(
 def tasks(principal: Principal = Depends(_read), db: Session = Depends(get_db)) -> Tasks:
     """Offene Zuordnungen; wer nichts bearbeiten darf, hat keine Aufgaben."""
     if not principal.holds("accounts.write") or not transfers.account_ids(db, principal, "edit", active=True):
-        return Tasks(unassigned=0, proposals=0, waiting=0)
+        return Tasks(unassigned=0, proposals=0, waiting=0, templates=0, imports=0)
     page = tx_svc.list_transactions(db, principal, tx_svc.Filter(category="none"), 0, 1)
     return Tasks(
         unassigned=page.total,
         proposals=len(transfers.proposals(db, principal)),
         waiting=len(transfers.waiting(db, principal)),
+        templates=booking_templates.due(db, principal),
+        imports=imports.open_previews(db, principal),
     )

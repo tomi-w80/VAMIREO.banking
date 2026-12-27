@@ -213,7 +213,7 @@ def test_transaction_export_has_one_line_per_part_and_no_formulas(mum, giro):  #
     head, *lines = res.content.decode("utf-8-sig").splitlines()
     assert head.startswith("Buchungstag;Wertstellung;Konto;Name;Gegenseite") and len(lines) == 2
     assert '"\'=HYPERLINK(""x"")"' in lines[0] and '"Einkauf; groß"' in lines[0]
-    assert "-20,00;Lebensmittel;Supermarkt;;Käse;gebucht" in lines[0] and "-10,00;;;;;gebucht" in lines[1]
+    assert "-20,00;Lebensmittel;Supermarkt;;Käse;;gebucht" in lines[0] and "-10,00;;;;;;gebucht" in lines[1]
 
 
 def test_large_export_is_complete(mum, giro, db):  # noqa: F811
@@ -437,5 +437,6 @@ def test_preferences_offer_only_what_can_happen(family):  # noqa: F811
         n: [p["type"] for p in ok(family[n].client.get(f"{API}/notifications/preferences"))] for n in family
     }  # fmt: skip
     assert "bank_failed" in types["mutter"] and "large_debit" in types["mutter"]
-    assert types["kind"] == ["balance_low", "large_debit", "budget_exceeded", "statement_overdue"]
+    assert types["kind"] == ["balance_low", "large_debit", "budget_exceeded", "statement_overdue",
+                             "import_review", "import_failed", "template_due", "template_failed"]  # fmt: skip
     assert types["technik"] == []
