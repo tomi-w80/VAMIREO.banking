@@ -36,6 +36,8 @@
   längeres Original; Unlesbares fällt in der Vorschau auf.
 - **Übernahme aus WISO Mein Geld (B-M-01, OE-10):** nur auf Wunsch. Umsätze lassen sich schon jetzt je Konto als CSV importieren.
 - **Verträge mit Kündigungsfrist (B-A-08, KANN):** ohne festen Termin.
+- **Diagramme auf schmalen Bildschirmen:** Die letzte Monatsbeschriftung kann leicht angeschnitten sein; die Tabelle darunter
+  ist vollständig.
 - **Bildschirmfotos im Handbuch (TA-H08, SOLL):** ohne festen Termin.
 - **Prüfung mit Vorleseprogramm (TA-G08):** ausstehend; automatisch geprüft sind alle Seiten.
 
