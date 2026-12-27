@@ -3,7 +3,7 @@
 Selbst gehostete Finanzverwaltung für Haushalt und Familie. Eigenständige Anwendung der VAMIREO-Familie, Betrieb mit
 Docker Compose auf dem eigenen Server.
 
-> **Status:** Version 0.6.0, **nicht produktionsbereit**. Konten mit Freigaben je Person, Buchungen, der Import von
+> **Status:** Version 0.9.0, **nicht produktionsbereit**. Konten mit Freigaben je Person, Buchungen, der Import von
 > Kontoauszügen (CSV, Excel, CAMT, MT940, PDF der easybank-Kreditkarte), Kategorien, Regeln, Umbuchungen,
 > Belege, Auswertungen, Budgets, ein vollständiger Export und der Bankabruf per FinTS sind umgesetzt. Der Abruf ist bisher nur mit Simulationen geprüft, nicht an echten Banken.
 
@@ -33,6 +33,7 @@ Die Anmeldung braucht HTTPS oder `localhost`; Einzelheiten in der [Installations
 | [Installation](docs/INSTALLATION.md) | Einrichtung, Sicherung, Update |
 | [Architektur](docs/ARCHITEKTUR.md), [Datenmodell](docs/DATENMODELL.md), [Rollen und Rechte](docs/ROLLEN_RECHTE.md) | Technik |
 | [Anforderungsmatrix](docs/ANFORDERUNGSMATRIX.md), [Testplan](docs/TESTPLAN.md), [Testreport](docs/TESTREPORT.md) | Nachweise |
+| [Probebetrieb](docs/PROBEBETRIEB.md) | Checkliste vor der Freigabe von 1.0 |
 | [Datenschutz](docs/DATENSCHUTZ.md), [ADRs](docs/adr/) | Schutz und Entscheidungen |
 | [VAMIREO-Systemvorgabe](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md) | Verbindliche technische Vorgabe |
 

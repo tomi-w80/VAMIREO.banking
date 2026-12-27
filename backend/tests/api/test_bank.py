@@ -3,8 +3,10 @@
 Die Bank ist nachgestellt (``FakeBank``) oder die eingebaute Simulation. Alle Angaben sind frei erfunden.
 """
 
+import io
 import json
 import uuid
+import zipfile
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -554,6 +556,59 @@ def test_schedule_stops_at_approval_until_own_fetch(mum, scheduled, bank, starte
     assert not reload(mum, scheduled)["approval_needed"]
     bank.approval = False
     assert run_schedule(db, started, AT + timedelta(days=2)) == "done"
+
+
+def test_foreign_connections_show_no_settings(family, mum, scheduled):  # noqa: F811
+    dad = family["vater"]
+    seen = ok(dad.client.get(f"{API}/bank/connections"))
+    assert [(c["name"], c["schedule"]) for c in seen] == [("Harzer Volksbank", [])]
+    for person, count in ((mum, 1), (dad, 0)):
+        zf = zipfile.ZipFile(io.BytesIO(person.client.post(f"{API}/household/export").content))
+        assert len(json.loads(zf.read("daten/bank_connections.json"))) == count
+        assert all(a["account_id"] for a in json.loads(zf.read("daten/connection_accounts.json"))) or person is mum
+
+
+def test_changed_bank_address_during_a_run_keeps_the_pin_deleted(
+    family, mum, linked, bank, started, answers, monkeypatch,  # noqa: F811
+):  # fmt: skip
+    """Die Adresse ändert sich zwischen Start und Anmeldung: Die PIN wird nicht wieder gespeichert (B-F-09)."""
+    technik = family["technik"].client
+    answers["save"] = True
+    opened = bank.open
+
+    def slow(kind, credentials, dialogue):
+        row = next(b for b in ok(technik.get(f"{API}/admin/banking/banks")) if b["name"] == "Harzer Volksbank")
+        body = {k: row[k] for k in ("name", "blz", "bic", "is_active", "version", "login_label")}
+        ok(technik.put(f"{API}/admin/banking/banks/{row['id']}", json=body | {"url": "https://neu.example.org/fints"}))
+        return opened(kind, credentials, dialogue)
+
+    monkeypatch.setattr(bank_sync, "open_session", slow)
+    sync(mum, linked, started, "failed")
+    c = reload(mum, linked)
+    assert c["status"] == "halted" and not c["pin_saved"]
+
+
+def test_restore_stops_what_would_continue_by_itself(mum, scheduled, bank, started, db, capsys):
+    """Nach einer Wiederherstellung ist der Stand veraltet: keine alte PIN senden, keine alte Sitzung, keine Mail."""
+    from app.cli import main
+    from app.models import EmailMessage, SyncRun, UserSession
+
+    open_run = db.scalar(select(SyncRun).limit(1))
+    open_run.status, open_run.finished_at = "queued", None
+    mail = {"to_address": "a@example.invalid", "subject": "x", "body_text": "x", "message_id_header": "<x>"}
+    db.add(EmailMessage(idempotency_key="k", audience="intern", next_attempt_at=TODAY, **mail))
+    db.commit()
+    assert main(["after-restore"]) == 0
+    db.expire_all()
+    out = capsys.readouterr().out
+    assert "1 wartende E-Mails" in out and "nächsten eigenen Abruf: 1" in out
+    assert db.scalars(select(UserSession.id).where(UserSession.state == "active")).first() is None
+    assert db.scalar(select(EmailMessage.status)) == "abgebrochen"
+    assert db.get_one(SyncRun, open_run.id).status == "failed"
+    assert run_schedule(db, started) is None  # Zeitplan ruht, die PIN bleibt gespeichert
+    connection = db.execute(text("SELECT approval_needed, pin_enc IS NOT NULL FROM bank_connections")).one()
+    assert tuple(connection) == (True, True)
+    assert mum.client.get(f"{API}/accounts").status_code == 401
 
 
 def test_failed_schedule_notifies_and_mails_on_request(mum, scheduled, bank, started, db):

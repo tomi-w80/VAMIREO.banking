@@ -19,7 +19,8 @@ RUN apk upgrade --no-cache
 RUN rm -f /etc/nginx/conf.d/default.conf
 COPY deploy/nginx/banking.conf.template /etc/nginx/templates/banking.conf.template
 RUN mkdir -p /etc/nginx/snippets
-COPY deploy/nginx/proxy_params.inc /etc/nginx/snippets/proxy_params.inc
+COPY deploy/nginx/proxy_params.inc deploy/nginx/security_headers.inc /etc/nginx/snippets/
+COPY --chmod=755 deploy/nginx/16-gateway.envsh /docker-entrypoint.d/16-gateway.envsh
 COPY --from=build /src/frontend/dist /usr/share/nginx/html/app
 ENV BANKING_TRUSTED_PROXIES=127.0.0.1/32 \
     BANKING_BACKEND=backend:8000 \

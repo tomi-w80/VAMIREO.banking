@@ -186,7 +186,7 @@ function SmtpForm({ s }: { s: Smtp }) {
               autoComplete="new-password"
               hint={
                 s.password_set
-                  ? "Ein Passwort ist gespeichert. Leer lassen, um es beizubehalten."
+                  ? "Ein Passwort ist gespeichert. Leer lassen, um es beizubehalten; bei einem neuen Server neu eingeben."
                   : "Kein Passwort gespeichert."
               }
             />

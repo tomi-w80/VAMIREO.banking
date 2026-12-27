@@ -72,7 +72,7 @@ export function MailLogPage() {
         ) : page.data?.items.length === 0 ? (
           <p className="muted">Keine Nachrichten.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Versandprotokoll als Tabelle">
             <table>
               <thead>
                 <tr>

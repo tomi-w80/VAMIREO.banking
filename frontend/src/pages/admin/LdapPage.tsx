@@ -168,10 +168,11 @@ function LdapForm({ cfg }: { cfg: LdapConfig }) {
           autoComplete="new-password"
           value={bindPassword}
           onChange={(e) => setBindPassword(e.target.value)}
+          error={err("bind_password")}
           disabled={clearPassword}
           hint={
             f.bind_password_set
-              ? "Ein Passwort ist hinterlegt. Leer lassen, um es beizubehalten."
+              ? "Ein Passwort ist hinterlegt. Leer lassen, um es beizubehalten; bei einem neuen Server neu eingeben."
               : "Kein Passwort hinterlegt."
           }
         />

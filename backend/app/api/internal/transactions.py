@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.api.download import attachment
+from app.api.download import attachment, download_stream
 from app.authn.deps import require_object_permission
 from app.authz.principal import Principal
 from app.core.errors import bad_request
@@ -113,7 +113,7 @@ def export(
     db: Session = Depends(get_db),
 ) -> Response:
     """Gefundene Umsätze als CSV, je Teilbetrag eine Zeile (B-A-05)."""
-    return attachment(exports.transactions_csv(db, principal, wanted), "Umsaetze.csv", "text/csv; charset=utf-8")
+    return download_stream(exports.transactions_csv(db, principal, wanted), "Umsaetze.csv", "text/csv; charset=utf-8")
 
 
 @router.get("/accounts/{account_id}/suggestions", response_model=list[Suggestion])

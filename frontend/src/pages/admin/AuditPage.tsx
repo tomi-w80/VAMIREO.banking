@@ -146,7 +146,7 @@ export function AuditPage() {
         {page.isLoading ? (
           <Loading />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Audit-Protokoll als Tabelle">
             <table>
               <thead>
                 <tr>

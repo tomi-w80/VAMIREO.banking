@@ -2,11 +2,11 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.6.0 |
+| Version | 0.9.0 |
 | Stand | 27.12.2026 |
 | Zielgruppe | alle Personen des Haushalts |
 
-> **Stand 0.6.0:** Sie können Konten führen und freigeben, bei der Bank abrufen, von Hand buchen, Kontoauszüge
+> **Stand 0.9.0:** Sie können Konten führen und freigeben, bei der Bank abrufen, von Hand buchen, Kontoauszüge
 > importieren, Buchungen zuordnen, Belege ablegen und auswerten. Der Bankabruf ist bisher nur mit einer Simulation geprüft. Die Anwendung ist **nicht
 > produktionsbereit**.
 
@@ -414,7 +414,11 @@ E-Mail kommt. Die E-Mail nennt weder Konto noch Betrag. Die Anwendung prüft all
 ## 9. Oberfläche und Einstellungen
 
 - **Links** steht die Navigation, auf dem Smartphone hinter der Schaltfläche oben links. Der Reiter **sys** erscheint nur
-  mit Verwaltungsrechten. Unten können Links zu anderen VAMIREO-Anwendungen stehen.
+  mit Verwaltungsrechten. Unten können Links zu anderen VAMIREO-Anwendungen stehen. Am Computer verkleinert
+  **„Navigation einklappen“** sie auf eine schmale Leiste mit Symbolen; ein Klick auf ein Symbol mit mehreren Seiten klappt
+  sie wieder aus.
+- **Fragezeichen:** öffnet den Abschnitt dieses Handbuchs zur aktuellen Seite. Auf dem Smartphone steht es im Profilmenü
+  als „Hilfe zu dieser Seite“.
 - **Glocke:** Benachrichtigungen, etwa wenn ein Kontoauszug zu prüfen oder eine Buchung fällig ist, die Bank eine Freigabe verlangt, ein automatischer Abruf scheitert, ein neues
   Konto gemeldet wird oder ein Saldo abweicht. Eltern erfahren hier auch, wenn eine weitere Person Zugriff auf alle Konten
   erhält. Gelesene Einträge werden nach 90 Tagen gelöscht (Standardwert).
@@ -437,7 +441,7 @@ eingerichtet und Ihre Adresse hinterlegt ist.
 | iPhone und iPad (Safari) | Teilen-Symbol → **„Zum Home-Bildschirm“**. |
 
 Die App braucht eine Verbindung zum Server. Kontodaten werden nicht auf dem Gerät gespeichert. Die Installation wurde
-noch nicht auf allen Geräten geprüft.
+noch nicht auf echten Geräten geprüft; eine Checkliste steht in `docs/PROBEBETRIEB.md`.
 
 ## 12. Sicherheit
 

@@ -10,7 +10,10 @@ from app.core.config import get_settings
 @lru_cache
 def get_engine() -> Engine:
     s = get_settings()
-    return create_engine(s.app_database_url, pool_size=s.db_pool_size, pool_pre_ping=True, future=True)
+    # Fehlertexte ohne Werte: Sie enthielten sonst Namen, IBANs und Beträge (TA-X05)
+    return create_engine(
+        s.app_database_url, pool_size=s.db_pool_size, pool_pre_ping=True, future=True, hide_parameters=True
+    )
 
 
 @lru_cache

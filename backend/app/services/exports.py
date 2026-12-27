@@ -3,20 +3,22 @@
 Die Daten kommen aus den Diensten der Oberfläche und enthalten deshalb nur, was die Person sehen darf.
 """
 
+import codecs
 import csv
 import io
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from itertools import chain
 from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.authz.principal import Principal
-from app.models import Category
+from app.models import Category, Transaction
 from app.schemas.reports import BudgetList, Cashflow, CategoryReport, CategorySum, Report, ReportAccount, Wealth
 from app.services import transactions, transfers
 
@@ -82,12 +84,12 @@ def _csv_cell(value: Cell) -> str:
 
 
 def _csv(rows: Iterable[Sequence[Cell]]) -> bytes:
-    """Semikolon, Komma als Dezimalzeichen und BOM: So öffnen deutsche Tabellenprogramme die Datei richtig."""
+    """Semikolon und Komma als Dezimalzeichen: So öffnen deutsche Tabellenprogramme die Datei richtig."""
     out = io.StringIO()
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
     for row in rows:
         writer.writerow([_csv_cell(c) for c in row])
-    return out.getvalue().encode("utf-8-sig")
+    return out.getvalue().encode()
 
 
 def to_csv(doc: Document) -> bytes:
@@ -96,11 +98,21 @@ def to_csv(doc: Document) -> bytes:
         rows += [t.columns, *t.rows, []]
     rows += [[doc.title, doc.period], ["Konten", ", ".join(a.name for a in doc.accounts)]]
     rows += [[n] for n in doc.notes]
-    return _csv(rows)
+    return codecs.BOM_UTF8 + _csv(rows)
 
 
-def transactions_csv(db: Session, principal: Principal, wanted: transactions.Filter) -> bytes:
-    """Je Teilbetrag eine Zeile, damit die Summe der Beträge auch bei aufgeteilten Buchungen stimmt."""
+def transactions_csv(db: Session, principal: Principal, wanted: transactions.Filter) -> Iterator[bytes]:
+    """Je Teilbetrag eine Zeile, damit die Summe der Beträge auch bei aufgeteilten Buchungen stimmt.
+
+    Blockweise: Bei großen Beständen dauert der Abruf länger, als der Proxy auf eine Antwort wartet (B-X-07).
+    Der erste Block entsteht sofort, damit ein unzulässiger Filter noch vor Beginn der Antwort abgelehnt wird.
+    """
+    blocks = transactions.select_all(db, principal, wanted)
+    first = next(blocks, [])
+    return _transaction_rows(db, principal, chain([first], blocks))
+
+
+def _transaction_rows(db: Session, principal: Principal, blocks: Iterable[list[Transaction]]) -> Iterator[bytes]:
     names = {a.id: a.name for a in transfers.accounts(db, principal)}
     categories = {c.id: c for c in db.scalars(select(Category))}
 
@@ -110,6 +122,7 @@ def transactions_csv(db: Session, principal: Principal, wanted: transactions.Fil
             return None, None
         return (categories[c.parent_id].name, c.name) if c.parent_id else (c.name, None)
 
+    yield codecs.BOM_UTF8
     rows: list[Sequence[Cell]] = [
         [
             "Buchungstag", "Wertstellung", "Konto", "Name", "Gegenseite", "IBAN der Gegenseite", "Verwendungszweck",
@@ -117,7 +130,7 @@ def transactions_csv(db: Session, principal: Principal, wanted: transactions.Fil
             "Schlagwörter", "Status",
         ]
     ]  # fmt: skip
-    for block in transactions.select_all(db, principal, wanted):
+    for block in blocks:
         for t in transactions.to_out(db, principal, block):
             for p in t.parts:
                 notes = " · ".join(n for n in (t.note, p.note) if n)
@@ -129,7 +142,9 @@ def transactions_csv(db: Session, principal: Principal, wanted: transactions.Fil
                         "vorgemerkt" if t.pending else "gebucht",
                     ]
                 )  # fmt: skip
-    return _csv(rows)
+        yield _csv(rows)
+        rows = []
+    yield _csv(rows)
 
 
 # ------------------------------------------------------------------------------------------------- Auswertungen

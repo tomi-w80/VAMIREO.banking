@@ -570,7 +570,9 @@ def revert(db: Session, principal: Principal, import_id: uuid.UUID, version: int
     booked = list(db.scalars(select(Transaction).where(Transaction.import_id == imp.id)))
     receipts = files.receipt_ids(db, and_(Transaction.import_id == imp.id, Transaction.manual_data.is_(None)))
     # Umbuchungen warten danach wieder auf ihre Gegenbuchung (B-U-03)
-    transfers.before_delete(db, [tx for tx in booked if tx.manual_data is None])
+    transfers.before_delete(
+        db, [tx for tx in booked if tx.manual_data is None], transfers.account_ids(db, principal, "edit")
+    )
     for tx in booked:
         if tx.manual_data is None:
             db.delete(tx)

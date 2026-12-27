@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.6.0 |
+| Stand | 27.12.2026, Version 0.9.0 |
 | Grundlagen | `PFLICHTENHEFT_VAMIREO.banking.md` 0.6; [VAMIREO.sys](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md) 1.3 |
 
 **Status:** „umgesetzt, getestet“ heißt durch einen automatischen Test belegt, „umgesetzt“ nur durchgesehen, „teilweise“ mit
@@ -20,7 +20,7 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-G-04 | Grundausstattung aus der aktuellsten Vorlage übernehmen (TA-Z01). Aus VAMIREO.verein zusätzlich prüfen und … | SOLL | ADR 0002 | Review | umgesetzt |
 | B-G-05 | Arbeit in Phasen mit lauffähigen, getesteten Zwischenständen. Keine Menüpunkte ohne Funktion (TA-G09). | MUSS | `ENTWICKLUNGSPLAN.md`, `nav.ts` ohne Platzhalter | nav.test.ts | umgesetzt |
 | B-G-06 | Ausgehende Verbindungen nur zu den bestätigten FinTS-Adressen der eingerichteten Banken sowie zu selbst … | MUSS | Verbindungen nur zu Adressen der Bankenliste, nur HTTPS auf Port 443, keine Weiterleitungen | test_only_https, test_admin_settings_and_banks; E2E (keine externen Anfragen) | umgesetzt, getestet |
-| B-UI-01 | VAMIREO-Schale mit den Reitern banking und sys, installierbar als App (PWA), hell und dunkel, nutzbar auf PC, … | MUSS | Schale, Marineblau mit Türkis (OE-11 noch zu bestätigen), hell/dunkel, ab 360 px | E2E mit axe; Gerätetests ausstehend | teilweise |
+| B-UI-01 | VAMIREO-Schale mit den Reitern banking und sys, installierbar als App (PWA), hell und dunkel, nutzbar auf PC, … | MUSS | Schale, Marineblau mit Türkis (OE-11 noch zu bestätigen), hell/dunkel, ab 360 px | E2E mit axe auf allen Seiten; echte Geräte: `PROBEBETRIEB.md` Abschnitt 5 | teilweise |
 | B-UI-06 | Produktlogo ist `assets/branding/vamireo-banking-logo-original.png`. Es wird unverändert verwendet; … | MUSS | Original unverändert, Zuschnitt und Symbole per Skript | test_branding_returns_original_logo; E2E | umgesetzt, getestet |
 | B-UI-02 | Navigation, sichtbar je nach Recht: | MUSS | Übersicht, Konten mit Kontenabruf, Zuordnung, Auswertungen, Haushalt, sys → Banking; Importprofile je Konto statt unter sys | nav.test.ts; E2E | umgesetzt, getestet |
 | B-UI-03 | Die Startseite zeigt alle für die Person sichtbaren Konten nach Gruppen mit Saldo und Stand, die Gesamtsumme, … | MUSS | Konten, Gesamtsumme, Aufgaben, Einnahmen und Ausgaben des Monats mit Verweis auf die Umsätze | bank.test.ts, period.test.ts; E2E Eltern, Kind | umgesetzt, getestet |
@@ -121,10 +121,10 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-X-01 | Alle Vorgaben aus VAMIREO.sys gelten, insbesondere interne Netze, TLS, serverseitige Rechteprüfung, … | MUSS | siehe Abschnitt 2 | siehe Abschnitt 2 | teilweise |
 | B-X-02 | Zwei-Faktor-Anmeldung für alle Personen bei jeder Anmeldung, auch für Kinder, nicht abschaltbar und ohne … | MUSS | `services/auth.py`, alle Anmeldearten | test_second_factor_is_mandatory_for_everyone; tests/ldap (Simulation); E2E | umgesetzt, getestet |
 | B-X-03 | Betrieb im Heimnetz oder über VPN empfohlen; ein öffentlicher Zugang über das Internet ist nicht vorgesehen … | MUSS | `INSTALLATION.md` Abschnitt 3.5 | Review | umgesetzt |
-| B-X-04 | Verschlüsselte, geprüfte Sicherung von Datenbank und Dateien. Der Schlüssel wird getrennt gesichert. Nach … | MUSS | `scripts/backup.sh`, `restore.sh`; Buchungen, Dateien und Bankzugänge enthalten; kein nachgeholter Abruf nach mehr als zwei Stunden | CI-Job e2e; test_schedule_runs_once_per_time | umgesetzt, getestet |
+| B-X-04 | Verschlüsselte, geprüfte Sicherung von Datenbank und Dateien. Der Schlüssel wird getrennt gesichert. Nach … | MUSS | `scripts/backup.sh`, `restore.sh`; alle Daten und Dateien enthalten; nach der Wiederherstellung sind Sitzungen beendet, Zeitpläne angehalten und wartende E-Mails verworfen | CI-Job e2e; test_schedule_runs_once_per_time, test_restore_stops_what_would_continue_by_itself | umgesetzt, getestet |
 | B-X-05 | Keine echten Kontoauszüge, IBANs, Kennungen, Produktnummern oder Namen in Repository, Tests, Bildschirmfotos, … | MUSS | `.gitignore`, `CLAUDE.md`, nur fiktive Daten | Review vor dem Commit | umgesetzt |
 | B-X-06 | Echte Bankabrufe nur auf dem Server des Auftraggebers, nach seiner Freigabe und durch ihn selbst. | MUSS | echter Abruf nur mit Produktnummer auf dem Server des Auftraggebers; CI nutzt nur Simulationen | Review | umgesetzt |
-| B-X-07 | 20.000 Umsätze je Konto und 200.000 insgesamt; Umsatzliste und Auswertungen antworten dabei in der Regel … | SOLL | Phase 0.9 | – | offen |
+| B-X-07 | 20.000 Umsätze je Konto und 200.000 insgesamt; Umsatzliste und Auswertungen antworten dabei in der Regel … | SOLL | Abfragen mit Fensterfunktionen und Indizes, fortlaufender CSV-Export | Messung mit 200.000 Umsätzen (`TESTREPORT.md`) | umgesetzt, getestet |
 
 ## 2. Technische Anforderungen (VAMIREO.sys)
 
@@ -139,10 +139,10 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | TA-G05 | Sprache: Oberfläche, Fehlermeldungen und Dokumentation auf Deutsch. | MUSS | Oberfläche/Doku Deutsch, Code Englisch | Review | umgesetzt |
 | TA-G06 | Zeit: Zeitpunkte in UTC speichern; fachlich in Europe/Berlin rechnen und anzeigen. | MUSS | app/core/time.py | tests/unit/test_core.py::test_berlin_time_dst | umgesetzt, getestet |
 | TA-G07 | Datenschutz durch Technik: Datensparsamkeit, Rechteprüfung auf dem Server, keine personenbezogenen Daten in technischen Logs, … | MUSS | Rechteprüfung serverseitig, JSON-Logs ohne Personendaten; Datenschutzkonzept Entwurf | test_policy_coverage; DATENSCHUTZ.md (Entwurf) | teilweise |
-| TA-G08 | Barrierefreiheit: WCAG 2.2 Stufe AA für alle Seiten, im hellen und dunklen Modus. | MUSS | axe-Prüfung der vorhandenen Seiten hell/dunkel | E2E mit axe (5 Seiten); manuelle Prüfung ausstehend | teilweise |
+| TA-G08 | Barrierefreiheit: WCAG 2.2 Stufe AA für alle Seiten, im hellen und dunklen Modus. | MUSS | alle Seiten hell und dunkel, Tastaturbedienung | E2E mit axe auf allen Seiten am Smartphone, hell und dunkel; Prüfung mit Vorleseprogramm ausstehend | teilweise |
 | TA-G09 | Keine Platzhalter als fertig: Nicht umgesetzte Funktionen sind in der Oberfläche nicht sichtbar. | MUSS | keine Menüpunkte/Rechte für nicht umgesetzte Fachfunktionen | nav.test.ts (TA-N06), Review | umgesetzt, getestet |
 | TA-G10 | Keine Geheimnisse im Repository, in Logs oder API-Antworten. | MUSS | Secrets aus .env/Docker-Secrets; API gibt keine Geheimnisse aus | test_no_secrets_in_me_response, test_ldap_config_never_returns_secret, test_smtp_admin_never_returns_password | umgesetzt, getestet |
-| TA-G11 | Lizenz: GNU General Public License Version 3 (GPL-3.0-or-later) für alle Anwendungen; Lizenztext in LICENSE, Hinweis in … | MUSS | Lizenz GPL-3.0-or-later; Lizenzprüfung Banking-Bibliotheken in ADR 0001 | Abhängigkeitslizenzen: Bericht ausstehend | teilweise |
+| TA-G11 | Lizenz: GNU General Public License Version 3 (GPL-3.0-or-later) für alle Anwendungen; Lizenztext in LICENSE, Hinweis in … | MUSS | Lizenz GPL-3.0-or-later; `scripts/licenses.py` listet und prüft alle ausgelieferten Pakete | CI-Jobs backend und frontend | umgesetzt, getestet |
 | TA-B01 | Die Datenbank hat keinen veröffentlichten Port. | MUSS | compose.yaml: nur `proxy` mit Port | Review; Compose-Lauf ausstehend | umgesetzt |
 | TA-B02 | Dateien liegen in einem Volume außerhalb des Webverzeichnisses; Abruf nur über die API mit Rechteprüfung. | MUSS | Logo und Importdateien im Daten-Volume, Abruf nur über die API | test_custom_logo, test_import_detects_account_and_books_only_after_confirmation | umgesetzt, getestet |
 | TA-B03 | Konfiguration über eine .env-Datei mit Vorlage .env.example. | MUSS | .env.example, scripts/generate-secrets.sh | Review | umgesetzt |
@@ -165,7 +165,7 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | TA-N01 | Oben ein Umschalter mit zwei Reitern: Anwendungsbereich (Kurzname, z. | MUSS | Reiter „banking“ und „sys“ | E2E | umgesetzt, getestet |
 | TA-N02 | Darunter die Menüpunkte des gewählten Bereichs, gegliedert in aufklappbare Gruppen mit Symbol. | MUSS | nav.ts mit Gruppen und Symbolen | nav.test.ts | umgesetzt, getestet |
 | TA-N03 | Es erscheinen nur Punkte, für die die Person ein Recht hat. | MUSS | Sichtbarkeit nach Recht; sys nur mit Admin-Punkt; reine Admins landen in sys | nav.test.ts; E2E | umgesetzt, getestet |
-| TA-N04 | Die Navigation lässt sich auf eine Symbolleiste einklappen. | MUSS | Schublade auf kleinen Bildschirmen; Symbolleiste am Computer fehlt | – | teilweise |
+| TA-N04 | Die Navigation lässt sich auf eine Symbolleiste einklappen. | MUSS | Schublade auf kleinen Bildschirmen, Symbolleiste am Computer | E2E „Navigation einklappen“ mit axe | umgesetzt, getestet |
 | TA-N05 | Vollständig per Tastatur bedienbar; die aktuelle Seite ist mit aria-current ausgezeichnet. | MUSS | Tastaturbedienung, aria-current | axe im E2E | umgesetzt |
 | TA-N06 | Die Navigation wird aus einer Konfigurationsdatei erzeugt (Pfad, Bezeichnung, Symbol, benötigtes Recht). | SOLL | nav.ts als Konfiguration | nav.test.ts (Route und Recht je Punkt) | umgesetzt, getestet |
 | TA-F01 | Jede Anwendung hat eine eigene Grundfarbe für die linke Navigation. | MUSS | dunkles Marineblau `#002b66` | Bestätigung OE-11 ausstehend | umgesetzt |
@@ -177,14 +177,14 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | TA-Q03 | Ein Link erscheint nur, wenn eine Adresse eingetragen ist. | MUSS | nur https (http nur localhost im Testbetrieb) | test_settings_partial_update_and_app_links; E2E | umgesetzt, getestet |
 | TA-Q04 | Links öffnen in einem neuen Tab, mit rel="noopener". | MUSS | target=_blank, rel=noopener noreferrer, keine Parameter | E2E | umgesetzt, getestet |
 | TA-D01 | Hell, dunkel und „wie das Gerät“; die Wahl liegt in den Benutzereinstellungen und wird vor dem ersten Zeichnen gesetzt (kein … | MUSS | hell, dunkel, wie das Gerät | E2E Dunkelmodus mit axe | umgesetzt, getestet |
-| TA-D02 | Voll nutzbar von 360 px Breite (Smartphone) bis zu großen Bildschirmen; Bedienelemente auf Touch-Geräten mindestens 44 × 44 px. | MUSS | ab 360 px ohne seitliches Rollen | E2E (360 px); Gerätetests ausstehend | teilweise |
+| TA-D02 | Voll nutzbar von 360 px Breite (Smartphone) bis zu großen Bildschirmen; Bedienelemente auf Touch-Geräten mindestens 44 × 44 px. | MUSS | ab 360 px ohne seitliches Rollen, Bedienelemente auf Touch-Geräten mindestens 44 × 44 px | E2E auf allen Seiten (nachgestelltes Smartphone); echte Geräte: `PROBEBETRIEB.md` | teilweise |
 | TA-D03 | Schrift ausschließlich aus dem System bzw. | MUSS | Systemschrift | CSP-Review | umgesetzt |
 | TA-S01 | Die Gruppe Info ist für alle angemeldeten Personen sichtbar, auch ohne Sys-Rechte. | MUSS | Info für alle, Profilmenü „Info und Handbuch“ | nav.test.ts | umgesetzt, getestet |
 | TA-S02 | Jede Sys-Seite prüft ihr eigenes Recht auf dem Server. | MUSS | jede Seite prüft ihr Recht serverseitig; getrennte Rechte `…read` (ansehen) und `…manage` (ändern, schließt Ansehen ein) je Seite, Oberfläche schreibgeschützt ohne `…manage` | test_admin_endpoints_require_system_permissions, `test_sys_view_rights.py`, nav.test.ts | umgesetzt, getestet |
 | TA-S03 | Jede Änderung im Sys-Bereich wird im Audit-Protokoll festgehalten (wer, wann, was, vorher/nachher ohne Geheimnisse). | MUSS | audit.record bei jeder Sys-Änderung, Geheimnisse maskiert | test_role_grant_and_revoke_are_audited, test_organization_master_data | umgesetzt, getestet |
 | TA-O01 | Unter Sys → Organisation werden Name, Kurzname, Anschrift, Telefon, E-Mail und Website der Organisation gepflegt. | MUSS | sys → Organisation | test_organization_master_data; E2E | umgesetzt, getestet |
 | TA-O02 | Dort wird das Logo hochgeladen: PNG, JPEG oder WEBP, höchstens 1 MB, Vorschau vor dem Speichern, Zurücksetzen auf das … | MUSS | PNG/JPEG/WEBP ≤ 1 MB, Vorschau, Zurücksetzen | test_custom_logo; E2E | umgesetzt, getestet |
-| TA-O03 | Das Logo erscheint oben links in der Kopfzeile, auf der Anmeldeseite, in PDF-Dokumenten und auf Wunsch in E-Mails. | MUSS | Kopfzeile und Anmeldeseite; Auswertungen als PDF; E-Mails ohne Logo | test_custom_logo, test_pdf_has_logo_household_and_accounts | teilweise |
+| TA-O03 | Das Logo erscheint oben links in der Kopfzeile, auf der Anmeldeseite, in PDF-Dokumenten und auf Wunsch in E-Mails. | MUSS | Kopfzeile, Anmeldeseite und Auswertungen als PDF; E-Mails bewusst ohne Logo | test_custom_logo, test_pdf_has_logo_household_and_accounts | abweichend, siehe `ARCHITEKTUR.md` Abschnitt 7 |
 | TA-O04 | SVG wird nicht angenommen (eingebettete Skripte). | MUSS | SVG abgelehnt | test_custom_logo | umgesetzt, getestet |
 | TA-O05 | VAMIREO als Branding: Das VAMIREO-Produktlogo bleibt unverändert und ist außerhalb der Kopfzeile sichtbar: auf der … | MUSS | VAMIREO-Logo auf Anmeldeseite und Software-Info | test_branding_returns_original_logo; E2E (bytegleich) | umgesetzt, getestet |
 | TA-O06 | Mehrere Gesellschaften oder Einrichtungen mit eigener Anschrift sind möglich, wenn das Pflichtenheft es verlangt. | KANN | ein Haushalt je Installation (B-R-01) | – | nicht zutreffend |
@@ -259,17 +259,17 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | TA-C03 | Changelog-Texte sind für Mitarbeitende verständlich. | SOLL | verständliche Texte | Review | umgesetzt |
 | TA-H01 | Zwei Handbücher als Markdown im Repository: docs/BENUTZERHANDBUCH.md und docs/ADMINISTRATION.md. | MUSS | BENUTZERHANDBUCH.md, ADMINISTRATION.md | Review | umgesetzt |
 | TA-H02 | Passt sich automatisch an: Die Handbücher werden beim Bauen in die Anwendung übernommen. | MUSS | beim Build übernommen | info.test.ts | umgesetzt, getestet |
-| TA-H03 | Pflicht zur Fortschreibung: Jede Änderung an Bedienung oder Administration ändert im selben Commit das Handbuch. | MUSS | Regel in CLAUDE.md; CI-Hinweis fehlt | Review | teilweise |
+| TA-H03 | Pflicht zur Fortschreibung: Jede Änderung an Bedienung oder Administration ändert im selben Commit das Handbuch. | MUSS | Regel in CLAUDE.md; `scripts/check-handbook.sh` gibt in der CI einen Hinweis | CI-Job frontend | umgesetzt |
 | TA-H04 | Durchsuchbar: Suchfeld über dem Handbuch mit Volltextsuche (ohne externe Dienste), Trefferliste mit Abschnitt, Hervorhebung … | MUSS | Volltextsuche lokal | info.test.ts | umgesetzt, getestet |
 | TA-H05 | Inhaltsverzeichnis mit Sprungmarken; jeder Abschnitt hat eine feste Adresse, die man verlinken kann. | MUSS | Inhaltsverzeichnis, feste Anker | info.test.ts | umgesetzt, getestet |
 | TA-H06 | Druckbar: Schaltfläche „Drucken / als PDF speichern“. | MUSS | Druckansicht | Review | umgesetzt |
-| TA-H07 | Hilfe im Kontext: Seiten können über ein „?“ direkt auf ihren Handbuchabschnitt verweisen. | SOLL | „?“-Verweise | – (mit den Fachseiten) | offen |
+| TA-H07 | Hilfe im Kontext: Seiten können über ein „?“ direkt auf ihren Handbuchabschnitt verweisen. | SOLL | „?“ in der Kopfzeile führt zum Abschnitt der aktuellen Seite | help.test.ts (alle Seiten, alle Abschnitte vorhanden); E2E | umgesetzt, getestet |
 | TA-H08 | Bildschirmfotos im Handbuch zeigen nur fiktive Daten und werden per Skript (Playwright) erzeugt, damit sie bei Änderungen neu … | SOLL | Bildschirmfotos per Playwright | – | offen |
 | TA-H09 | Das Administrationshandbuch ist nur mit Sys-Rechten sichtbar. | SOLL | Administrationshandbuch nur mit Sys-Rechten | Review | umgesetzt |
 | TA-W01 | manifest.webmanifest mit Name, Kurzname, display: standalone, Start-Adresse, Themenfarbe (Navigationsfarbe), Symbolen 192 px, … | MUSS | manifest.webmanifest, Themenfarbe Navigationsfarbe | Build; Review | umgesetzt |
 | TA-W02 | Service Worker: speichert nur die Programmdateien (HTML, JS, CSS, Symbole) zwischen, keine API-Antworten und keine … | MUSS | sw.js nur Programmdateien | Review | umgesetzt |
 | TA-W03 | Neue Version: Erkennt die App eine neue Version, zeigt sie „Neue Version verfügbar – neu laden“. | MUSS | Hinweis „Neue Version verfügbar“ | Review | umgesetzt |
-| TA-W04 | Installation getestet auf Android (Chrome), iOS/iPadOS (Safari, „Zum Home-Bildschirm“) und Windows/macOS (Chrome/Edge). | MUSS | Gerätetests | ausstehend (Android, iOS, Windows) | offen |
+| TA-W04 | Installation getestet auf Android (Chrome), iOS/iPadOS (Safari, „Zum Home-Bildschirm“) und Windows/macOS (Chrome/Edge). | MUSS | Anleitung im Benutzerhandbuch Abschnitt 11 | durch den Haushalt: `PROBEBETRIEB.md` Abschnitt 5 | offen |
 | TA-W05 | Die installierte App nutzt dieselbe Anmeldung und Sitzung wie die Webversion; die Zwei-Faktor-Anmeldung funktioniert in beiden. | MUSS | gleiche Sitzung | Review | umgesetzt |
 | TA-W06 | Eingabe ohne Verbindung (Offline-Erfassung) gibt es nur, wenn das Pflichtenheft es verlangt; dann verschlüsselt auf dem Gerät … | KANN | Pflichtenheft verlangt keine Offline-Erfassung | – | nicht zutreffend |
 | TA-W07 | Kamera-Zugriff (z. | KANN | kein Kamerazugriff | – | nicht zutreffend |
@@ -277,13 +277,13 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | TA-BN02 | Der Text einer Benachrichtigung enthält nur so viele personenbezogene Daten wie nötig. | MUSS | Texte ohne unnötige Personendaten | Review | umgesetzt |
 | TA-BN03 | Gelesene Benachrichtigungen werden nach einer einstellbaren Frist gelöscht (Richtwert 90 Tage). | SOLL | Aufbewahrungsfrist einstellbar (Standard 90 Tage) | Review | umgesetzt |
 | TA-BN04 | Push-Benachrichtigungen aufs Gerät (Web Push) gibt es nicht; sie würden über die Server von Google, Apple oder Mozilla laufen … | MUSS | kein Web Push | Review (kein Push-Code) | umgesetzt, getestet |
-| TA-X01 | Sicherheits-Header: Content-Security-Policy nur mit eigener Herkunft (default-src 'self'), HSTS, X-Content-Type-Options, … | MUSS | CSP, HSTS, weitere Header in nginx | E2E (keine externen Anfragen); Review der Header | umgesetzt |
+| TA-X01 | Sicherheits-Header: Content-Security-Policy nur mit eigener Herkunft (default-src 'self'), HSTS, X-Content-Type-Options, … | MUSS | `deploy/nginx/security_headers.inc` in allen Bereichen: CSP, HSTS und weitere Header | E2E (Header auf Seiten, Dateien und Schnittstelle, keine externen Anfragen) | umgesetzt, getestet |
 | TA-X02 | Uploads: Typprüfung nach Inhalt, Größenbegrenzung, Virenprüfung (ClamAV), Quarantäne bei Befund. | MUSS | Typprüfung, Größe, ClamAV; Dateien mit Befund werden abgewiesen statt aufbewahrt | test_harmful_or_foreign_files_are_rejected, test_infected_file_is_rejected | abweichend, siehe `ARCHITEKTUR.md` Abschnitt 7 |
 | TA-X03 | HTML aus Editoren wird auf dem Server bereinigt (Positivliste). | MUSS | Vorlagen nur Text mit maskierten Platzhaltern | test_template_editing_rules | umgesetzt |
 | TA-X04 | Audit-Protokoll unveränderlich (nur anfügen), Aufbewahrung einstellbar, ohne Geheimnisse. | MUSS | Hash-Kette, nur anfügen | test_audit_chain_and_immutability, test_audit_tampering_detected | umgesetzt, getestet |
-| TA-X05 | Technische Logs ohne personenbezogene Daten, in JSON, mit Anfrage-Kennung. | MUSS | JSON-Logs mit Anfrage-Kennung | Review | umgesetzt |
+| TA-X05 | Technische Logs ohne personenbezogene Daten, in JSON, mit Anfrage-Kennung. | MUSS | JSON-Logs mit Anfrage-Kennung; Fehler ohne Meldungstext der Datenbank | test_errors_never_put_booking_data_into_the_log | umgesetzt, getestet |
 | TA-X06 | Datenschutz-Dokumentation je Anwendung: Verarbeitungsverzeichnis-Beitrag, TOM, Löschkonzept; bei Bedarf DSFA. | MUSS | `DATENSCHUTZ.md` | Review | umgesetzt |
-| TA-X07 | Vor der Freigabe: automatischer Schwachstellenscan der laufenden Anwendung (OWASP ZAP) und Prüfung der Rechte für jeden Endpunkt. | MUSS | OWASP ZAP | – (vor Freigabe 0.9) | offen |
+| TA-X07 | Vor der Freigabe: automatischer Schwachstellenscan der laufenden Anwendung (OWASP ZAP) und Prüfung der Rechte für jeden Endpunkt. | MUSS | OWASP ZAP gegen den laufenden Teststack, unabhängige Durchsicht, Aufruf jedes Endpunkts mit falschen Rechten | `TESTREPORT.md` 0.9.0; test_every_endpoint_rejects_the_wrong_people | umgesetzt, getestet |
 | TA-T01 | CI-Jobs: Backend (Lint, Typen, Tests mit echter PostgreSQL), Frontend (Lint, Typen, Tests, Build), Images (Bau und … | MUSS | .github/workflows/ci.yml (backend, frontend, e2e, images) | `TESTREPORT.md` | umgesetzt |
 | TA-T02 | Pflichttests der Grundausstattung: Rechteabdeckung aller Endpunkte, Admin ohne fachliche Rechte, neue Konten ohne Rechte, LDAP … | MUSS | alle Pflichttests vorhanden | siehe TESTREPORT.md | umgesetzt, getestet |
 | TA-T03 | Nicht ausgeführte Tests werden nie als bestanden ausgewiesen; Simulationen (Test-AD, Mailpit, Test-IMAP) werden gekennzeichnet. | MUSS | Testreport kennzeichnet Simulationen und nicht Ausgeführtes | TESTREPORT.md | umgesetzt, getestet |

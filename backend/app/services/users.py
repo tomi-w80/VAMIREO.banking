@@ -97,6 +97,10 @@ def update_user(
             db.flush()
             ensure_admin_remains(db)
             sessions.revoke_all_for_user(db, user.id, "user_deactivated")
+        else:
+            db.flush()
+            if any(u.id == user.id for u in notifications.users_with_permission(db, "accounts.all")):
+                _announce_all_accounts(db, user, "Benutzerkonto wieder aktiviert", f"{user.id}:{utcnow():%Y%m%d%H%M%S}")
     if changes:
         audit.record(
             db,
@@ -135,6 +139,18 @@ def reset_mfa(db: Session, actor: Principal, user: User) -> None:
     sessions.revoke_all_for_user(db, user.id, "mfa_reset")
     audit.record(db, "user.mfa_reset", actor.actor, object_type="user", object_id=user.id)
     db.commit()
+
+
+def _announce_all_accounts(db: Session, user: User, why: str, key: str) -> None:
+    """Wer alle Konten sieht, erfährt von jeder weiteren solchen Person: Die Systemadministration vergibt Rollen,
+    soll sich aber nicht unbemerkt Zugang verschaffen können (B-R-03, TA-A04)."""
+    notifications.notify(
+        db,
+        [u.id for u in notifications.users_with_permission(db, "accounts.all") if u.id != user.id],
+        type="access",
+        text=f"{user.display_name} sieht ab jetzt alle Konten ({why}).",
+        dedup_key=f"all-accounts:{key}",
+    )
 
 
 def assign_role(
@@ -199,16 +215,7 @@ def assign_role(
         },
     )
     if "accounts.all" in perms:
-        # Wer alle Konten sieht, erfährt von jeder weiteren solchen Person: Die Systemadministration vergibt
-        # Rollen, soll sich aber nicht unbemerkt Zugang verschaffen können (B-R-03, TA-A04).
-        holders = [u.id for u in notifications.users_with_permission(db, "accounts.all") if u.id != user.id]
-        notifications.notify(
-            db,
-            holders,
-            type="access",
-            text=f"{user.display_name} sieht ab jetzt alle Konten (Rolle {role.name}).",
-            dedup_key=f"all-accounts:{assignment.id}",
-        )
+        _announce_all_accounts(db, user, f"Rolle {role.name}", str(assignment.id))
     db.commit()
     return assignment
 

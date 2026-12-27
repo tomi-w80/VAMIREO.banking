@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.authz.accounts import account_or_404
+from app.authz.accounts import account_or_404, sees_all
 from app.authz.principal import Principal, load_principal
 from app.core.config import get_settings
 from app.core.errors import AppError, bad_request
@@ -73,6 +73,10 @@ def set_inbox(db: Session, principal: Principal, account_id: uuid.UUID, data: In
     if row is None:
         row = AccountInbox(account_id=account_id)
         db.add(row)
+    if row.folder != data.folder and not sees_all(principal.permissions):
+        if os.path.lexists(get_settings().inbox_dir / data.folder):
+            # Ein vorhandener Ordner könnte Auszüge eines anderen Kontos enthalten oder noch bekommen (B-R-06)
+            raise bad_request("Dieser Ordnername ist nicht verfügbar.", {"folder": "Nicht verfügbar"})
     row.folder, row.automatic, row.user_id, row.last_error = data.folder, data.automatic, principal.user.id, None
     try:
         db.flush()

@@ -139,7 +139,7 @@ def list_connections(db: Session, principal: Principal) -> list[ConnectionOut]:
             halt_message=MESSAGES.get(c.halt_reason or "") if c.status == "halted" else None,
             approval_needed=c.approval_needed,
             last_success_at=c.last_success_at,
-            schedule=c.schedule,
+            schedule=c.schedule if own else [],
             accounts=listed,
             version=c.version,
         )

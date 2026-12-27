@@ -312,9 +312,14 @@ def login_kerberos(
     return _success(db, user, "ldap", ip, user_agent, method="kerberos"), result.output_token
 
 
-def verify_second_factor(db: Session, user: User, sess: UserSession, code: str, ip: str | None) -> None:
-    """Zweiten Faktor prüfen. Zu viele falsche Codes beenden die Sitzung und sperren weitere Versuche für die
-    Person vorübergehend, auch wenn sie sich mit dem Passwort neu anmeldet."""
+def check_code(
+    db: Session, user: User, sess: UserSession, code: str, ip: str | None, *, recovery: bool, status: int = 401
+) -> bool:
+    """Einmalcode prüfen; ``True``, wenn es ein Wiederherstellungscode war.
+
+    Zu viele falsche Codes beenden die Sitzung und sperren weitere Versuche für die Person vorübergehend, auch wenn sie
+    sich mit dem Passwort neu anmeldet.
+    """
     settings = get_system_settings(db)
     name_hash = hmac_hex("mfa-username", user.username.lower())
     failures = db.execute(
@@ -336,7 +341,7 @@ def verify_second_factor(db: Session, user: User, sess: UserSession, code: str, 
         )
     ok = user.mfa_secret_enc is not None and mfa.verify_code(mfa.decrypt(user.mfa_secret_enc), code, user)
     used_recovery = False
-    if not ok and user.mfa_enabled:
+    if not ok and recovery and user.mfa_enabled:
         ok = used_recovery = mfa.consume_recovery_code(user, code)
     if not ok:
         db.add(
@@ -350,7 +355,13 @@ def verify_second_factor(db: Session, user: User, sess: UserSession, code: str, 
         )
         audit.record(db, "auth.mfa.failed", actor, object_type="session", object_id=sess.id)
         db.commit()
-        raise AppError(401, "mfa_invalid", "Der Code ist ungültig.", {"code": "Ungültig"})
+        raise AppError(status, "mfa_invalid", "Der Code ist ungültig.", {"code": "Ungültig"})
+    return used_recovery
+
+
+def verify_second_factor(db: Session, user: User, sess: UserSession, code: str, ip: str | None) -> None:
+    used_recovery = check_code(db, user, sess, code, ip, recovery=True)
+    actor = audit.Actor(user.id, ip)
     sess.mfa_passed = True
     audit.record(
         db,

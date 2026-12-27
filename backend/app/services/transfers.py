@@ -9,7 +9,7 @@ und keine Meldung, Zahl oder Ablehnung verrät das andere Konto (B-U-07, B-R-06)
 
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -304,12 +304,24 @@ def connect(db: Session, principal: Principal, tx: Transaction, part: Transactio
 # ------------------------------------------------------------------------------------------------- Lösen
 
 
-def release(db: Session, tx: Transaction, part: TransactionPart, *, reject: bool) -> None:
+def forget_unseen(db: Session, tx: Transaction, part: TransactionPart, principal: Principal) -> None:
+    """Eine Umbuchung mit einem nicht sichtbaren Konto gilt für die Person als nicht vorhanden (B-U-07)."""
+    if part.transfer_id is None:
+        return
+    transfer = db.get_one(Transfer, part.transfer_id)
+    if not {transfer.out_account_id, transfer.in_account_id} <= set(account_ids(db, principal)):
+        release(db, tx, part, reject=False, editable=account_ids(db, principal, "edit"))
+
+
+def release(
+    db: Session, tx: Transaction, part: TransactionPart, *, reject: bool, editable: Collection[uuid.UUID]
+) -> None:
     """Teilbetrag aus seiner Umbuchung lösen.
 
     ``reject``: Eine Person hebt die Umbuchung bewusst auf. Beide Seiten werden frei, und das Paar wird gemerkt. Sonst
     fällt nur diese Seite weg, und auf der anderen wird die Gegenbuchung wieder erwartet. Eine von der Anwendung
-    angelegte Gegenbuchung verschwindet in beiden Fällen, solange kein Kontoauszug sie bestätigt hat.
+    angelegte Gegenbuchung verschwindet in beiden Fällen, solange kein Kontoauszug sie bestätigt hat und die Person
+    ihr Konto bearbeiten darf (``editable``).
     """
     if part.transfer_id is None:
         return
@@ -321,7 +333,8 @@ def release(db: Session, tx: Transaction, part: TransactionPart, *, reject: bool
         db.add(TransferRejection(transaction_id=tx.id, account_id=other_account(transfer, part)))
     keep = False
     for other_part, other_tx in others:
-        if other_tx.id == transfer.counter_transaction_id and other_tx.source == "manual" and len(other_tx.parts) == 1:
+        created = other_tx.id == transfer.counter_transaction_id and other_tx.source == "manual"
+        if created and len(other_tx.parts) == 1 and other_tx.account_id in editable:
             other_part.transfer_id = None
             transfer.counter_transaction_id = None
             db.flush()
@@ -339,7 +352,7 @@ def release(db: Session, tx: Transaction, part: TransactionPart, *, reject: bool
         db.flush()
 
 
-def before_delete(db: Session, txs: Sequence[Transaction]) -> None:
+def before_delete(db: Session, txs: Sequence[Transaction], editable: Collection[uuid.UUID]) -> None:
     """Vor dem Löschen von Buchungen aufrufen: löst ihre Umbuchungen."""
     ids = [t.id for t in txs]
     stmt = (
@@ -352,10 +365,12 @@ def before_delete(db: Session, txs: Sequence[Transaction]) -> None:
     for start in range(0, len(ids), 5000):
         for tx in db.scalars(stmt.where(Transaction.id.in_(ids[start : start + 5000])).distinct()).all():
             for part in tx.parts:
-                release(db, tx, part, reject=False)
+                release(db, tx, part, reject=False, editable=editable)
 
 
-def follow_change(db: Session, tx: Transaction, part: TransactionPart, amount: Decimal, day: date) -> None:
+def follow_change(
+    db: Session, tx: Transaction, part: TransactionPart, amount: Decimal, day: date, editable: Collection[uuid.UUID]
+) -> None:
     """Betrag oder Tag einer von Hand erfassten Buchung ändert sich; der Teilbetrag trägt noch die alten Werte."""
     if part.transfer_id is None:
         return
@@ -366,12 +381,12 @@ def follow_change(db: Session, tx: Transaction, part: TransactionPart, amount: D
         return  # die Gegenbuchung wird nun mit dem neuen Betrag erwartet
     if same_direction and others[0][1].id == transfer.counter_transaction_id and others[0][1].source == "manual":
         counter_part, counter = others[0]
-        if len(counter.parts) == 1:
+        if len(counter.parts) == 1 and counter.account_id in editable:
             counter.amount = counter_part.amount = -amount
             counter.booking_date = day
             return
     if amount != part.amount:
-        release(db, tx, part, reject=False)
+        release(db, tx, part, reject=False, editable=editable)
 
 
 # ------------------------------------------------------------------------------------------------- Für Personen
@@ -405,7 +420,7 @@ def dissolve(db: Session, principal: Principal, transfer_id: uuid.UUID) -> None:
     # Von der ursprünglichen Buchung aus lösen, damit eine angelegte Gegenbuchung mit verschwindet
     part, tx = min(sides, key=lambda s: s[1].id == transfer.counter_transaction_id)
     _audit(db, principal, "dissolved", tx)
-    release(db, tx, part, reject=True)
+    release(db, tx, part, reject=True, editable=account_ids(db, principal, "edit"))
     db.commit()
 
 
@@ -437,6 +452,8 @@ def link(db: Session, principal: Principal, part_id: uuid.UUID, other_part_id: u
     lock(db)
     part, tx = editable_part(db, principal, part_id)
     other_part, other_tx = editable_part(db, principal, other_part_id)
+    forget_unseen(db, tx, part, principal)
+    forget_unseen(db, other_tx, other_part, principal)
     if part.transfer_id or other_part.transfer_id:
         raise bad_request("Der Vorschlag ist nicht mehr aktuell. Bitte laden Sie die Seite neu.", code="stale")
     if tx.account_id == other_tx.account_id or part.amount != -other_part.amount:

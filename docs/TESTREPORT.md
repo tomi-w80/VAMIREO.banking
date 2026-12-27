@@ -2,6 +2,53 @@
 
 Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Daten sind fiktiv (B-X-05).
 
+## Version 0.9.0 – 27.12.2026
+
+Lokale Ergebnisse und CI. GitHub Actions für den Commit `605a6e5`
+([Lauf 52094352704](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/52094352704)): Jobs backend, frontend, e2e
+und images erfolgreich, darin 454 Backend-, 73 Oberflächen- und 30 Browsertests, Sicherung und Wiederherstellung sowie der
+Trivy-Scan beider Images.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend: pytest mit PostgreSQL 17, Redis, ClamAV und Test-AD (Bank, AD, Windows-Anmeldung und E-Mail: **Simulation**) | in der CI 454 bestanden, keiner übersprungen; lokal alle in Teilen bestanden |
+| davon Sicherheitstests (`test_security.py`) | 11 bestanden; über 150 Endpunkte wirklich mit falschen Rechten aufgerufen |
+| ruff, ruff format, mypy (137 Dateien) | ohne Befund |
+| Oberfläche: ESLint, Prettier, TypeScript, Build; Vitest | ohne Befund; 73 bestanden |
+| `npm audit`; `pip-audit`; Lizenzen der Abhängigkeiten | ohne Befund; weiterhin eine begründete Ausnahme (CVE-2026-137940, siehe `ARCHITEKTUR.md` Abschnitt 7); alle Lizenzen mit der GPL v3 vereinbar |
+| Browser im Compose-Stack: Playwright (Chromium) mit axe, hell, dunkel und 360 px Breite | 30 bestanden, darin alle 33 Seiten am nachgestellten Smartphone |
+| OWASP ZAP gegen den lokalen Teststack: öffentliche Seiten, Schnittstelle als „Eltern“ (75 Adressen) und als „Systemadministration“ (31 Adressen) | keine echte Schwachstelle, siehe unten |
+| Unabhängige Durchsicht des Quelltexts (durch eine zweite KI-Instanz, keine externe Prüfung) | kein Weg für Kind, Mitlesen oder Systemadministration zu fremden Konten; 3 mittlere und 9 geringe Befunde, alle behoben |
+| Sicherung, Löschen von Buchungen, Belegen, Budgets, Zugängen und Dateien, Wiederherstellung | alles identisch; danach keine Sitzung und kein Zeitplan aktiv; Wiederherstellung 46 s |
+| Adresse der Person hinter dem Reverse-Proxy | richtig übernommen, auch bei gefälschtem erstem Eintrag |
+| Parallelbetrieb neben einem Fremdprojekt | bestanden |
+
+**Tempo mit 200.000 Umsätzen in 10 Konten (B-X-07):**
+
+| Aufruf | Dauer |
+|---|---|
+| Umsatzliste, erste und letzte Seite; ein Konto; Suche | 0,4 s und 0,5 s; 0,1 s; 0,3 s |
+| Einnahmen und Ausgaben eines Jahres, über elf Jahre | 1,0 s, 0,8 s |
+| Kategorien im Vergleich; Vermögensverlauf | 0,7 s; 0,1 s |
+| Vorschau | 1,7 s (vorher 2,8 s) |
+| CSV aller 200.000 Umsätze | 36 s, Übertragung beginnt sofort |
+
+**OWASP ZAP:** Eine Meldung „Path Traversal“ (hohes Risiko, niedrige Sicherheit) ist ein Fehlalarm: Der Parameter `status` im
+Versandprotokoll filtert nur eine Spalte der Datenbank und öffnet keine Datei. Die übrigen Meldungen sind reine Hinweise. Die
+Scans lösten einen Serverfehler aus (Zeichen, die sich nicht speichern lassen); er führt jetzt zu einer verständlichen Meldung.
+Ein erster Lauf als „Eltern“ zählt nicht, weil der gleichzeitige Verwaltungs-Scan die Sitzung beendet hatte. Er wurde allein und
+mit nachweislich gültiger Sitzung wiederholt.
+
+**Gefunden und behoben:** siehe `CHANGELOG.md` 0.9.0, Abschnitt „Sicherheit“. Außerdem waren vier Tabellen der Verwaltung nicht
+per Tastatur rollbar.
+
+**Abnahmetests:** AT-08 und AT-15 zusätzlich über jeden Endpunkt; AT-16 bestanden (in der CI auf einem leeren Rechner
+installiert).
+
+**Nicht ausgeführt:** Alles, was echte Geräte, Banken oder Daten braucht: AT-01 und AT-02, Installation als App, mehrseitige
+Listen, Excel-Export und Monatsabrechnung der easybank an Originalen, echter E-Mail-Versand, echtes Active Directory, Prüfung mit
+Vorleseprogramm. Checkliste: `PROBEBETRIEB.md`.
+
 ## Version 0.6.0 – 27.12.2026
 
 Lokale Ergebnisse und CI. GitHub Actions für den Commit `879e1d1`

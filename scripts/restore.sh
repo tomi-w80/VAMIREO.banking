@@ -64,10 +64,12 @@ info "Spiele die Dokumentablage ein …"
 compose run --rm --no-deps -T --entrypoint sh backend \
   -c 'find /data/documents -mindepth 1 -delete && tar -C /data/documents -xf -' < "$WORK/documents.tar"
 
-info "Starte die Anwendung (die Migration läuft automatisch) …"
+info "Aktualisiere die Datenbank und halte Zeitpläne, Sitzungen und wartende E-Mails an …"
+compose run --rm --no-deps -T migrate >/dev/null
+compose run --rm --no-deps -T backend banking-cli after-restore
+
 if [ ${#APP_SERVICES[@]} -gt 0 ]; then
+  info "Starte die Anwendung …"
   wait_healthy 600 "${APP_SERVICES[@]}"
-else
-  compose run --rm migrate >/dev/null
 fi
 info "Wiederherstellung abgeschlossen (Dauer $(( $(date +%s) - START )) s)."

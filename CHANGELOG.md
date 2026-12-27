@@ -3,6 +3,39 @@
 Alle wesentlichen Änderungen an VAMIREO.banking. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.0] – 2026-12-27
+
+Vorbereitung des Probebetriebs: Sicherheitsprüfung, Tempo mit großen Datenmengen und Bedienung mit dem Finger.
+
+### Hinzugefügt
+
+- **Hilfe zur Seite:** Das Fragezeichen in der Kopfzeile öffnet den passenden Abschnitt im Handbuch.
+- **Navigation einklappen:** Am Computer lässt sich die Navigation auf eine schmale Leiste mit Symbolen verkleinern.
+- **Checkliste für den Probebetrieb** (`docs/PROBEBETRIEB.md`) mit Geräte-, Bank- und Wiederherstellungstests.
+
+### Geändert
+
+- Auf Smartphones und Tablets sind alle Schaltflächen und Felder mindestens 44 × 44 Pixel groß.
+- Vorschau und CSV-Export sind bei sehr vielen Umsätzen schneller; der Export beginnt sofort.
+- **Nach einer Wiederherstellung** müssen sich alle neu anmelden. Automatische Bankabrufe pausieren, bis Sie einmal selbst
+  abrufen, und alte E-Mails gehen nicht noch einmal hinaus.
+
+### Sicherheit
+
+- **Adressen hinter dem Reverse-Proxy:** Bisher galt für alle Personen dieselbe Adresse. Fehlversuche einer Person konnten
+  so die Anmeldung aller bremsen. Die Anwendung erkennt den Reverse-Proxy auf demselben Server jetzt selbst.
+- **Eltern-Rechte:** „Alle Konten“ lässt sich einer schon vergebenen Rolle nicht mehr nachträglich hinzufügen. Die Eltern
+  erfahren auch, wenn ein Benutzerkonto mit diesem Recht wieder aktiviert wird.
+- **Umbuchungen:** Ein Kind kann über eine Gegenbuchung keine Buchung auf einem Konto mehr ändern oder löschen, das es nicht
+  bearbeiten darf, und aus Fehlermeldungen nicht mehr auf solche Konten schließen.
+- **Passwörter für E-Mail-Server und Verzeichnisdienst** müssen neu eingegeben werden, wenn sich die Serveradresse ändert.
+- **Bank-PIN:** Ändert die Administration die Bankadresse während eines Abrufs, bricht er ab, bevor die PIN gesendet wird.
+- Zu viele falsche Codes beenden auch beim Erzeugen neuer Wiederherstellungscodes die Sitzung.
+- Technische Protokolle enthalten bei Datenbankfehlern keine Inhalte mehr. Browser merken sich für ein Jahr, dass die Anwendung nur über HTTPS erreichbar ist.
+- Der Export aller Daten enthält keine Angaben zu Bankzugängen anderer Personen.
+- Importordner: Einen schon vorhandenen Ordner können nur Personen mit „Alle Konten“ auswählen.
+- Präparierte Excel-Dateien mit riesigen Textmengen werden abgelehnt.
+
 ## [0.6.0] – 2026-12-27
 
 ### Hinzugefügt

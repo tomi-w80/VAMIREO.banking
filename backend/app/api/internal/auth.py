@@ -202,8 +202,8 @@ def mfa_recovery_codes(
     """Neue Wiederherstellungscodes; die bisherigen verlieren ihre Gültigkeit. Abschalten lässt sich die
     Zwei-Faktor-Anmeldung nicht (B-X-02)."""
     user = db.merge(principal.user)
-    if user.mfa_secret_enc is None or not mfa.verify_code(mfa.decrypt(user.mfa_secret_enc), body.code, user):
-        raise AppError(400, "mfa_invalid", "Der Code ist ungültig.", {"code": "Ungültig"})
+    sess = db.merge(principal.active_session)
+    auth_service.check_code(db, user, sess, body.code, principal.ip, recovery=False, status=400)
     codes, user.mfa_recovery_hashes = mfa.new_recovery_codes()
     audit.record(db, "user.mfa_recovery_renewed", principal.actor, object_type="user", object_id=user.id)
     db.commit()

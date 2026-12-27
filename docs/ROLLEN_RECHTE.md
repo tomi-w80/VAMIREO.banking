@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.6.0 |
+| Stand | 27.12.2026, Version 0.9.0 |
 | Quelle der Wahrheit | `backend/app/authz/permissions.py`, `backend/app/authz/accounts.py` |
 | Anforderungen | B-R-01 bis B-R-08, TA-A03, TA-A04, TA-P01, TA-R03, TA-S02 |
 
@@ -76,6 +76,11 @@ Ohne `accounts.write` wirkt jede Freigabe höchstens als „Sehen“, auch eine 
 - **Doppelte IBAN:** Trägt jemand die IBAN eines Kontos ein, das er oder sie nicht sieht, lehnt die Anwendung sie mit
   „Das Konto kann mit dieser IBAN nicht gespeichert werden“ ab. Wer eine IBAN schon kennt, könnte daraus schließen, dass sie im Haushalt vorkommt.
   Name, Inhaber und Saldo bleiben verborgen. Die Alternative, doppelte Konten, widerspräche B-K-05.
+- **Umbuchungen:** Ist die Buchung eines Kindes schon mit einem verborgenen Konto verknüpft, schlägt die Anwendung sie nicht als
+  Umbuchung vor. Wer zwei passende eigene Buchungen hat, könnte das bemerken und daraus auf eine Verknüpfung schließen.
+  Verknüpft das Kind selbst, gilt seine Zuordnung; die andere Seite wartet dann wieder auf eine Gegenbuchung.
+- **Regeln:** Hat eine Regel zugeordnet, die jemand nicht sieht, heißt es nur „durch eine Regel“. Dasselbe steht bei gelöschten
+  Regeln.
 
 ## 5. Nachweise
 
@@ -91,4 +96,6 @@ Ohne `accounts.write` wirkt jede Freigabe höchstens als „Sehen“, auch eine 
 | Letzte Person mit „Alle Konten“ | `test_last_person_with_all_accounts_is_protected` |
 | Zwei-Faktor für alle (AT-17) | `test_second_factor_is_mandatory_for_everyone`, AD und Windows in `tests/ldap` (Simulation) |
 | Bankzugänge nur für die eigene Person, Kind sieht nur das Konto | `test_connection_belongs_to_its_owner`, `test_child_sees_only_the_account`; E2E |
-| Jeder Endpunkt mit Rechteprüfung | `tests/api/test_policy_coverage.py` |
+| Jeder Endpunkt mit Rechteprüfung, wirklich aufgerufen mit falschen Rechten | `tests/api/test_policy_coverage.py`, `test_every_endpoint_rejects_the_wrong_people` |
+| Verborgene Umbuchungen und Gegenbuchungen | `test_hidden_transfer_stays_hidden_in_collective_bookings_and_links`, `test_child_cannot_change_a_booking_on_a_hidden_account` |
+| „Alle Konten“ nicht unbemerkt | `test_all_accounts_cannot_be_granted_unnoticed` |

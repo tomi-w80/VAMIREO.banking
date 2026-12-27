@@ -7,7 +7,9 @@ import zipfile
 from app.domain.bank_statements import MAX_FILE_BYTES, StatementFormatError
 
 MAX_XLSX_PARTS = 2000
-MAX_XLSX_UNPACKED = 60 * 1024 * 1024
+MAX_XLSX_UNPACKED = 40 * 1024 * 1024
+#: Der gemeinsame Textvorrat wird vollständig in den Speicher gelesen
+MAX_XLSX_STRINGS = 5 * 1024 * 1024
 MIME = {
     "pdf": "application/pdf",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -30,6 +32,9 @@ def _zip_kind(data: bytes) -> str:
         return "zip"
     if len(infos) > MAX_XLSX_PARTS or sum(i.file_size for i in infos) > MAX_XLSX_UNPACKED:
         raise StatementFormatError("Die Excel-Datei ist zu groß.")
+    # Alles außer den Tabellenblättern liest die Bibliothek am Stück ein
+    if sum(i.file_size for i in infos if "/worksheets/" not in i.filename.lower()) > MAX_XLSX_STRINGS:
+        raise StatementFormatError("Die Excel-Datei enthält zu viele Texte. Bitte als CSV speichern.")
     if any(n.endswith("vbaproject.bin") for n in names):
         raise StatementFormatError("Excel-Dateien mit Makros werden nicht angenommen.")
     # Alle Teile vorab prüfen: Die Excel-Bibliothek soll nie eine DTD oder Entitäten zu sehen bekommen.
