@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.4.0 |
+| Stand | 26.12.2026, Version 0.5.0 |
 | Schema | Alembic-Migrationen `0001` (Grundausstattung), `0002` (Konten und Kontenfreigaben), `0003` (Buchungen und Dateiimport), `0004` (Kategorien, Regeln, Umbuchungen), `0005` (Bankabruf) |
 | Grundlage | Pflichtenheft §12 (fachlicher Mindestentwurf), VAMIREO.sys |
 
@@ -141,10 +141,20 @@ erDiagram
 | `sync_runs` | Auslöser, Zustand, offene Rückfrage, Fehlerart, Rückmeldecodes, Frist | höchstens ein offener Abruf je Zugang; enthält nie eine Antwort der Person |
 | `sync_results` | je Konto neue, zusammengeführte, bekannte und vorgemerkte Umsätze, Saldo, Lücke | Verlauf (B-F-05) |
 | `balance_snapshots` | von der Bank gemeldeter Saldo mit Datum | Vergleich mit dem berechneten Saldo (B-K-06) |
-| `notification_preferences` | Person, Art, E-Mail ja/nein | ohne Zeile keine E-Mail |
+| `notification_preferences` | Person, Art, E-Mail ja/nein; seit 0.5.0 auch Glocke ja/nein und Betrag | ohne Zeile Glocke ja, E-Mail nein; Betrag nur bei „Hohe Abbuchung“ |
 
 - Ein Konto ist **online**, solange ein gemeldetes Konto damit verbunden ist, sonst offline (B-K-01). Umsätze, Kategorien und
   Freigaben hängen am Konto und bleiben beim Wechsel unberührt (B-K-04).
 - **Vorgemerkte Umsätze** werden mit jedem Abruf abgeglichen. Wird einer gebucht, geht dieselbe Zeile in die Buchung über und
   behält ihre Kategorie (B-F-12); sonst entfällt sie.
 - `accounts.simulated` kennzeichnet Konten der Simulationsbank. Sie zählen nie zum Gesamtsaldo.
+
+## 7. Auswertungen (0.5.0)
+
+| Tabelle | Inhalt | Regeln |
+|---|---|---|
+| `budgets` | Kategorie, Monat, Betrag, Person | Betrag gilt ab dem Monat bis zur nächsten Zeile; leer beendet das Budget. Ohne Person: Budget des Haushalts |
+| `account_alerts` | Person, Konto, Mindeststand, Tage bis zum nächsten Auszug | persönliche Hinweise; entfallen mit Konto oder Person |
+| `hidden_recurring` | Person, Schlüssel der Zahlung (Hash) | aus der eigenen Vorschau herausgenommen |
+
+Auswertungen, Vermögensverlauf und Vorschau werden bei jedem Aufruf aus den Buchungen berechnet und nicht gespeichert.

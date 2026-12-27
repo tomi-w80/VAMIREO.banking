@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.4.0 |
+| Stand | 26.12.2026, Version 0.5.0 |
 | Verbindliche Vorgabe | [VAMIREO.sys – Technische Anforderungen](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md), Fassung 1.3 |
 | Entscheidungen | `docs/adr/` (0001 Bankanbindung – vorgeschlagen, 0002 Herkunft der Grundausstattung, 0003 Ablauf des Bankabrufs) |
 
@@ -27,6 +27,7 @@ Was dort steht, wird hier nicht wiederholt.
 | Hintergrundaufträge | Celery mit Redis als Broker; Zeitplan über `scheduler` (Celery beat) |
 | Oberfläche | React 19, TypeScript, Vite, TanStack Query; Systemschrift, keine externen Dateien |
 | Proxy | nginx (CSP `default-src 'self'`, HSTS, Rate-Limits) |
+| PDF-Ausgabe | ReportLab (BSD) mit der beiliegenden Schrift DejaVu Sans; Diagramme als Vektorgrafik |
 | Virenprüfung | ClamAV (`clamd`, INSTREAM über das interne Netz) |
 | Anmeldung | lokal (Argon2id, TOTP), LDAP/AD (LDAPS/StartTLS), Windows-Anmeldung (Kerberos/SPNEGO) |
 | Tests | pytest (echte PostgreSQL), Vitest, Playwright mit axe |
@@ -77,25 +78,29 @@ Testergänzungen (`compose.test.yaml`): `mailpit` (SMTP-Simulation), `test-ad` (
 ```text
 backend/app/
 ├── api/internal/        Router (dünn): auth, accounts, transactions (mit Import), assignment (Kategorien, Regeln,
-│                        Umbuchungen), bank (Zugänge, Abruf), notifications, admin/*
+│                        Umbuchungen), bank (Zugänge, Abruf), reports (Auswertungen, Budgets, Vorschau), notifications, admin/*
 ├── authn/               Anmeldung, Sitzungen, CSRF
 ├── authz/               Rechtekatalog, Principal, Sichtbarkeit der Konten (accounts.py)
 ├── banking/             Schnittstelle zur Bank: base.py, fints_adapter.py, simulation.py, channel.py (Rückfragen),
 │                        probe.py (Testabruf im Terminal)
 ├── domain/              reine Fachfunktionen ohne Datenbank: iban.py, statement_files.py (Dateityp),
 │                        bank_statements.py (CAMT, MT940), statement_tables.py (CSV, Excel, easybank-PDF),
-│                        pdf_tables.py (PDF-Tabellen, eigener Prozess)
-├── services/            Anwendungslogik: bank_* (Zugänge, Abruf, Verbuchung, Hinweise), accounts, transactions, imports, categories, rules, transfers, files (Ablage), outbox (queue_mail), organization, settings, ldap …
+│                        pdf_tables.py (PDF-Tabellen, eigener Prozess), periods.py (Zeiträume), recurring.py
+│                        (wiederkehrende Zahlungen)
+├── services/            Anwendungslogik: bank_* (Zugänge, Abruf, Verbuchung, Hinweise), accounts, transactions, imports, categories, rules, transfers, reports, budgets, forecast, exports und pdf (Ausgabe), alerts und notices (Hinweise), files (Ablage), outbox (queue_mail), organization, settings, ldap …
 ├── models/              SQLAlchemy-Modelle (siehe DATENMODELL.md)
 ├── workers/             Celery-Aufgaben und Zeitplan
 └── cli.py               banking-cli (create-admin, Bereinigung)
 ```
 
 - **Rechteprüfung:** Jeder interne Endpunkt hängt an `require(...)` aus `app/authz`; `tests/api/test_policy_coverage.py` schlägt fehl, wenn ein Endpunkt ohne Prüfung hinzukommt.
-- **Sichtbarkeit der Konten:** Alle Zugriffe laufen über `visible_accounts` und `account_or_404` in `app/authz/accounts.py`. Dort werden Rolle und Freigabe zusammengeführt; nicht sichtbare Konten liefern dieselbe Antwort wie nicht vorhandene (B-R-06). Umsätze und Importe bauen auf derselben Abfrage auf, spätere Auswertungen und Exporte ebenso.
+- **Sichtbarkeit der Konten:** Alle Zugriffe laufen über `visible_accounts` und `account_or_404` in `app/authz/accounts.py`. Dort werden Rolle und Freigabe zusammengeführt; nicht sichtbare Konten liefern dieselbe Antwort wie nicht vorhandene (B-R-06). Umsätze und Importe bauen auf derselben Abfrage auf, Auswertungen, Budgets, Vorschau und Exporte ebenso.
 - **Dateiimport:** Typ nach Inhalt erkennen → Virenprüfung im Arbeitsspeicher → lesen → Vorschau in der Datenbank, Datei verschlüsselt ablegen. Eine Datei mit Virenfund wird **abgewiesen und nicht aufbewahrt**; eine Quarantäne entfällt deshalb. XML ohne DTD und Entitäten (`defusedxml`), Excel nur Werte, ZIP und Tabellen mit Größengrenzen. PDF liest ein eigener Prozess ohne Umgebungsvariablen, mit höchstens 40 Sekunden, 512 MB und 200 Seiten.
 - **Umbuchungen:** `services/transfers.py` erkennt Paare über alle Konten des Haushalts, in dieser Reihenfolge: erwartete Gegenbuchung, IBAN eines eigenen Kontos, Regel mit Gegenkonto. Änderungen laufen über eine Sperre nacheinander. Was eine Person davon erfährt, entscheidet allein die Ausgabe (`to_out` in `services/transactions.py`): Ist eines der Konten für sie nicht sichtbar, fehlt jeder Hinweis (B-U-07).
 - **Regeln:** `services/rules.py` wendet Regeln beim Erfassen und nach einem Import an. Die erste passende entscheidet; Zuordnungen von Hand und aufgeteilte Buchungen bleiben unberührt (B-C-06).
+- **Auswertungen:** `services/reports.py` rechnet in der Datenbank mit denselben Zählregeln wie die Umsatzliste. Jede Zahl lässt sich dadurch als gefilterte Liste öffnen; ein Test vergleicht beides auf den Cent.
+- **Export:** `services/exports.py` erzeugt aus einer Auswertung ein Dokument, das als CSV oder PDF ausgegeben wird. CSV-Zellen, die mit einem Formelzeichen beginnen, erhalten ein Hochkomma.
+- **Hinweise:** `services/alerts.py` prüft alle fünf Minuten im Zeitplan. Jeder Hinweis erscheint einmal; Texte nennen weder Konto noch Betrag.
 - **Bankabruf:** `services/bank_sync.py` führt einen Abruf durch (ADR 0003). Verbucht wird je Konto in einer eigenen Transaktion, damit ein Fehler die übrigen Konten nicht aufhält. Umsätze durchlaufen denselben Abgleich wie importierte Dateien. Fehlertexte der Bibliothek werden nie protokolliert, nur Art und Rückmeldecode.
 - **Anmeldung:** Eine Sitzung durchläuft Stufen (Code eingeben → Passwort ändern → Zwei-Faktor einrichten → vollständig). Vor der letzten Stufe liefert der Server keine Rechte und keine Daten (B-X-02).
 - **E-Mail:** transaktionale Outbox (`email_messages`); fachliche Module rufen nur `queue_mail(template_key, recipient, context, related, idempotency_key)` auf (TA-M04).
@@ -109,6 +114,7 @@ frontend/src/
 ├── pages/accounts/      Kontenliste, Kontoformular, Freigaben
 ├── pages/transactions/  Umsatzliste, Buchung erfassen und ansehen
 ├── pages/assignment/    Kategorien, Regeln, Umbuchungen
+├── pages/reports/       Auswertungen, Budgets, Vorschau; Diagramme (charts.tsx) als SVG ohne Bibliothek
 ├── pages/bank/          Bankzugänge, Abrufdialog, Verlauf
 ├── pages/imports/       Dateien, Vorschau, Spaltenzuordnung
 ├── pages/admin/         sys-Seiten
@@ -117,7 +123,8 @@ frontend/src/
 ```
 
 - Navigation aus `nav.ts`; `nav.test.ts` prüft die Reihenfolge der Sys-Gruppen, das Recht jedes Punktes und dass jede Route dasselbe Recht verlangt (TA-N06).
-- Die Menügruppe Auswertungen kommt erst mit ihrer Phase hinzu. Zugänge und Abruf stehen gemeinsam unter **Konten → Kontenabruf** statt auf zwei Seiten (B-UI-02).
+- Diagramme verwenden zwei feste Datenfarben, geprüft auf Farbfehlsichtigkeit und beide Darstellungen. Sie sind mit Maus, Finger und Pfeiltasten ablesbar; alle Werte stehen zusätzlich als Text oder Tabelle auf der Seite.
+- Zugänge und Abruf stehen gemeinsam unter **Konten → Kontenabruf** statt auf zwei Seiten (B-UI-02).
 - Beträge bleiben im Browser Text (`components/money.ts`); verbindlich rechnet nur der Server. Beim Aufteilen zeigt die Oberfläche den offenen Rest, gerechnet in ganzen Cent.
 
 ## 6. Navigationsfarbe (TA-F01–F04)
@@ -156,6 +163,11 @@ Kontraste (WCAG 2.2, geprüft in `frontend/src/styles/contrast.test.ts`):
 | Navigation einklappen (TA-N04) | nur mobil als Schublade, keine Symbolleiste am Computer | offen, auch in der Vorlage |
 | Quarantäne für Uploads (TA-X02) | Dateien mit Befund werden abgewiesen, nicht aufbewahrt | Schadcode muss nicht auf dem Server liegen; die Person hat das Original |
 | Gemeinsame Anmeldung (TA-SSO01–10) | nicht vorhanden | der Anmeldedienst existiert noch nicht |
+
+**Ausnahme in der Schwachstellenprüfung:** CVE-2026-137940 (Pillow, Bibliothek für das Logo im PDF) ist ausgenommen, weil es noch
+keine korrigierte Version gibt. Die Lücke betrifft Berechnungen mit `ImageMath` auf präparierten TIFF-Dateien. Die Anwendung ruft
+`ImageMath` nicht auf und liest nur PNG, JPEG und WebP; ein Test prüft beides. Die Ausnahme entfällt mit der nächsten
+korrigierten Version.
 
 Herkunft der Grundausstattung und Vorschläge für die Vorlage: ADR 0002.
 

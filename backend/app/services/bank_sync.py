@@ -49,7 +49,7 @@ from app.models import (
     User,
 )
 from app.schemas.banking import PromptOut, ResultOut, RunOut
-from app.services import audit, bank_booking, bank_notices, bank_settings
+from app.services import audit, bank_booking, bank_settings, notices
 from app.services.bank_connections import own, seal, unseal
 from app.workers.trigger import trigger_sync
 
@@ -481,7 +481,7 @@ def _merge_accounts(job: _Job, remote: dict[str, RemoteAccount]) -> list[tuple[u
                 ca = ConnectionAccount(id=uuid.uuid4(), connection_id=c.id, bank_key=key)
                 db.add(ca)
                 if not job.first:
-                    bank_notices.send(db, job.owner_id, "bank_account_new", str(ca.id))
+                    notices.send(db, job.owner_id, "bank_account_new", str(ca.id))
             ca.position, ca.iban, ca.product, ca.holder = i, a.iban, a.product, a.holder
             ca.type, ca.currency, ca.missing_since = a.type, a.currency, None
             ca.can_balance, ca.can_transactions = a.can_balance, a.can_transactions
@@ -489,7 +489,7 @@ def _merge_accounts(job: _Job, remote: dict[str, RemoteAccount]) -> list[tuple[u
             if key not in remote and ca.missing_since is None:
                 ca.missing_since = utcnow()
                 if ca.account_id:
-                    bank_notices.send(db, job.owner_id, "bank_account_missing", f"{ca.id}:{berlin_today()}")
+                    notices.send(db, job.owner_id, "bank_account_missing", f"{ca.id}:{berlin_today()}")
         db.commit()
         return [
             (ca.id, ca.bank_key)
@@ -541,7 +541,7 @@ def _sync_account(
                 if db.scalar(visible_accounts(_principal(db, job.owner_id)).where(Account.id == account.id)):
                     # Dieselbe Abweichung wird nur einmal gemeldet; der Schlüssel enthält keinen Betrag
                     mark = uuid.uuid5(ca.id, str(difference))
-                    bank_notices.send(db, job.owner_id, "bank_balance", str(mark), f"/konten/{account.id}")
+                    notices.send(db, job.owner_id, "bank_balance", str(mark), f"/konten/{account.id}")
         elif ca.derive_opening:
             messages.append("Die Bank meldet keinen Saldo. Bitte tragen Sie beim Konto den Anfangssaldo ein.")
         ca.last_success_at = utcnow()
@@ -615,9 +615,9 @@ def _consequences(db: Session, job: _Job, status: str, error: BankError | None) 
         _write_connection(db, job.connection_id, status="halted", halt_reason=error.code, pin_enc=None)
     if status == "approval":
         _write_connection(db, job.connection_id, approval_needed=True)
-        bank_notices.send(db, job.owner_id, "bank_approval", str(job.run_id))
+        notices.send(db, job.owner_id, "bank_approval", str(job.run_id))
     elif job.scheduled and status in ("failed", "partial"):
-        bank_notices.send(db, job.owner_id, "bank_failed", f"{job.connection_id}:{berlin_today()}")
+        notices.send(db, job.owner_id, "bank_failed", f"{job.connection_id}:{berlin_today()}")
 
 
 # ------------------------------------------------------------------------------------------------- Aufsicht

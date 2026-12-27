@@ -616,7 +616,7 @@ def test_child_sees_only_the_account(mum, linked, bank, started, family):  # noq
     assert "Harzer" not in json.dumps(seen["bank"])
     for path in ("banks", "connections", "runs"):
         assert kid.client.get(f"{API}/bank/{path}").status_code == 403
-    assert ok(kid.client.get(f"{API}/notifications/preferences")) == []
+    assert not any(p["type"].startswith("bank") for p in ok(kid.client.get(f"{API}/notifications/preferences")))
 
 
 def test_answer_reaches_only_the_waiting_prompt(mum, linked, started, db, monkeypatch):

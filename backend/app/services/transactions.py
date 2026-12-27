@@ -2,12 +2,13 @@
 
 import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import cast
 
-from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select, tuple_
 from sqlalchemy.orm import Session, selectinload
 
 from app.authz.accounts import account_or_404, visible_accounts
@@ -54,47 +55,74 @@ def _search(term: str) -> ColumnElement[bool]:
     return or_(*conditions)
 
 
-def list_transactions(
-    db: Session,
-    principal: Principal,
-    *,
-    account_id: uuid.UUID | None,
-    q: str | None,
-    date_from: date | None,
-    date_to: date | None,
-    direction: str | None,
-    import_id: uuid.UUID | None,
-    category: str | None,
-    transfer: str | None,
-    pending: bool | None = None,
-    amount_min: Decimal | None,
-    amount_max: Decimal | None,
-    offset: int,
-    limit: int,
-) -> TransactionPage:
+@dataclass(frozen=True)
+class Filter:
+    """Filter der Umsatzliste (B-UI-04). Ohne Konten: alle sichtbaren."""
+
+    account_ids: Sequence[uuid.UUID] = ()
+    q: str | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    direction: str | None = None
+    import_id: uuid.UUID | None = None
+    category: str | None = None  # Kennung, „none“ oder „transfer“
+    exact: bool = False  # nur diese Kategorie, ohne Unterkategorien
+    transfer: str | None = None
+    pending: bool | None = None
+    amount_min: Decimal | None = None
+    amount_max: Decimal | None = None
+
+
+def _conditions(
+    db: Session, principal: Principal, f: Filter
+) -> tuple[list[ColumnElement[bool]], list[ColumnElement[bool]], ColumnElement[bool]]:
+    """Bedingungen an die Buchung, Bedingungen an den Teilbetrag und die Zählregel für die gewählten Konten."""
     visible = transfers.account_ids(db, principal)
-    ids = [account_or_404(db, principal, account_id)[0].id] if account_id else visible
+    ids = [account_or_404(db, principal, i)[0].id for i in f.account_ids] or visible
+    q, amount_min, amount_max = f.q, f.amount_min, f.amount_max
     where: list[ColumnElement[bool]] = [Transaction.account_id.in_(ids)]
     if q and q.strip():
         where += [_search(word) for word in q.split()[:6]] if "," not in q else [_search(q.strip())]
-    if date_from:
-        where.append(Transaction.booking_date >= date_from)
-    if date_to:
-        where.append(Transaction.booking_date <= date_to)
-    if direction:
-        where.append(Transaction.amount > 0 if direction == "in" else Transaction.amount < 0)
-    if pending is not None:
-        where.append(Transaction.pending.is_(pending))
-    if import_id:
-        where.append(Transaction.import_id == import_id)
+    if f.date_from:
+        where.append(Transaction.booking_date >= f.date_from)
+    if f.date_to:
+        where.append(Transaction.booking_date <= f.date_to)
+    if f.pending is not None:
+        where.append(Transaction.pending.is_(f.pending))
+    if f.import_id:
+        where.append(Transaction.import_id == f.import_id)
     if amount_min is not None:
         where.append(func.abs(Transaction.amount) >= amount_min)
     if amount_max is not None:
         where.append(func.abs(Transaction.amount) <= amount_max)
     # Bedingungen an den Teilbetrag: Summen zählen nur die Teilbeträge, auf die sie zutreffen
-    parts = part_conditions(db, category, transfer, visible)
+    parts = part_conditions(f, visible, ids)
+    if f.direction:
+        parts.append(TransactionPart.amount > 0 if f.direction == "in" else TransactionPart.amount < 0)
+    return where, parts, transfer_within(ids)
+
+
+def select_all(db: Session, principal: Principal, f: Filter) -> Iterator[list[Transaction]]:
+    """Alle gefundenen Buchungen in Blöcken, neueste zuerst (Export)."""
+    where, parts, _ = _conditions(db, principal, f)
+    if parts:
+        where.append(exists().where(TransactionPart.transaction_id == Transaction.id, *parts))
+    last: tuple[date, uuid.UUID] | None = None
+    while True:
+        page = where if last is None else [*where, tuple_(Transaction.booking_date, Transaction.id) < last]
+        stmt = select(Transaction).where(*page).options(selectinload(Transaction.parts))
+        block = list(db.scalars(stmt.order_by(Transaction.booking_date.desc(), Transaction.id.desc()).limit(500)))
+        if not block:
+            return
+        last = (block[-1].booking_date, block[-1].id)
+        yield block
+        for tx in block:
+            db.expunge(tx)
+
+
+def list_transactions(db: Session, principal: Principal, f: Filter, offset: int, limit: int) -> TransactionPage:
+    where, parts, neutral = _conditions(db, principal, f)
     of_transaction = TransactionPart.transaction_id == Transaction.id
-    neutral = _transfer_within(ids)
     # Vorgemerkte Umsätze stehen in der Liste, aber nicht in den Summen (B-F-12)
     booked = Transaction.pending.is_(False)
     total, sum_in, sum_out, excluded = db.execute(
@@ -127,7 +155,7 @@ def list_transactions(
     )
 
 
-def _transfer_within(account_ids: list[uuid.UUID]) -> ColumnElement[bool]:
+def transfer_within(account_ids: Sequence[uuid.UUID]) -> ColumnElement[bool]:
     """Zählregel (B-U-05): Umbuchung, deren beide Konten in der betrachteten Auswahl liegen."""
     return exists().where(
         Transfer.id == TransactionPart.transfer_id,
@@ -137,23 +165,28 @@ def _transfer_within(account_ids: list[uuid.UUID]) -> ColumnElement[bool]:
 
 
 def part_conditions(
-    db: Session, category: str | None, transfer: str | None, visible: list[uuid.UUID]
+    f: Filter, visible: Sequence[uuid.UUID], selected: Sequence[uuid.UUID]
 ) -> list[ColumnElement[bool]]:
     """Filter nach Kategorie und Umbuchung. Nicht sichtbare Umbuchungen verhalten sich wie gewöhnliche Buchungen."""
     out: list[ColumnElement[bool]] = []
+    category, transfer = f.category, f.transfer
     if category == "none":
-        out += [TransactionPart.category_id.is_(None), ~_transfer_within(visible)]
+        out += [TransactionPart.category_id.is_(None), ~transfer_within(visible)]
+    elif category == "transfer":
+        # Ohne Kategorie, aber in der Auswahl gezählt: Das andere Konto ist sichtbar, jedoch nicht ausgewählt
+        out += [TransactionPart.category_id.is_(None), transfer_within(visible), ~transfer_within(selected)]
     elif category:
         try:
             wanted = uuid.UUID(category)
         except ValueError:
             raise bad_request("Unbekannte Kategorie.") from None
         children = select(Category.id).where(Category.parent_id == wanted)
-        out.append(or_(TransactionPart.category_id == wanted, TransactionPart.category_id.in_(children)))
+        own = TransactionPart.category_id == wanted
+        out.append(own if f.exact else or_(own, TransactionPart.category_id.in_(children)))
     if transfer == "no":
-        out.append(~_transfer_within(visible))
+        out.append(~transfer_within(visible))
     elif transfer:
-        out.append(_transfer_within(visible))
+        out.append(transfer_within(visible))
     return out
 
 

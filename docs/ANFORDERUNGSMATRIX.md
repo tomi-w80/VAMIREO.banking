@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.4.0 |
+| Stand | 26.12.2026, Version 0.5.0 |
 | Grundlagen | `PFLICHTENHEFT_VAMIREO.banking.md` 0.4; [VAMIREO.sys](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md) 1.3 |
 
 **Status:** „umgesetzt, getestet“ heißt durch einen automatischen Test belegt, „umgesetzt“ nur durchgesehen, „teilweise“ mit
@@ -10,7 +10,7 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 
 ## 1. Fachliche Anforderungen
 
-22 „offen“, 14 „teilweise“, 8 „umgesetzt“, 9 „umgesetzt, Simulation geprüft“, 58 „umgesetzt, getestet“.
+13 „offen“, 12 „teilweise“, 8 „umgesetzt“, 9 „umgesetzt, Simulation geprüft“, 69 „umgesetzt, getestet“.
 
 | ID | Anforderung | Stufe | Umsetzung | Nachweis | Status |
 |---|---|---|---|---|---|
@@ -22,9 +22,9 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-G-06 | Ausgehende Verbindungen nur zu den bestätigten FinTS-Adressen der eingerichteten Banken sowie zu selbst … | MUSS | Verbindungen nur zu Adressen der Bankenliste, nur HTTPS auf Port 443, keine Weiterleitungen | test_only_https, test_admin_settings_and_banks; E2E (keine externen Anfragen) | umgesetzt, getestet |
 | B-UI-01 | VAMIREO-Schale mit den Reitern banking und sys, installierbar als App (PWA), hell und dunkel, nutzbar auf PC, … | MUSS | Schale, Marineblau mit Türkis (OE-11 noch zu bestätigen), hell/dunkel, ab 360 px | E2E mit axe; Gerätetests ausstehend | teilweise |
 | B-UI-06 | Produktlogo ist `assets/branding/vamireo-banking-logo-original.png`. Es wird unverändert verwendet; … | MUSS | Original unverändert, Zuschnitt und Symbole per Skript | test_branding_returns_original_logo; E2E | umgesetzt, getestet |
-| B-UI-02 | Navigation, sichtbar je nach Recht: | MUSS | Übersicht, Konten mit Kontenabruf, Zuordnung, Haushalt, sys → Banking; Auswertungen mit 0.5, Importprofile je Konto statt unter sys | nav.test.ts | teilweise |
-| B-UI-03 | Die Startseite zeigt alle für die Person sichtbaren Konten nach Gruppen mit Saldo und Stand, die Gesamtsumme, … | MUSS | Konten, Gesamtsumme, Aufgaben zu Zuordnung und Bankzugängen; Monatszahlen mit 0.5 | bank.test.ts; E2E Eltern, Kind | teilweise |
-| B-UI-04 | Umsatzliste über ein, mehrere oder alle sichtbaren Konten mit Volltextsuche und Filtern nach Zeitraum, Konto, … | MUSS | Liste über alle sichtbaren Konten, Suche, Filter mit Status, Kategorie in der Zeile, Mehrfachauswahl | test_search_and_filters, test_bulk_category_and_filters, test_pending_keeps_category_when_booked; E2E | umgesetzt, getestet |
+| B-UI-02 | Navigation, sichtbar je nach Recht: | MUSS | Übersicht, Konten mit Kontenabruf, Zuordnung, Auswertungen, Haushalt, sys → Banking; Importprofile je Konto statt unter sys | nav.test.ts; E2E | umgesetzt, getestet |
+| B-UI-03 | Die Startseite zeigt alle für die Person sichtbaren Konten nach Gruppen mit Saldo und Stand, die Gesamtsumme, … | MUSS | Konten, Gesamtsumme, Aufgaben, Einnahmen und Ausgaben des Monats mit Verweis auf die Umsätze | bank.test.ts, period.test.ts; E2E Eltern, Kind | umgesetzt, getestet |
+| B-UI-04 | Umsatzliste über ein, mehrere oder alle sichtbaren Konten mit Volltextsuche und Filtern nach Zeitraum, Konto, … | MUSS | Liste über ein, mehrere oder alle sichtbaren Konten, Suche, Filter mit Status, Kategorie in der Zeile, Mehrfachauswahl | test_search_and_filters, test_bulk_category_and_filters, test_every_category_row_matches_the_filtered_list; E2E | umgesetzt, getestet |
 | B-UI-05 | Bei jedem Saldo steht, wann und woraus er stammt: von der Bank gemeldet, aus einem Auszug oder berechnet. | MUSS | Anfangssaldo, berechnet oder von der Bank gemeldet, jeweils mit Datum; Saldo der Bank auf der Kontoseite | test_balance_only_account_shows_bank_balance; E2E | umgesetzt, getestet |
 | B-R-01 | Eine Installation entspricht einem Haushalt mit mehreren Personen, jede mit eigenem Benutzerkonto. Lokale … | MUSS | Rollenzuweisung haushaltsweit, lokale Konten | test_admin.py | umgesetzt, getestet |
 | B-R-02 | Zugriff wird je Person und Konto vergeben. Die Stufen bauen aufeinander auf: | MUSS | `account_access`, `app/authz/accounts.py` | test_levels_build_on_each_other | umgesetzt, getestet |
@@ -63,7 +63,7 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-I-04 | Originaldatei unverändert und verschlüsselt ablegen, mit Prüfsumme, Zeitpunkt und Person. Jede importierte … | MUSS | AES-256-GCM, SHA-256, Verweis je Buchung, ClamAV | test_import_detects_account_and_books_only_after_confirmation, test_infected_file_is_rejected | umgesetzt, getestet |
 | B-I-05 | Ein Import lässt sich als Ganzes zurücknehmen. Wurden Buchungen inzwischen kategorisiert, geteilt oder … | MUSS | Rücknahme mit Angabe der Folgen; Kategorien und Teilungen ab 0.3 | test_manual_booking_is_merged_and_restored_on_revert, test_own_data_only_on_imported_bookings; E2E | umgesetzt, getestet |
 | B-I-06 | Überwachter Ordner auf dem Server je Konto: Eine abgelegte Datei wird eingelesen und als Aufgabe zur Prüfung … | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
-| B-I-07 | Erinnerung, wenn für ein Offline-Konto der erwartete monatliche Auszug fehlt. | SOLL | spätere Phase, siehe `ENTWICKLUNGSPLAN.md` | – | offen |
+| B-I-07 | Erinnerung, wenn für ein Offline-Konto der erwartete monatliche Auszug fehlt. | SOLL | Hinweis je Konto und Person nach einstellbarer Zahl von Tagen | test_overdue_statement_and_exceeded_budget | umgesetzt, getestet |
 | B-I-10 | Importprofil je Bank: Trennzeichen bzw. Tabellenblatt, Zeichensatz, Kopfzeile, Datums- und Zahlenformat, … | MUSS | Vorschlag, Zuordnung, Format, Vorzeichenregel | test_statements.py, test_mapping_is_remembered_and_changed_layout_stops_the_import; E2E | umgesetzt, getestet |
 | B-I-11 | Profile werden gespeichert und beim nächsten Import automatisch erkannt. Ändert die Bank ihr Format, bricht … | MUSS | je Konto und Format gespeichert | test_mapping_is_remembered_and_changed_layout_stops_the_import | umgesetzt, getestet |
 | B-I-20 | PDF-Kontoauszüge mit Textebene über ein Leseprofil je Bank und Layout auswerten: Auszugsnummer, Zeitraum, … | MUSS | Leseprofil „Transaktionsansicht“ mit mehrzeiligen Texten und mehreren Seiten; Auszüge mit Anfangssaldo und Nummer offen | test_easybank_pdf_is_read_completely | teilweise |
@@ -105,16 +105,16 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-C-08 | Regeln wirken nur auf Konten, die ihr Ersteller bearbeiten darf, und sind für andere nur sichtbar, soweit sie … | MUSS | Prüfung bei jeder Anwendung, Sichtbarkeit nach Konten | test_rules_stay_within_the_accounts…, test_foreign_rules_are_hidden… | umgesetzt, getestet |
 | B-C-09 | Schlagwörter zusätzlich zur Kategorie, zum Beispiel „Urlaub 2027“. | SOLL | Phase 0.6 | – | offen |
 | B-C-10 | Belege (PDF, Bild) an Buchungen anhängen. | SOLL | Phase 0.6 | – | offen |
-| B-A-01 | Einnahmen und Ausgaben je Monat, Jahr und freiem Zeitraum, mit Vergleich zum Vorzeitraum. | MUSS | Phase 0.5 | – | offen |
-| B-A-02 | Summen je Haupt- und Unterkategorie mit Diagramm und Tabelle, aufklappbar bis zur einzelnen Buchung. | MUSS | Phase 0.5 | – | offen |
-| B-A-03 | Verlauf von Kontoständen und Gesamtsaldo. Zeiträume ohne gesicherte Daten sind als Lücke erkennbar. | MUSS | Phase 0.5 | – | offen |
-| B-A-04 | Jede Auswertung nennt die einbezogenen Konten, folgt der Zählregel B-U-05 und weist nicht zugeordnete … | MUSS | Phase 0.5 | – | offen |
-| B-A-05 | Export der Umsätze und Auswertungen als CSV, Auswertungen auch als PDF; stets nur mit sichtbaren Konten. | MUSS | Phase 0.5 | – | offen |
-| B-A-06 | Budgets je Kategorie und Monat mit Stand und Hinweis bei Überschreitung. | SOLL | Phase 0.5 | – | offen |
-| B-A-07 | Wiederkehrende Zahlungen erkennen und daraus den voraussichtlichen Kontostand der nächsten Wochen berechnen, … | SOLL | Phase 0.5 | – | offen |
-| B-A-08 | Verträge mit Laufzeit, Kündigungsfrist und Erinnerung. | KANN | Phase 0.5 | – | offen |
+| B-A-01 | Einnahmen und Ausgaben je Monat, Jahr und freiem Zeitraum, mit Vergleich zum Vorzeitraum. | MUSS | Einnahmen und Ausgaben je Monat, Jahr, freiem Zeitraum mit Vergleich | test_cashflow_by_month_and_year_with_comparison, test_previous_period; E2E | umgesetzt, getestet |
+| B-A-02 | Summen je Haupt- und Unterkategorie mit Diagramm und Tabelle, aufklappbar bis zur einzelnen Buchung. | MUSS | Kategorien im Vergleich mit Balken, aufklappbar, Verweis auf die Umsätze | test_every_category_row_matches_the_filtered_list; E2E | umgesetzt, getestet |
+| B-A-03 | Verlauf von Kontoständen und Gesamtsaldo. Zeiträume ohne gesicherte Daten sind als Lücke erkennbar. | MUSS | Vermögensverlauf gesamt und je Konto; ungesicherte Abschnitte gestrichelt und benannt | test_wealth_matches_the_account_list_and_shows_gaps, test_wealth_marks_time_after_the_last_statement | umgesetzt, getestet |
+| B-A-04 | Jede Auswertung nennt die einbezogenen Konten, folgt der Zählregel B-U-05 und weist nicht zugeordnete … | MUSS | Konten auf jeder Auswertung und im Export; eigene Zeilen für nicht Zugeordnetes und Umbuchungen nach außen | test_transfers_count_only_if_one_account_is_outside, test_default_selection_follows_the_total | umgesetzt, getestet |
+| B-A-05 | Export der Umsätze und Auswertungen als CSV, Auswertungen auch als PDF; stets nur mit sichtbaren Konten. | MUSS | CSV für Umsätze, CSV und PDF für Auswertungen und Budgets, nur sichtbare Konten | test_child_reports_and_exports_do_not_reveal_other_accounts, test_large_export_is_complete, test_pdf_has_logo_household_and_accounts; E2E | umgesetzt, getestet |
+| B-A-06 | Budgets je Kategorie und Monat mit Stand und Hinweis bei Überschreitung. | SOLL | Budgets des Haushalts und eigene, gültig ab Monat, Hinweis bei Überschreitung | test_household_budgets_are_shared_and_keep_their_history, test_child_budgets_are_private; E2E | umgesetzt, getestet |
+| B-A-07 | Wiederkehrende Zahlungen erkennen und daraus den voraussichtlichen Kontostand der nächsten Wochen berechnen, … | SOLL | Erkennung wöchentlich bis jährlich, Vorschau bis 26 Wochen, einzelne Zahlungen ausblendbar | test_forecast_from_recurring_payments, test_reports_rules.py; E2E | umgesetzt, getestet |
+| B-A-08 | Verträge mit Laufzeit, Kündigungsfrist und Erinnerung. | KANN | Phase 0.6 | – | offen |
 | B-N-01 | Über die Glocke und auf Wunsch per E-Mail: Freigabe nötig, Abruf fehlgeschlagen, Importdatei zu prüfen, Saldo … | MUSS | Freigabe, Fehler, Saldo, neue und entfallene Konten; Hinweis auf Importdateien mit dem überwachten Ordner | test_failed_schedule_notifies_and_mails_on_request, test_balance_difference_is_reported_once | teilweise |
-| B-N-02 | Einstellbare Hinweise: Kontostand unter einem Wert, hohe Abbuchung, Budget überschritten, Auszug überfällig. | SOLL | Phase 0.5 | – | offen |
+| B-N-02 | Einstellbare Hinweise: Kontostand unter einem Wert, hohe Abbuchung, Budget überschritten, Auszug überfällig. | SOLL | alle vier Hinweise, Glocke und E-Mail je Art | test_low_balance_is_reported_once_until_it_recovers, test_large_debit_reports_only_new_bank_bookings, test_overdue_statement_and_exceeded_budget; E2E | umgesetzt, getestet |
 | B-M-01 | Einmalige Übernahme früherer Umsätze aus WISO Mein Geld über dessen Dateiexport, mit frei wählbarer Zuordnung … | KANN | Phase 0.6 | – | offen |
 | B-M-02 | Ohne Übernahme beginnt jedes Konto mit einem Anfangssaldo zum Stichtag. Ältere Umsätze lassen sich später … | MUSS | ältere Umsätze ändern den Kontostand nicht | test_older_bookings_do_not_change_the_balance | umgesetzt, getestet |
 | B-M-03 | Vollständiger Export aller Daten eines Haushalts in offenen Formaten, damit ein späterer Wechsel möglich … | MUSS | Phase 0.6 | – | offen |
@@ -184,7 +184,7 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | TA-S03 | Jede Änderung im Sys-Bereich wird im Audit-Protokoll festgehalten (wer, wann, was, vorher/nachher ohne Geheimnisse). | MUSS | audit.record bei jeder Sys-Änderung, Geheimnisse maskiert | test_role_grant_and_revoke_are_audited, test_organization_master_data | umgesetzt, getestet |
 | TA-O01 | Unter Sys → Organisation werden Name, Kurzname, Anschrift, Telefon, E-Mail und Website der Organisation gepflegt. | MUSS | sys → Organisation | test_organization_master_data; E2E | umgesetzt, getestet |
 | TA-O02 | Dort wird das Logo hochgeladen: PNG, JPEG oder WEBP, höchstens 1 MB, Vorschau vor dem Speichern, Zurücksetzen auf das … | MUSS | PNG/JPEG/WEBP ≤ 1 MB, Vorschau, Zurücksetzen | test_custom_logo; E2E | umgesetzt, getestet |
-| TA-O03 | Das Logo erscheint oben links in der Kopfzeile, auf der Anmeldeseite, in PDF-Dokumenten und auf Wunsch in E-Mails. | MUSS | Kopfzeile und Anmeldeseite; PDF und E-Mail, sobald es sie gibt | test_custom_logo | teilweise |
+| TA-O03 | Das Logo erscheint oben links in der Kopfzeile, auf der Anmeldeseite, in PDF-Dokumenten und auf Wunsch in E-Mails. | MUSS | Kopfzeile und Anmeldeseite; Auswertungen als PDF; E-Mails ohne Logo | test_custom_logo, test_pdf_has_logo_household_and_accounts | teilweise |
 | TA-O04 | SVG wird nicht angenommen (eingebettete Skripte). | MUSS | SVG abgelehnt | test_custom_logo | umgesetzt, getestet |
 | TA-O05 | VAMIREO als Branding: Das VAMIREO-Produktlogo bleibt unverändert und ist außerhalb der Kopfzeile sichtbar: auf der … | MUSS | VAMIREO-Logo auf Anmeldeseite und Software-Info | test_branding_returns_original_logo; E2E (bytegleich) | umgesetzt, getestet |
 | TA-O06 | Mehrere Gesellschaften oder Einrichtungen mit eigener Anschrift sind möglich, wenn das Pflichtenheft es verlangt. | KANN | ein Haushalt je Installation (B-R-01) | – | nicht zutreffend |

@@ -73,7 +73,10 @@ jobs:
           BANKING_TEST_REQUIRE_LDAP: "1"
         run: pytest -q -rs
       - name: Abhängigkeiten auf bekannte Schwachstellen prüfen
-        run: pip-audit --skip-editable
+        # CVE-2026-137940 (Pillow, ImageMath mit präpariertem TIFF): noch keine korrigierte Version, ältere haben weitere
+        # Lücken. Die Anwendung nutzt ImageMath nicht und liest kein TIFF (tests/unit/test_reports_rules.py).
+        # Ausnahme entfernen, sobald es eine korrigierte Version gibt.
+        run: pip-audit --skip-editable --ignore-vuln CVE-2026-137940
 
   frontend:
     runs-on: ubuntu-24.04
@@ -131,6 +134,7 @@ jobs:
           LINKS="SELECT count(*) || md5(coalesce(string_agg(t::text, '|' ORDER BY t.id), '')) FROM transfers t"
           BANK="SELECT count(*) || md5(coalesce(string_agg(b::text, '|' ORDER BY b.id), '')) FROM bank_connections b"
           BANKACC="SELECT count(*) || md5(coalesce(string_agg(b::text, '|' ORDER BY b.id), '')) FROM connection_accounts b"
+          PLAN="SELECT (SELECT count(*) || md5(string_agg(b::text, '|' ORDER BY b.id)) FROM budgets b) || (SELECT count(*) || md5(string_agg(a::text, '|' ORDER BY a::text)) FROM account_alerts a)"
           $C exec -T backend sh -c 'echo fiktiv > /data/documents/ci-probe.txt'
           before=$(q "$SUM"); test "$(q 'SELECT count(*) FROM accounts')" -gt 0
           txbefore=$(q "$TX"); test "$(q 'SELECT count(*) FROM transactions')" -gt 0
@@ -138,10 +142,12 @@ jobs:
           linksbefore=$(q "$LINKS"); test "$(q 'SELECT count(*) FROM transfers')" -gt 0
           bankbefore=$(q "$BANK"); test "$(q 'SELECT count(*) FROM bank_connections WHERE pin_enc IS NOT NULL')" -gt 0
           bankaccbefore=$(q "$BANKACC"); test "$(q 'SELECT count(*) FROM connection_accounts')" -gt 0
+          planbefore=$(q "$PLAN"); test -n "$planbefore"
           scripts/backup.sh
           F=$(ls -t backups/*.tar.gpg | head -1)
           q "UPDATE accounts SET name = 'GEAENDERT'" >/dev/null
           q "DELETE FROM transactions" >/dev/null
+          q "DELETE FROM budgets" >/dev/null
           $C exec -T backend sh -c 'mv /data/documents/ci-probe.txt /data/documents/verschoben.txt'
           test "$(q "$SUM")" != "$before"
           scripts/restore.sh --yes "$F"
@@ -151,6 +157,7 @@ jobs:
           test "$(q "$LINKS")" = "$linksbefore"
           test "$(q "$BANK")" = "$bankbefore"
           test "$(q "$BANKACC")" = "$bankaccbefore"
+          test "$(q "$PLAN")" = "$planbefore"
           $C exec -T backend sh -c 'test "$(cat /data/documents/ci-probe.txt)" = fiktiv && test ! -e /data/documents/verschoben.txt'
           curl -fsS http://127.0.0.1:8491/api/health/ready >/dev/null
       - name: Parallelbetrieb (TA-G04)

@@ -3,7 +3,7 @@
 Grundausstattung: LDAP-Nachprüfung aktiver Sitzungen, Bereinigung abgelaufener Sitzungen und
 Anmeldeversuche, E-Mail-Versand (Outbox), Update-Mitteilung je Version, Löschen gelesener
 Benachrichtigungen nach der eingestellten Frist (TA-BN03). Dazu die Bankabrufe (B-F-05, B-F-06) in eigener
-Warteschlange.
+Warteschlange und die einstellbaren Hinweise (B-N-02).
 """
 
 from celery import Celery
@@ -32,6 +32,8 @@ celery_app.conf.update(
     task_routes={"banking.bank_sync": {"queue": "bank"}},
     beat_schedule={
         "bank-supervise": {"task": "banking.bank_supervise", "schedule": 30.0},
+        # B-N-02: Kontostand, hohe Abbuchung, Budget, überfälliger Auszug
+        "alerts": {"task": "banking.alerts", "schedule": 300.0},
         "ldap-revalidate": {"task": "banking.ldap_revalidate", "schedule": 60.0},
         "sessions-cleanup": {"task": "banking.sessions_cleanup", "schedule": 15 * 60.0},
         "login-attempts-cleanup": {"task": "banking.login_attempts_cleanup", "schedule": 6 * 3600.0},

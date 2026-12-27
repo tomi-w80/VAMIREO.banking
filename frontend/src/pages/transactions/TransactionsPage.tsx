@@ -1,9 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { api } from "../../api/client";
+import { API, api } from "../../api/client";
 import { BOOKING_DATA, useAccounts, useAction } from "../../api/hooks";
 import type { Transaction, TransactionPage } from "../../api/types";
+import { AccountPicker } from "../../components/AccountPicker";
 import { CategoryField } from "../../components/CategorySelect";
 import { moneyInput, parseMoney } from "../../components/money";
 import { Alert, ErrorAlert, Field, Loading, SelectField } from "../../components/ui";
@@ -20,6 +21,7 @@ const FILTERS = {
   art: "direction",
   suche: "q",
   kategorie: "category",
+  genau: "exact",
   umbuchung: "transfer",
   vorgemerkt: "pending",
   ab: "amount_min",
@@ -76,6 +78,8 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
         const next = new URLSearchParams(old);
         if (value) next.set(key, value);
         else next.delete(key);
+        // „Nur Hauptkategorie“ stammt aus einer Auswertung und gilt nur für die dort gewählte Kategorie
+        if (key === "kategorie") next.delete("genau");
         if (key !== "seite") next.delete("seite");
         return next;
       },
@@ -95,9 +99,15 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
   const query = new URLSearchParams({ limit: String(PAGE), offset: String((page - 1) * PAGE) });
   for (const [own, server] of Object.entries(FILTERS)) {
     const v = params.get(own);
-    if (v) query.set(server, v);
+    if (!v) continue;
+    if (own === "konto") v.split(",").forEach((id) => id && query.append(server, id));
+    else query.set(server, v);
   }
   if (unassigned) query.set("category", "none");
+  // Der Export enthält alle gefundenen Umsätze, nicht nur diese Seite
+  const exportQuery = new URLSearchParams(query);
+  exportQuery.delete("limit");
+  exportQuery.delete("offset");
   const categorize = useAction(
     (ids: string[]) =>
       api.post<{ changed: number; skipped: number }>("/transactions/categorize", { ids, category_id: bulk }),
@@ -160,14 +170,11 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
             placeholder="Name, Text oder Betrag"
             onChange={(e) => setTerm(e.target.value)}
           />
-          <SelectField
-            label="Konto"
-            value={params.get("konto") ?? ""}
-            onChange={(v) => set("konto", v)}
-            options={[
-              { value: "", label: "Alle Konten" },
-              ...all.map((a) => ({ value: a.id, label: a.name })),
-            ]}
+          <AccountPicker
+            accounts={all}
+            value={(params.get("konto") ?? "").split(",").filter(Boolean)}
+            onChange={(ids) => set("konto", ids.join(","))}
+            empty="Alle Konten"
           />
           <SelectField
             label="Art"
@@ -197,7 +204,11 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
                 value={params.get("kategorie") ?? ""}
                 onChange={(v) => set("kategorie", v)}
                 empty="Alle"
-                extra={[{ value: "none", label: "Nicht zugeordnet" }]}
+                extra={[
+                  { value: "none", label: "Nicht zugeordnet" },
+                  { value: "transfer", label: "Umbuchung ohne Kategorie" },
+                ]}
+                hint={params.get("genau") ? "Ohne Unterkategorien" : undefined}
               />
               <SelectField
                 label="Umbuchungen"
@@ -310,6 +321,11 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
                 </button>
               </form>
             )}
+            <p>
+              <a className="btn small" href={`${API}/transactions/export?${exportQuery}`}>
+                Als CSV speichern
+              </a>
+            </p>
             <TransactionList
               items={q.data.items}
               accounts={all}

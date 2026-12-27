@@ -1,10 +1,13 @@
-import { useAccounts, useConnections, useTasks } from "../api/hooks";
+import { useAccounts, useConnections, useReport, useTasks } from "../api/hooks";
+import type { Cashflow } from "../api/types";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ADMIN_NAV } from "../components/shell/nav";
 import { Alert, ErrorAlert, Loading } from "../components/ui";
-import { AccountGroups, TotalStat } from "./accounts/common";
+import { today } from "../components/format";
+import { AccountGroups, Money, TotalStat } from "./accounts/common";
 import { bankTasks } from "./bank/bank";
+import { listLink, monthName, resolvePeriod } from "./reports/period";
 
 export function HomePage() {
   const { me, can } = useAuth();
@@ -32,6 +35,7 @@ export function HomePage() {
       )}
 
       {can("accounts.write") && <OpenTasks />}
+      {can("accounts.read") && <MonthOverview />}
       {can("accounts.read") && <AccountsOverview />}
 
       <div className="grid grid-2">
@@ -103,6 +107,40 @@ function OpenTasks() {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Einnahmen und Ausgaben des laufenden Monats; jede Zahl führt zu ihren Umsätzen (B-UI-03). */
+function MonthOverview() {
+  const { from, to } = resolvePeriod(new URLSearchParams(), "monat", today());
+  const r = useReport<Cashflow>(`/reports/cashflow?date_from=${from}&date_to=${to}`).data;
+  if (!r || r.accounts.length === 0) return null;
+  const stats = [
+    { label: "Einnahmen", value: r.total.income, direction: "in" as const },
+    { label: "Ausgaben", value: r.total.expense, direction: "out" as const },
+  ];
+  return (
+    <section className="card" aria-labelledby="monat">
+      <h2 id="monat">{monthName(from)}</h2>
+      <div className="stat-grid">
+        {stats.map((s) => (
+          <Link
+            key={s.label}
+            className="stat"
+            to={listLink({ accounts: r.accounts, from, to, direction: s.direction })}
+          >
+            <span className="stat-label">{s.label}</span>
+            <span className="stat-value">
+              <Money value={s.value} />
+            </span>
+            <span className="sr-only">Umsätze anzeigen</span>
+          </Link>
+        ))}
+      </div>
+      <Link className="btn" to="/auswertungen/kategorien">
+        Ausgaben nach Kategorien
+      </Link>
     </section>
   );
 }

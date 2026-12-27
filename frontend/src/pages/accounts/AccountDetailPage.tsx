@@ -10,10 +10,11 @@ import { Alert, ErrorAlert, Loading, useConfirm } from "../../components/ui";
 import { TransactionPanel } from "../transactions/TransactionPanel";
 import { AccessSelect } from "./AccessSelect";
 import { AccountForm } from "./AccountForm";
+import { AlertCard } from "./AlertCard";
 import { BankBadges, LEVEL_LABELS, Money, balanceOrigin, typeLabel } from "./common";
 import { AccountBankInfo } from "../bank/AccountBankInfo";
 
-const REFRESH = [["accounts"], ["household"]];
+const REFRESH = [["accounts"], ["household"], ["reports"]];
 
 const deletionScope = (n: number) =>
   n === 0
@@ -67,7 +68,7 @@ export function AccountDetailPage() {
   // Nach dem Löschen nur die Listen neu laden: Das Konto selbst gibt es nicht mehr.
   const remove = useAction(
     (version: number) => api.del(`/accounts/${id}?version=${version}`),
-    [["household"]],
+    [["household"], ["reports"]],
   );
   if (q.isLoading) return <Loading />;
   const a = q.data;
@@ -129,6 +130,7 @@ export function AccountDetailPage() {
         )}
       </section>
       <TransactionPanel account={a} />
+      {!a.archived_at && <AlertCard accountId={a.id} />}
       {manage && (
         <p>
           <button className="btn" aria-expanded={settings} onClick={() => setSettings(!settings)}>

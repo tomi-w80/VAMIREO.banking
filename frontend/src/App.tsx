@@ -20,6 +20,11 @@ import { RulesPage } from "./pages/assignment/RulesPage";
 import { TransfersPage } from "./pages/assignment/TransfersPage";
 import { ImportDetailPage } from "./pages/imports/ImportDetailPage";
 import { ImportPage } from "./pages/imports/ImportPage";
+import { BudgetsPage } from "./pages/reports/BudgetsPage";
+import { CashflowPage } from "./pages/reports/CashflowPage";
+import { CategoryReportPage } from "./pages/reports/CategoryReportPage";
+import { ForecastPage } from "./pages/reports/ForecastPage";
+import { WealthPage } from "./pages/reports/WealthPage";
 import { TransactionsPage } from "./pages/transactions/TransactionsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { RolesPage } from "./pages/admin/RolesPage";
@@ -142,6 +147,46 @@ export function App() {
           element={
             <Guard perm="accounts.read">
               <CategoriesPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="auswertungen/einnahmen-ausgaben"
+          element={
+            <Guard perm="accounts.read">
+              <CashflowPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="auswertungen/kategorien"
+          element={
+            <Guard perm="accounts.read">
+              <CategoryReportPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="auswertungen/vermoegen"
+          element={
+            <Guard perm="accounts.read">
+              <WealthPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="auswertungen/budgets"
+          element={
+            <Guard perm="budgets.manage|accounts.all">
+              <BudgetsPage />
+            </Guard>
+          }
+        />
+        <Route
+          path="auswertungen/vorschau"
+          element={
+            <Guard perm="accounts.read">
+              <ForecastPage />
             </Guard>
           }
         />

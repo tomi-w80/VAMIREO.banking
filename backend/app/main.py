@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.openapi.utils import get_openapi
 
 from app.api import health
-from app.api.internal import accounts, assignment, auth, bank, notifications, transactions
+from app.api.internal import accounts, assignment, auth, bank, notifications, reports, transactions
 from app.api.internal.admin import (
     audit,
     banking,
@@ -47,6 +47,7 @@ def create_app() -> FastAPI:
         accounts,
         transactions,
         assignment,
+        reports,
         bank,
         users,
         roles,

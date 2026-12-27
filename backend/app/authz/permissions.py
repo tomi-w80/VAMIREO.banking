@@ -24,7 +24,7 @@ _SYS = "system"
 _ACCOUNTS = "Konten"
 _ASSIGN = "Zuordnung"
 
-# Rechte für noch nicht umgesetzte Funktionen (Budgets …) kommen mit der jeweiligen
+# Rechte für noch nicht umgesetzte Funktionen kommen mit der jeweiligen
 # Phase hinzu, damit nichts ohne Wirkung sichtbar ist (TA-G09).
 CATALOG: tuple[PermissionDef, ...] = (
     # Welche Konten eine Person sieht, entscheidet die Freigabe je Konto (app/authz/accounts.py, B-R-02).
@@ -39,6 +39,8 @@ CATALOG: tuple[PermissionDef, ...] = (
     _p("accounts.all", _ACCOUNTS, "Alle Konten des Haushalts, auch künftige, mit der Stufe Verwalten"),
     _p("categories.manage", _ASSIGN, "Kategorien des Haushalts anlegen, ändern, zusammenführen und deaktivieren"),
     _p("rules.manage", _ASSIGN, "Regeln für Konten pflegen, die die Person bearbeiten darf"),
+    # Wer alle Konten sieht, pflegt die Budgets des Haushalts, sonst nur eigene für die zugeordneten Konten (B-A-06).
+    _p("budgets.manage", "Auswertungen", "Budgets festlegen"),
     # Einen Zugang verwaltet und benutzt nur, wer ihn angelegt hat; andere sehen nur seinen Stand (B-F-10).
     _p("connections.manage", _ACCOUNTS, "Eigene Bankzugänge einrichten und abrufen, Stand der übrigen Zugänge sehen"),
     _p("system.users.read", "System", "Benutzer ansehen (Liste, Details, Rollenzuweisungen)", _SYS),
@@ -130,7 +132,7 @@ DEFAULT_ROLES: tuple[RoleDef, ...] = (
         "eltern",
         "Eltern",
         "Alle Konten des Haushalts, auch künftige, mit der Stufe Verwalten; Konten anlegen und freigeben; "
-        "Kategorien und Regeln pflegen; eigene Bankzugänge (B-R-03).",
+        "Kategorien, Regeln und Budgets pflegen; eigene Bankzugänge (B-R-03).",
         frozenset(
             {
                 "accounts.read",
@@ -141,6 +143,7 @@ DEFAULT_ROLES: tuple[RoleDef, ...] = (
                 "connections.manage",
                 "categories.manage",
                 "rules.manage",
+                "budgets.manage",
             }
         ),
     ),
@@ -148,7 +151,7 @@ DEFAULT_ROLES: tuple[RoleDef, ...] = (
         "kind",
         "Kind",
         "Nur ausdrücklich zugeordnete Konten mit der je Konto vergebenen Stufe; keine Freigaben (B-R-03).",
-        frozenset({"accounts.read", "accounts.write", "rules.manage"}),
+        frozenset({"accounts.read", "accounts.write", "rules.manage", "budgets.manage"}),
     ),
     RoleDef(
         "mitlesen",

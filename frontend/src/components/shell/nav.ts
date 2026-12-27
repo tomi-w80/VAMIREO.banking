@@ -21,7 +21,7 @@ export type NavEntry = NavLeaf | NavGroup;
 export const isGroup = (e: NavEntry): e is NavGroup => "items" in e;
 
 /**
- * Fachlicher Bereich „banking“ (B-UI-02). Weitere Punkte (Auswertungen …) kommen erst mit ihrer Umsetzung hinzu; es gibt keine Platzhalter (TA-G09).
+ * Fachlicher Bereich „banking“ (B-UI-02). Jeder Punkt führt zu einer fertigen Seite; es gibt keine Platzhalter (TA-G09).
  */
 export const WORK_NAV: NavEntry[] = [
   { to: "/", label: "Übersicht", icon: "home" },
@@ -55,6 +55,18 @@ export const WORK_NAV: NavEntry[] = [
       { to: "/umbuchungen", label: "Umbuchungen", perm: "accounts.write" },
       { to: "/regeln", label: "Regeln", perm: "rules.manage" },
       { to: "/kategorien", label: "Kategorien", perm: "accounts.read" },
+    ],
+  },
+  {
+    id: "auswertungen",
+    label: "Auswertungen",
+    icon: "stats",
+    items: [
+      { to: "/auswertungen/einnahmen-ausgaben", label: "Einnahmen und Ausgaben", perm: "accounts.read" },
+      { to: "/auswertungen/kategorien", label: "Kategorien im Vergleich", perm: "accounts.read" },
+      { to: "/auswertungen/vermoegen", label: "Vermögensverlauf", perm: "accounts.read" },
+      { to: "/auswertungen/budgets", label: "Budgets", perm: "budgets.manage|accounts.all" },
+      { to: "/auswertungen/vorschau", label: "Vorschau", perm: "accounts.read" },
     ],
   },
   {

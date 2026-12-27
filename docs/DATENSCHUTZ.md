@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.4.0 |
+| Stand | 26.12.2026, Version 0.5.0 |
 | Einordnung | Verwaltung der eigenen Finanzen im Haushalt. Ob weitergehende Pflichten gelten, etwa bei anderer Nutzung, prüft der Betreiber. |
 
 ## 1. Grundsätze
@@ -27,6 +27,7 @@
 | Kontoauszüge | Originaldatei, gelesene Umsätze der Vorschau, Prüfsumme, wer und wann | Volume `documents`, `statement_imports`, `statement_import_rows` |
 | Bankzugänge | Kennung und auf Wunsch PIN (verschlüsselt), Freigabeverfahren, gemeldete Konten mit IBAN und Inhaber | `bank_connections`, `connection_accounts` |
 | Bankabrufe | Zeit, Ergebnis, Rückmeldecodes, Salden der Bank | `sync_runs`, `sync_results`, `balance_snapshots` |
+| Budgets, Hinweise | Kategorie und Betrag, Mindeststand je Konto, ausgeblendete Zahlungen | `budgets`, `account_alerts`, `hidden_recurring` |
 | Freigaben | Person, Konto, Stufe | `account_access` |
 | E-Mails, Benachrichtigungen | Empfänger, Text, Status | `email_messages`, `notifications`, `notification_preferences` |
 | Haushalt | Name, optional Anschrift und Kontakt | `settings` |
@@ -34,6 +35,9 @@
 
 Vollständige Kartennummern werden beim Einlesen auf die letzten vier Ziffern gekürzt; in der Originaldatei bleiben sie
 stehen. **TANs werden nie gespeichert.** An die Bank gehen Kennung, PIN, Freigaben und die FinTS-Produktnummer, sonst nichts.
+
+**Exporte** (CSV, PDF) enthalten nur Konten, die die Person sieht. Sie werden beim Herunterladen erzeugt und nicht auf dem Server
+gespeichert; danach liegt der Schutz bei der Person. **Budgets eines Kindes** sieht in der Anwendung nur das Kind.
 
 ## 3. Schutz
 
