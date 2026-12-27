@@ -73,8 +73,7 @@ class PreferenceIn(BaseModel):
 
 def _types(principal: Principal) -> list[str]:
     """Arten, die diese Person betreffen können."""
-    bank, own = principal.holds("connections.manage"), principal.holds("accounts.read")
-    return [t for t in notices.TYPES if (own if t in notices.OPTIONAL else bank)]
+    return [t for t in notices.TYPES if notices.concerns(t, principal.permissions)]
 
 
 @router.get("/notifications/preferences", response_model=list[PreferenceOut])

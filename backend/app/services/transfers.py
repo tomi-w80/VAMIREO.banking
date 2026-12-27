@@ -165,7 +165,7 @@ def _only(h: _Household, tx: Transaction, found: list[Found]) -> Found | None:
 # ------------------------------------------------------------------------------------------------- Verknüpfen
 
 
-def _join(db: Session, tx: Transaction, part: TransactionPart, found: Found, source: str) -> None:
+def join(db: Session, tx: Transaction, part: TransactionPart, found: Found, source: str) -> None:
     other_part, other_tx = found
     if other_part.transfer_id is None:
         expect(db, other_tx, other_part, tx.account_id, source)
@@ -239,7 +239,7 @@ def match(db: Session, txs: Sequence[Transaction], rules: dict[uuid.UUID, Rule] 
             if hits:
                 hit = min(hits, key=lambda f: (_distance(tx, f[1]), f[1].id))
                 expected[(tx.account_id, part.amount)].remove(hit)
-                _join(db, tx, part, hit, "auto")
+                join(db, tx, part, hit, "auto")
             elif len(tx.parts) == 1:
                 _by_account(db, h, tx, part, rule)
 
@@ -252,7 +252,7 @@ def _by_account(db: Session, h: _Household, tx: Transaction, part: TransactionPa
     found = _free(db, h, tx, part, target, h.days)
     source = "auto" if named else "rule"
     if hit := _only(h, tx, found):
-        _join(db, tx, part, hit, source)
+        join(db, tx, part, hit, source)
     elif not found:
         transfer = expect(db, tx, part, target, source)
         if rule and rule.transfer_create and rule.transfer_account_id == target:
@@ -294,7 +294,7 @@ def connect(db: Session, principal: Principal, tx: Transaction, part: Transactio
     ]
     found = sorted(waiting, key=lambda f: _distance(tx, f[1])) + _free(db, h, tx, part, account.id, days, strict=False)
     if found:
-        _join(db, tx, part, found[0], "manual")
+        join(db, tx, part, found[0], "manual")
         return
     transfer = expect(db, tx, part, account.id, "manual")
     if create:
@@ -423,7 +423,7 @@ def add_counter(db: Session, principal: Principal, transfer_id: uuid.UUID) -> No
     db.commit()
 
 
-def _editable_part(db: Session, principal: Principal, part_id: uuid.UUID) -> Found:
+def editable_part(db: Session, principal: Principal, part_id: uuid.UUID) -> Found:
     part = db.get(TransactionPart, part_id)
     if part is None:
         raise not_found()
@@ -435,21 +435,21 @@ def _editable_part(db: Session, principal: Principal, part_id: uuid.UUID) -> Fou
 def link(db: Session, principal: Principal, part_id: uuid.UUID, other_part_id: uuid.UUID) -> None:
     """Vorschlag annehmen."""
     lock(db)
-    part, tx = _editable_part(db, principal, part_id)
-    other_part, other_tx = _editable_part(db, principal, other_part_id)
+    part, tx = editable_part(db, principal, part_id)
+    other_part, other_tx = editable_part(db, principal, other_part_id)
     if part.transfer_id or other_part.transfer_id:
         raise bad_request("Der Vorschlag ist nicht mehr aktuell. Bitte laden Sie die Seite neu.", code="stale")
     if tx.account_id == other_tx.account_id or part.amount != -other_part.amount:
         raise bad_request("Eine Umbuchung braucht zwei Konten und entgegengesetzt gleiche Beträge.")
-    _join(db, tx, part, (other_part, other_tx), "manual")
+    join(db, tx, part, (other_part, other_tx), "manual")
     _audit(db, principal, "linked", tx, other_transaction_id=str(other_tx.id))
     db.commit()
 
 
 def reject(db: Session, principal: Principal, part_id: uuid.UUID, other_part_id: uuid.UUID) -> None:
     """Vorschlag ablehnen; dieses Paar wird nicht erneut vorgeschlagen (B-U-02)."""
-    _, tx = _editable_part(db, principal, part_id)
-    _, other_tx = _editable_part(db, principal, other_part_id)
+    _, tx = editable_part(db, principal, part_id)
+    _, other_tx = editable_part(db, principal, other_part_id)
     db.add(TransferRejection(transaction_id=tx.id, other_transaction_id=other_tx.id))
     _audit(db, principal, "rejected", tx, other_transaction_id=str(other_tx.id))
     db.commit()

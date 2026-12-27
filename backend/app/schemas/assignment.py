@@ -229,3 +229,6 @@ class Tasks(BaseModel):
     unassigned: int
     proposals: int
     waiting: int
+    # Fällige wiederkehrende Buchungen (B-I-33) und eingelesene Dateien, die auf Prüfung warten (B-I-06)
+    templates: int
+    imports: int

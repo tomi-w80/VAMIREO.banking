@@ -113,7 +113,8 @@ def transactions_csv(db: Session, principal: Principal, wanted: transactions.Fil
     rows: list[Sequence[Cell]] = [
         [
             "Buchungstag", "Wertstellung", "Konto", "Name", "Gegenseite", "IBAN der Gegenseite", "Verwendungszweck",
-            "Buchungstext", "Betrag in EUR", "Hauptkategorie", "Unterkategorie", "Umbuchung mit", "Notiz", "Status",
+            "Buchungstext", "Betrag in EUR", "Hauptkategorie", "Unterkategorie", "Umbuchung mit", "Notiz",
+            "Schlagwörter", "Status",
         ]
     ]  # fmt: skip
     for block in transactions.select_all(db, principal, wanted):
@@ -124,7 +125,7 @@ def transactions_csv(db: Session, principal: Principal, wanted: transactions.Fil
                     [
                         t.booking_date, t.value_date, names[t.account_id], t.display_name, t.counterparty_name,
                         t.counterparty_iban, t.purpose, t.booking_text, p.amount, *category(p.category_id),
-                        p.transfer.account_name if p.transfer else None, notes or None,
+                        p.transfer.account_name if p.transfer else None, notes or None, ", ".join(t.tags) or None,
                         "vorgemerkt" if t.pending else "gebucht",
                     ]
                 )  # fmt: skip

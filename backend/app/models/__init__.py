@@ -24,11 +24,22 @@ from app.models.identity import (
 )
 from app.models.mail import EmailMessage, EmailTemplate, SmtpConfig
 from app.models.notifications import Notification, NotificationPreference
-from app.models.planning import AccountAlert, Budget, HiddenRecurring
-from app.models.transactions import ImportProfile, StatementImport, StatementImportRow, Transaction
+from app.models.planning import TEMPLATE_INTERVALS, AccountAlert, BookingTemplate, Budget, HiddenRecurring
+from app.models.transactions import (
+    AccountInbox,
+    ImportProfile,
+    Receipt,
+    StatementImport,
+    StatementImportRow,
+    Transaction,
+)
 
 __all__ = [
     "OPEN_RUNS",
+    "TEMPLATE_INTERVALS",
+    "AccountInbox",
+    "BookingTemplate",
+    "Receipt",
     "Account",
     "AccountAccess",
     "AuditEntry",

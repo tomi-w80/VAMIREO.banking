@@ -18,7 +18,7 @@ from sqlalchemy import (
     false,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -28,6 +28,7 @@ from app.models.assignment import TransactionPart
 IMPORT_FORMATS = ("csv", "xlsx", "camt.052", "camt.053", "camt.054", "mt940", "pdf")
 #: preview = Vorschau, nichts gebucht; applied = übernommen; filed = PDF ohne Leseprofil, nur abgelegt (B-I-24)
 IMPORT_STATUS = ("preview", "applied", "filed")
+RECEIPT_TYPES = ("application/pdf", "image/jpeg", "image/png", "image/webp")
 ROW_ACTIONS = ("new", "match", "duplicate", "possible_duplicate", "pending", "outside", "error")
 
 
@@ -45,8 +46,10 @@ class Transaction(Base):
         # Vorgemerkt meldet nur die Bank (B-F-12)
         CheckConstraint("source = 'bank' OR NOT pending", name="pending"),
         CheckConstraint("card_last4 IS NULL OR card_last4 ~ '^[0-9]{4}$'", name="card_last4"),
+        CheckConstraint("cardinality(tags) <= 10", name="tags"),
         Index("ix_transactions_account_date", "account_id", "booking_date"),
         Index("ix_transactions_import_id", "import_id"),
+        Index("ix_transactions_tags", "tags", postgresql_using="gin"),
         Index(
             "uq_transactions_reference",
             "account_id",
@@ -79,6 +82,12 @@ class Transaction(Base):
     # Eigene Angaben, immer änderbar
     display_name: Mapped[str | None] = mapped_column(String(140))
     note: Mapped[str | None] = mapped_column(String(500))
+    # Schlagwörter stehen an der Buchung selbst; so verrät keine gemeinsame Liste fremde Konten (B-C-09, B-R-06)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False, default=list, server_default="{}")
+    # Differenz aus einem Kassensturz (B-I-34)
+    adjustment: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # In der Importvorschau berichtigt: Feld → in der Datei gelesener Wert (B-I-22)
+    corrected: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # Angaben der manuellen Buchung vor dem Zusammenführen; Grundlage für die Rücknahme des Imports (B-I-31, B-I-05)
     manual_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
@@ -88,6 +97,7 @@ class Transaction(Base):
     parts: Mapped[list[TransactionPart]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by=TransactionPart.position
     )
+    receipts: Mapped[list["Receipt"]] = relationship(passive_deletes="all", order_by="Receipt.id")
     __mapper_args__ = {"version_id_col": version}
 
     def __init__(self, **values: Any) -> None:
@@ -95,6 +105,24 @@ class Transaction(Base):
         if not self.parts:
             # Jede Buchung hat mindestens einen Teilbetrag (B-C-04)
             self.parts = [TransactionPart(position=1, amount=self.amount)]
+
+
+class Receipt(Base):
+    """Beleg zu einer Buchung. Die Datei liegt verschlüsselt in der Dokumentablage (B-C-10)."""
+
+    __tablename__ = "receipts"
+    __table_args__ = (
+        CheckConstraint(check_in("mime", RECEIPT_TYPES), name="mime"),
+        Index("ix_receipts_transaction_id", "transaction_id"),
+    )
+    id: Mapped[uuid.UUID] = uuid_pk()
+    transaction_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"), nullable=False)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    mime: Mapped[str] = mapped_column(String(40), nullable=False)
+    file_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    file_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = created_at()
 
 
 class StatementImport(Base):
@@ -147,6 +175,8 @@ class StatementImportRow(Base):
     decision: Mapped[str] = mapped_column(String(10), nullable=False)
     # Bereits erfasste Buchung, zu der dieser Umsatz passt
     match_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
+    # Von Hand berichtigt: gelesene Werte der geänderten Felder und die Lesefehler der Zeile (B-I-22)
+    original: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class ImportProfile(Base):
@@ -157,3 +187,21 @@ class ImportProfile(Base):
     format: Mapped[str] = mapped_column(String(10), primary_key=True)
     mapping: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     updated_at: Mapped[datetime] = updated_at()
+
+
+class AccountInbox(Base):
+    """Überwachter Ordner auf dem Server für ein Konto (B-I-06)."""
+
+    __tablename__ = "account_inboxes"
+    __table_args__ = (
+        CheckConstraint("folder ~ '^[a-z0-9][a-z0-9_-]{0,59}$'", name="folder"),
+        Index("uq_account_inboxes_folder", "folder", unique=True),
+    )
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    folder: Mapped[str] = mapped_column(String(60), nullable=False)
+    # Ohne Rückfrage übernehmen, wenn alles lesbar ist und der Saldo stimmt
+    automatic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Mit den Rechten dieser Person wird eingelesen; sie erhält auch die Hinweise
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    last_file_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(300))

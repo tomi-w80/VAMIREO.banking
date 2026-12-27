@@ -1977,7 +1977,8 @@ details > summary {
   }
   .import-rows > li .tx-amount:has(select) {
     grid-column: 1 / -1;
-    flex-direction: row;
+    flex-flow: row wrap;
+    gap: var(--space-2);
     justify-content: space-between;
     align-items: center;
   }
@@ -2164,5 +2165,114 @@ details > summary {
 @media (prefers-reduced-motion: reduce) {
   .sync-busy::before {
     animation: none;
+  }
+}
+
+/* Schlagwörter, Belege, Berichtigungen, PDF-Ansicht */
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+.field .tag-list {
+  margin-bottom: var(--space-2);
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.tag button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: calc(-1 * var(--space-1));
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.tag button:hover {
+  background: var(--surface);
+}
+.tx-bulk-tags {
+  flex: 1 1 100%;
+}
+.receipts {
+  margin-bottom: var(--space-4);
+}
+.receipts li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.receipts li + li,
+.receipts .field {
+  margin-top: var(--space-2);
+}
+.receipt-image {
+  display: block;
+  max-width: 100%;
+  margin-top: var(--space-2);
+}
+.pick-list {
+  max-height: 45vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.pick-list li + li {
+  border-top: 1px solid var(--border);
+}
+.pick-list .check {
+  padding: var(--space-2) var(--space-3);
+}
+.pick-list .check > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.correction {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+.pdf-tools {
+  justify-content: flex-end;
+  margin-bottom: var(--space-2);
+}
+.pdf-pages {
+  max-height: 75vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.pdf-pages canvas {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+@media (min-width: 1100px) {
+  .beside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+  .beside > .pdf {
+    position: sticky;
+    top: var(--space-4);
   }
 }

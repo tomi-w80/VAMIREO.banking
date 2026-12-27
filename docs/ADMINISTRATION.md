@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.5.0 |
+| Version | 0.6.0 |
 | Stand | 26.12.2026 |
 | Umfang | Benutzer, Rollen, Organisation, Verzeichnisdienst und Windows-Anmeldung, E-Mail-Versand, Versandprotokoll, E-Mail-Vorlagen, Einstellungen, Audit-Protokoll, Systeminformationen, Update-Mitteilungen, Banken und FinTS |
 
@@ -267,6 +267,21 @@ Sicherung, Wiederherstellung, Update und Deinstallation laufen über die Skripte
   Abschnitt 3.5). Nötig sind 12 MB.
 - Im Audit-Protokoll stehen Hochladen, Übernahme, Rücknahme und Verwerfen mit Kennung und Anzahl, ohne Dateinamen und
   Beträge.
+- **Belege** gelten als Uploads wie Kontoauszüge: gleiche Größe, gleicher Virenscanner.
+
+### 15.1 Importordner
+
+Kontoauszüge lassen sich auch in einen Ordner des Servers legen. Den Unterordner je Konto richten die Eltern in der Anwendung ein;
+den Hauptordner legen Sie bei der Installation fest (`BANKING_INBOX`, `INSTALLATION.md` Abschnitt 5.4). Der Dienst `worker` prüft
+ihn jede Minute.
+
+| Meldung | Lösung |
+|---|---|
+| Der Hauptordner ist auf dem Server nicht beschreibbar | Eigentümer auf UID 10001 setzen, `INSTALLATION.md` Abschnitt 5.4 |
+| Datei bleibt liegen | Dateien werden erst gelesen, wenn sie 30 Sekunden unverändert sind. Prüfen Sie `docker compose logs worker` und den Dienst `clamav` |
+| Datei liegt in `fehler` | Der Grund steht auf der Seite des Kontos |
+
+Dateien in `eingelesen` und `fehler` löscht die Anwendung nie. Sie sind **unverschlüsselt**; räumen Sie die Ordner auf.
 
 ## 16. Banken und FinTS
 

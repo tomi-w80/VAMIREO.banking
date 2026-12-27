@@ -37,6 +37,7 @@ export const WORK_NAV: NavEntry[] = [
         match: (p) => p.startsWith("/konten/"),
       },
       { to: "/umsaetze", label: "Umsätze", perm: "accounts.read" },
+      { to: "/buchungen/vorlagen", label: "Wiederkehrende Buchungen", perm: "accounts.write" },
       {
         to: "/import",
         label: "Auszüge importieren",

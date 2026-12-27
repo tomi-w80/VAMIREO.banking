@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.5.0 |
+| Stand | 27.12.2026, Version 0.6.0 |
 | Schema | Alembic-Migrationen `0001` (Grundausstattung), `0002` (Konten und Kontenfreigaben), `0003` (Buchungen und Dateiimport), `0004` (Kategorien, Regeln, Umbuchungen), `0005` (Bankabruf) |
 | Grundlage | Pflichtenheft §12 (fachlicher Mindestentwurf), VAMIREO.sys |
 
@@ -158,3 +158,18 @@ erDiagram
 | `hidden_recurring` | Person, Schlüssel der Zahlung (Hash) | aus der eigenen Vorschau herausgenommen |
 
 Auswertungen, Vermögensverlauf und Vorschau werden bei jedem Aufruf aus den Buchungen berechnet und nicht gespeichert.
+
+## 8. Belege, Vorlagen und Importordner (0.6.0)
+
+| Tabelle | Inhalt | Regeln |
+|---|---|---|
+| `receipts` | Buchung, Dateiname, Typ, Größe, Prüfsumme, wer und wann | Datei verschlüsselt unter `receipts/<ID>.enc` im Volume `documents`; entfällt mit der Buchung |
+| `booking_templates` | Konto, Betrag, Texte, Schlagwörter, Kategorie, Gegenkonto, Wiederholung, nächster und letzter Termin, selbst buchen | der erste Termin bestimmt den Tag im Monat (31. → Monatsende); ohne nächsten Termin beendet |
+| `account_inboxes` | Unterordner je Konto, ohne Rückfrage übernehmen, einrichtende Person, letzte Datei, letzter Fehler | Ordnername eindeutig |
+
+Neue Spalten: `transactions.tags` (höchstens zehn), `transactions.adjustment` (Kassensturz), `transactions.corrected` und
+`statement_import_rows.original` (gelesene Werte vor einer Berichtigung).
+
+- **Schlagwörter** stehen an der Buchung, nicht in einer gemeinsamen Liste. Eine Liste könnte verraten, was auf nicht
+  sichtbaren Konten vorkommt (B-R-06).
+- **Sammelbuchungen** brauchen keine eigene Tabelle: Jeder Teilbetrag ist mit seiner Gegenbuchung über `transfers` verknüpft.

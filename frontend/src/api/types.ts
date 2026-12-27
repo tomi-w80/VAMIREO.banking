@@ -301,6 +301,12 @@ export interface Transaction {
   /** Eigene Angaben, auch bei importierten Buchungen änderbar. */
   display_name: string | null;
   note: string | null;
+  tags: string[];
+  receipts: Receipt[];
+  /** Differenz aus einem Kassensturz (B-I-34) */
+  adjustment: boolean;
+  /** In der Importvorschau berichtigt: Feld → in der Datei gelesener Wert (B-I-22) */
+  corrected: Corrected | null;
   /** Von Hand erfasste Angaben vor dem Zusammenführen mit einem importierten Umsatz. */
   manual_data: {
     booking_date: string;
@@ -311,6 +317,59 @@ export interface Transaction {
   /** Immer mindestens einer; mehrere bedeuten eine aufgeteilte Buchung (B-C-04). */
   parts: TransactionPart[];
   version: number;
+}
+export interface Receipt {
+  id: string;
+  file_name: string;
+  mime: string;
+  file_size: number;
+}
+/** Nur berichtigte Felder; null: Die Angabe war nicht lesbar oder leer. */
+export type Corrected = Partial<
+  Record<"booking_date" | "amount" | "currency" | "counterparty_name" | "purpose", string | null>
+>;
+export interface Tag {
+  name: string;
+  count: number;
+}
+/** Mögliche Gegenbuchung einer Sammelbuchung (B-U-09) */
+export interface Candidate {
+  part_id: string;
+  transaction_id: string;
+  account_id: string;
+  booking_date: string;
+  name: string | null;
+  purpose: string | null;
+  amount: string;
+}
+export type TemplateInterval = "weekly" | "biweekly" | "monthly" | "quarterly" | "halfyearly" | "yearly";
+export interface BookingTemplate {
+  id: string;
+  account_id: string;
+  amount: string;
+  counterparty_name: string | null;
+  purpose: string | null;
+  note: string | null;
+  tags: string[];
+  category_id: string | null;
+  counter_account_id: string | null;
+  interval: TemplateInterval;
+  /** null: alle Termine sind gebucht */
+  next_date: string | null;
+  end_date: string | null;
+  automatic: boolean;
+  is_active: boolean;
+  version: number;
+  due: boolean;
+  editable: boolean;
+}
+export interface Inbox {
+  available: boolean;
+  folder: string | null;
+  automatic: boolean;
+  last_file_at: string | null;
+  last_error: string | null;
+  set_by: string | null;
 }
 export interface TransactionPart {
   id: string;
@@ -397,6 +456,8 @@ export interface Tasks {
   unassigned: number;
   proposals: number;
   waiting: number;
+  templates: number;
+  imports: number;
 }
 export type ImportDecision = "import" | "merge" | "skip";
 export interface StatementImport {
@@ -434,6 +495,8 @@ export interface ImportRow {
     purpose: string | null;
     note: string | null;
   } | null;
+  /** Berichtigt: Feld → in der Datei gelesener Wert */
+  original: Corrected | null;
 }
 export interface ImportMapping {
   sheet: string | null;

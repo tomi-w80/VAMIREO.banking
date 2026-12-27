@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.authz.accounts import sees_all, visible_accounts
 from app.authz.principal import Principal
 from app.core.errors import bad_request, conflict, not_found
-from app.models import Account, Budget, Category, Rule, Transaction, TransactionPart
+from app.models import Account, BookingTemplate, Budget, Category, Rule, Transaction, TransactionPart
 from app.schemas.assignment import CategoryIn, CategoryList, CategoryOut
 from app.services import audit
 
@@ -149,7 +149,7 @@ def _absorb(db: Session, source: Category, target: Category) -> None:
         else:
             child.parent_id = target.id
             db.flush()
-    for model in (TransactionPart, Rule):
+    for model in (TransactionPart, Rule, BookingTemplate):
         db.execute(
             update(model)
             .where(model.category_id == source.id)
@@ -193,6 +193,7 @@ def delete(db: Session, principal: Principal, category_id: uuid.UUID, version: i
         _children(db, category.id)
         or db.scalar(select(TransactionPart.id).where(TransactionPart.category_id == category.id).limit(1))
         or db.scalar(select(Rule.id).where(Rule.category_id == category.id).limit(1))
+        or db.scalar(select(BookingTemplate.id).where(BookingTemplate.category_id == category.id).limit(1))
     )
     if used:
         raise bad_request(

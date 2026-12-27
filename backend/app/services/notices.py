@@ -48,9 +48,29 @@ TYPES: dict[str, tuple[str, str]] = {
         "Auszug überfällig",
         "Für ein Konto fehlt der erwartete Kontoauszug. Bitte importieren Sie die Datei.",
     ),
+    "import_review": (
+        "Importdatei zu prüfen",
+        "Eine Datei aus einem überwachten Ordner ist eingelesen und wartet auf Ihre Prüfung.",
+    ),
+    "import_failed": (
+        "Importdatei nicht lesbar",
+        "Eine Datei aus einem überwachten Ordner konnte nicht eingelesen werden. Der Grund steht beim Konto.",
+    ),
+    "template_due": ("Buchung fällig", "Eine wiederkehrende Buchung ist fällig. Bitte buchen Sie sie."),
+    "template_failed": (
+        "Wiederkehrende Buchung nicht möglich",
+        "Eine wiederkehrende Buchung konnte nicht angelegt werden. Bitte prüfen Sie die Vorlage.",
+    ),
 }
-#: Einstellbare Hinweise (B-N-02); alle anderen betreffen eigene Bankzugänge
+#: Einstellbare Hinweise (B-N-02)
 OPTIONAL = ("balance_low", "large_debit", "budget_exceeded", "statement_overdue")
+
+
+def concerns(type: str, permissions: frozenset[str]) -> bool:
+    """Kann diese Art die Person betreffen?"""
+    if type.startswith("bank_"):
+        return "connections.manage" in permissions
+    return ("accounts.read" if type in OPTIONAL else "accounts.write") in permissions
 
 
 def send(db: Session, user_id: uuid.UUID, type: str, key: str, link: str = LINK) -> None:

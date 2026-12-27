@@ -1,6 +1,6 @@
 # Pflichtenheft – VAMIREO.banking
 
-**Fassung:** 0.5 · 26.12.2026  
+**Fassung:** 0.6 · 27.12.2026  
 **Adressat:** Claude Code  
 **Projektziel:** Eigenständige, selbst gehostete Finanzverwaltung für Haushalt und Familie im Browser, mit automatischem Bankabruf und Offline-Konten; funktional angelehnt an WISO Mein Geld  
 **Status:** Fachlicher Entwurf zur Abstimmung; keine Produktivfreigabe
@@ -347,6 +347,21 @@ Bei der Umsetzung von 0.5 festgelegt, jederzeit änderbar:
   nur das Kind, auch die Eltern nicht.
 - **B-A-07:** Die Vorschau enthält nur wiederkehrende Zahlungen, keine Schätzung für alltägliche Einkäufe.
 - **B-N-02:** „Budget überschritten“ ist eingeschaltet, sobald es ein Budget gibt; die übrigen Hinweise brauchen einen Wert.
+
+Bei der Umsetzung von 0.6 festgelegt, jederzeit änderbar:
+
+- **B-I-22:** Berichtigt wird in der Vorschau, vor der Übernahme. Der gelesene Wert bleibt an der Buchung sichtbar. Das PDF
+  zeichnet die Anwendung selbst, ohne PDF-Plugin des Browsers.
+- **B-I-06:** Ein Unterordner je Konto. Ohne Rückfrage wird nur gebucht, wenn alle Zeilen lesbar sind und der Kontostand mit dem
+  Saldo der Datei übereinstimmt; die Vorgabe ist „aus“. Dateien werden verschoben, nie gelöscht.
+- **B-I-33:** Vorlagen erscheinen nicht eigens in der Vorschau des Kontostands. Sie erkennt die Zahlungen nach drei Buchungen selbst.
+- **B-I-34:** Kassensturz gibt es nur bei Bargeldkonten, immer mit heutigem Datum.
+- **B-U-09:** Eine Differenz ist bis zur Höhe des Betrags möglich und bleibt als eigener Teilbetrag stehen.
+- **B-C-09:** höchstens zehn Schlagwörter je Buchung. Es gibt keine gemeinsame Liste, damit niemand Rückschlüsse auf nicht
+  sichtbare Konten ziehen kann (B-R-06).
+- **B-C-10:** höchstens 20 Belege je Buchung, je 10 MB. Wer das Konto sieht, sieht auch die Belege.
+- **B-M-03:** Der Export steht nur Personen mit „Alle Konten“ offen und ist nicht verschlüsselt. Persönliche Budgets und Hinweise
+  anderer Personen fehlen darin, weil auch die Eltern sie in der Anwendung nicht sehen (B-A-06).
 
 ### 16.2 Offen
 

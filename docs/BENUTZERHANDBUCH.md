@@ -2,12 +2,12 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.5.0 |
-| Stand | 26.12.2026 |
+| Version | 0.6.0 |
+| Stand | 27.12.2026 |
 | Zielgruppe | alle Personen des Haushalts |
 
-> **Stand 0.5.0:** Sie können Konten führen und freigeben, bei der Bank abrufen, von Hand buchen, Kontoauszüge
-> importieren, Buchungen zuordnen und auswerten. Der Bankabruf ist bisher nur mit einer Simulation geprüft. Die Anwendung ist **nicht
+> **Stand 0.6.0:** Sie können Konten führen und freigeben, bei der Bank abrufen, von Hand buchen, Kontoauszüge
+> importieren, Buchungen zuordnen, Belege ablegen und auswerten. Der Bankabruf ist bisher nur mit einer Simulation geprüft. Die Anwendung ist **nicht
 > produktionsbereit**.
 
 Personen und Rollen richtet die Systemadministration ein (Administrationshandbuch). Beide Handbücher finden Sie auch in
@@ -35,8 +35,8 @@ ersetzt einmal den Code aus der App.
 Die **Übersicht** und **Konten → Kontenliste** zeigen alle Konten, die Sie sehen dürfen, nach Gruppen. Unter jedem Saldo
 steht, woher er stammt: Anfangssaldo, daraus und den Buchungen berechnet oder von der Bank gemeldet. **online** heißt, das
 Konto wird bei der Bank abgerufen, **offline**, Sie führen es selbst. Der **Gesamtsaldo** zählt nur Konten, die Sie sehen, die
-aktiv sind und die zum Gesamtsaldo zählen. **Offene Aufgaben** nennt Buchungen ohne Kategorie, Umbuchungen und
-Bankzugänge, die auf Sie warten. Darunter stehen Einnahmen und Ausgaben des laufenden Monats; ein Tipp auf eine Zahl
+aktiv sind und die zum Gesamtsaldo zählen. **Offene Aufgaben** nennt Buchungen ohne Kategorie, Umbuchungen,
+Bankzugänge, Kontoauszüge und wiederkehrende Buchungen, die auf Sie warten. Darunter stehen Einnahmen und Ausgaben des laufenden Monats; ein Tipp auf eine Zahl
 zeigt ihre Umsätze.
 
 ### 2.2 Konto anlegen
@@ -56,7 +56,7 @@ Ein neues Konto sehen nur Sie und Personen, die alle Konten verwalten. Kinder se
 
 ### 2.3 Ändern, archivieren, löschen
 
-Auf der Seite des Kontos unter **Kontodaten und Freigaben bearbeiten**, mit der Stufe Verwalten. **Archivieren** nimmt das Konto aus dem Gesamtsaldo und behält alle
+Auf der Seite des Kontos unter **Kontodaten, Freigaben und Importordner**, mit der Stufe Verwalten. **Archivieren** nimmt das Konto aus dem Gesamtsaldo und behält alle
 Angaben; es lässt sich wiederherstellen. **Endgültig löschen** geht nur bei archivierten Konten, entfernt auch
 Buchungen und Auszüge und lässt sich nicht rückgängig machen. Die Rückfrage nennt die Zahl der Buchungen.
 
@@ -68,7 +68,7 @@ Die letzten Umsätze stehen auf der Seite des Kontos, alle unter **Konten → Um
 Notizen, IBANs und Beträge (`12,50`). Mehrere Wörter müssen alle vorkommen. Die Summen gelten für alle gefundenen
 Umsätze, nicht nur für die angezeigte Seite. Umbuchungen zwischen den angezeigten Konten zählen darin nicht mit.
 
-Zusätzlich lässt sich nach einem oder mehreren Konten, Art, Zeitraum, Kategorie, Umbuchung, Status und Betrag filtern.
+Zusätzlich lässt sich nach einem oder mehreren Konten, Art, Zeitraum, Kategorie, Schlagwort, Beleg, Umbuchung, Status und Betrag filtern.
 Eine Hauptkategorie schließt ihre Unterkategorien ein. **Als CSV speichern** lädt alle gefundenen Umsätze herunter, nicht
 nur die angezeigte Seite. Aufgeteilte Buchungen haben darin eine Zeile je Teil.
 
@@ -87,6 +87,37 @@ Mit **Umbuchung** erfassen Sie beide Seiten in einem Schritt, zum Beispiel vom G
 
 Bei importierten Umsätzen bleiben die Angaben der Bank unverändert. Sie können einen **eigenen Namen** vergeben, der sie
 in der Liste ersetzt, und eine **Notiz** ergänzen.
+
+### 3.4 Schlagwörter
+
+Schlagwörter fassen Buchungen über Kategorien hinweg zusammen, zum Beispiel „Urlaub 2027“. Öffnen Sie eine Buchung, tippen Sie
+das Schlagwort ein und bestätigen Sie mit der Eingabetaste. Möglich sind zehn je Buchung. Für viele Buchungen auf einmal nutzen
+Sie **Mehrere auswählen**. Der Filter **Schlagwort** zeigt alle zugehörigen Umsätze mit ihrer Summe.
+
+Umbenennen, zusammenführen und entfernen: **Zuordnung → Kategorien**, Abschnitt Schlagwörter. Das betrifft nur Buchungen, die
+Sie bearbeiten dürfen.
+
+### 3.5 Belege
+
+Öffnen Sie eine Buchung und wählen Sie **Beleg anhängen**. Möglich sind PDF, JPEG, PNG und WebP bis 10 MB, höchstens 20 je
+Buchung. **Ansehen** zeigt den Beleg direkt in der Anwendung. Er wird sofort gespeichert, auch ohne „Speichern“. Wer das Konto
+sieht, sieht auch die Belege. Löschen Sie eine Buchung, werden ihre Belege mit gelöscht.
+
+### 3.6 Wiederkehrende Buchungen
+
+**Konten → Wiederkehrende Buchungen** ist für Zahlungen gedacht, die kein Kontoauszug liefert, zum Beispiel Taschengeld in bar.
+Legen Sie eine Vorlage mit Betrag, Konto, Wiederholung und nächstem Termin an. Auch Umbuchungen sind möglich.
+
+- **Mit Rückfrage** (Vorgabe): Zum Termin erscheint ein Hinweis. Sie buchen, auch mit anderem Betrag oder Datum, oder lassen
+  den Termin aus.
+- **Ohne Rückfrage:** Die Anwendung bucht zum Termin selbst.
+
+Für Konten mit Bankabruf oder Import brauchen Sie keine Vorlagen, sonst steht die Zahlung doppelt da.
+
+### 3.7 Kassensturz
+
+Zählen Sie Ihr Bargeld und wählen Sie auf der Seite eines Bargeldkontos **Kassensturz**. Die Differenz zum Kontostand wird mit
+heutigem Datum gebucht und ist in der Liste als Kassensturz gekennzeichnet.
 
 ## 4. Kontoauszüge importieren
 
@@ -114,10 +145,14 @@ Gibt es mehrere Formate, nehmen Sie CAMT: Es enthält Salden und eindeutige Refe
 | Vermutlich vorhanden | gleicher Tag und Betrag wie ein früherer Import | auslassen; bei zwei echten gleichen Käufen „Trotzdem buchen“ |
 | Bereits vorhanden | gleiche Bankreferenz | wird nie doppelt gebucht |
 | Vorgemerkt | von der Bank noch nicht gebucht | kommt mit einem späteren Auszug |
-| Nicht lesbar | Datum oder Betrag fehlt oder ist unklar | wird nicht übernommen |
+| Nicht lesbar | Datum oder Betrag fehlt oder ist unklar | wird nicht übernommen; bitte berichtigen |
 
 Nennt die Datei einen Endsaldo, vergleicht die Anwendung ihn mit dem Kontostand. Bei Abweichungen oder unlesbaren Zeilen
 müssen Sie ausdrücklich bestätigen. Häufigste Ursache: Ein Auszug dazwischen fehlt, oder der Anfangssaldo stimmt nicht.
+
+**Berichtigen:** Ist eine Zeile falsch oder nicht lesbar, wählen Sie **Berichtigen** und tragen die richtigen Werte ein. Bei
+PDF-Dateien steht das Original daneben, auf dem Smartphone darunter. Berichtigte Buchungen bleiben gekennzeichnet; beim Öffnen
+sehen Sie, was in der Datei stand. Ändern Sie danach die Spaltenzuordnung, gehen die Berichtigungen verloren.
 
 ### 4.2 Spalten zuordnen
 
@@ -144,6 +179,21 @@ steht die Vorschau erneut bereit, oder Sie verwerfen die Datei.
 - Der Kontostand wird mit „Verfügungsrahmen minus Kreditrahmen“ verglichen. Weicht er ab, fehlen meist ältere Umsätze,
   oder der Anfangssaldo stimmt nicht.
 - Die Monatsabrechnung als PDF hat einen anderen Aufbau und wird bisher nur abgelegt.
+
+### 4.5 Importordner
+
+Statt jede Datei hochzuladen, können Sie sie in einen Ordner auf dem Server legen. Ob und wie Sie diesen Ordner von Ihrem Gerät
+aus erreichen, legt die Systemadministration fest.
+
+1. Seite des Kontos → **Kontodaten, Freigaben und Importordner**. Unterordner benennen, zum Beispiel `easybank`, und **Ordner
+   überwachen** wählen.
+2. Datei in diesen Unterordner legen. Sie wird innerhalb weniger Minuten eingelesen, und Sie erhalten einen Hinweis.
+3. Vorschau prüfen und übernehmen wie gewohnt.
+
+- **Ohne Rückfrage übernehmen** (abschaltbar, Vorgabe aus) bucht eine Datei nur dann von selbst, wenn alle Zeilen lesbar sind und
+  der Kontostand mit dem Saldo der Datei übereinstimmt. Dateien ohne Saldo müssen Sie immer prüfen.
+- Eingelesene Dateien liegen danach im Unterordner `eingelesen`, nicht lesbare in `fehler`. Gelöscht wird dort nichts.
+- Eingelesen wird mit den Rechten der Person, die den Ordner eingerichtet hat.
 
 ## 5. Buchungen zuordnen
 
@@ -192,6 +242,10 @@ der Konten, zählt sie dort ganz normal. Kontostände ändern sich durch das Ver
   Bargeld, legt die Anwendung die Gegenbuchung auf Wunsch an.
 - **Aufheben:** Buchung öffnen und „Keine Umbuchung“ wählen.
 
+**Sammelbuchungen:** Gehören mehrere Buchungen zu einem Betrag, öffnen Sie die größere und wählen **Mehrere Gegenbuchungen**.
+Kreuzen Sie die passenden Buchungen an. Eine Differenz, etwa eine Gebühr, bleibt als eigener Teilbetrag mit Kategorie und Notiz
+stehen.
+
 **Beispiel easybank-Kreditkarte:** Legen Sie eine Regel an. Wenn die Gegenseite „easybank“ enthält und es eine Ausgabe ist,
 dann als Umbuchung mit der Kreditkarte führen. Die monatliche Abbuchung zählt danach nicht mehr zusätzlich zu den
 einzelnen Einkäufen. „Gegenbuchung anlegen“ lassen Sie aus, denn die Gutschrift steht in der Umsatzliste der Karte.
@@ -226,6 +280,15 @@ Wählen Sie je Person und Konto die Stufe. Die Änderung gilt sofort.
   beim Kind also eine Einnahme, ohne dass Ihr Konto erkennbar wird. Den Verwendungszweck der Bank sieht das Kind aber.
 - **„Was sieht …?“** zeigt genau die Kontenliste, die diese Person selbst sieht.
 - Dieselbe Einstellung finden Sie auf der Seite jedes Kontos unter „Wer sieht dieses Konto?“.
+
+### 6.1 Alle Daten exportieren
+
+**Haushalt → Personen und Freigaben → Alle Daten exportieren** erzeugt eine ZIP-Datei mit Konten, Umsätzen, Kategorien, Regeln,
+Kontoauszügen und Belegen in offenen Formaten, zum Beispiel für einen Wechsel des Programms. `LIESMICH.txt` erklärt den Inhalt.
+Persönliche Budgets anderer Personen sind nicht enthalten.
+
+> Die Datei ist **nicht verschlüsselt** und enthält die Finanzdaten aller Personen. Bewahren Sie sie sicher auf. Sie ersetzt
+> keine Datensicherung.
 
 ## 7. Kontenabruf bei der Bank
 
@@ -352,7 +415,7 @@ E-Mail kommt. Die E-Mail nennt weder Konto noch Betrag. Die Anwendung prüft all
 
 - **Links** steht die Navigation, auf dem Smartphone hinter der Schaltfläche oben links. Der Reiter **sys** erscheint nur
   mit Verwaltungsrechten. Unten können Links zu anderen VAMIREO-Anwendungen stehen.
-- **Glocke:** Benachrichtigungen, etwa wenn die Bank eine Freigabe verlangt, ein automatischer Abruf scheitert, ein neues
+- **Glocke:** Benachrichtigungen, etwa wenn ein Kontoauszug zu prüfen oder eine Buchung fällig ist, die Bank eine Freigabe verlangt, ein automatischer Abruf scheitert, ein neues
   Konto gemeldet wird oder ein Saldo abweicht. Eltern erfahren hier auch, wenn eine weitere Person Zugriff auf alle Konten
   erhält. Gelesene Einträge werden nach 90 Tagen gelöscht (Standardwert).
 - **Zahnrad:** Profilbild, Darstellung (hell, dunkel, wie das Gerät), **Benachrichtigungen** je Art (Abschnitt 8.6),

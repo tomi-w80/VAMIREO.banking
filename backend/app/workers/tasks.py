@@ -126,3 +126,30 @@ def alerts() -> int:
 
     with get_sessionmaker()() as db:
         return check_all(db)
+
+
+@celery_app.task(name="banking.inbox")
+def inbox() -> dict[str, int]:
+    """Überwachte Importordner einlesen (B-I-06)."""
+    from app.services.inbox import scan
+
+    with get_sessionmaker()() as db:
+        return scan(db)
+
+
+@celery_app.task(name="banking.templates")
+def templates() -> dict[str, int]:
+    """Wiederkehrende Buchungen anlegen oder als fällig melden (B-I-33)."""
+    from app.services.booking_templates import run_due
+
+    with get_sessionmaker()() as db:
+        return run_due(db)
+
+
+@celery_app.task(name="banking.files_sweep")
+def files_sweep() -> int:
+    """Dateien ohne Eintrag in der Datenbank entfernen."""
+    from app.services.files import sweep
+
+    with get_sessionmaker()() as db:
+        return sweep(db)

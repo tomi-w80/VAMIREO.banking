@@ -11,6 +11,8 @@ import { TransactionPanel } from "../transactions/TransactionPanel";
 import { AccessSelect } from "./AccessSelect";
 import { AccountForm } from "./AccountForm";
 import { AlertCard } from "./AlertCard";
+import { CashCount } from "./CashCount";
+import { InboxCard } from "./InboxCard";
 import { BankBadges, LEVEL_LABELS, Money, balanceOrigin, typeLabel } from "./common";
 import { AccountBankInfo } from "../bank/AccountBankInfo";
 
@@ -105,6 +107,9 @@ export function AccountDetailPage() {
           </div>
           <div className="small muted">{balanceOrigin(a)}</div>
         </div>
+        {a.type === "bargeld" && a.level !== "view" && !a.archived_at && (
+          <CashCount account={a} onSaved={setMessage} />
+        )}
         <AccountBankInfo account={a} />
         {!manage && (
           <dl className="facts">
@@ -134,7 +139,7 @@ export function AccountDetailPage() {
       {manage && (
         <p>
           <button className="btn" aria-expanded={settings} onClick={() => setSettings(!settings)}>
-            {settings ? "Kontodaten und Freigaben ausblenden" : "Kontodaten und Freigaben bearbeiten"}
+            {settings ? "Einstellungen ausblenden" : "Kontodaten, Freigaben und Importordner"}
           </button>
         </p>
       )}
@@ -153,6 +158,7 @@ export function AccountDetailPage() {
             }
           />
           {can("accounts.share") && <AccessCard account={a} />}
+          {!a.archived_at && <InboxCard accountId={a.id} />}
           <section className="card">
             <h2>{a.archived_at ? "Wiederherstellen oder löschen" : "Archivieren"}</h2>
             <p className="muted">

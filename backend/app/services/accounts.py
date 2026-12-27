@@ -16,6 +16,7 @@ from app.models import (
     Account,
     AccountAccess,
     BalanceSnapshot,
+    BookingTemplate,
     ConnectionAccount,
     StatementImport,
     Transaction,
@@ -253,12 +254,16 @@ def delete_account(db: Session, principal: Principal, account_id: uuid.UUID, ver
         raise bad_request("Bitte archivieren Sie das Konto zuerst. Danach kann es endgültig gelöscht werden.")
     audit.record(db, "account.deleted", principal.actor, object_type="account", object_id=account.id)
     file_ids = list(db.scalars(select(StatementImport.id).where(StatementImport.account_id == account.id)))
+    receipts = files.receipt_ids(db, Transaction.account_id == account.id)
+    # Ohne Gegenkonto würde aus einer Umbuchung eine Ausgabe: Die Vorlage ruht, bis jemand sie prüft (B-I-33)
+    db.execute(update(BookingTemplate).where(BookingTemplate.counter_account_id == account.id).values(is_active=False))
     db.delete(account)
     db.flush()
     transfers.cleanup(db)
     db.commit()
     for file_id in file_ids:
         files.remove(file_id)
+    files.remove_receipts(receipts)
 
 
 # --------------------------------------------------------------------------- Freigaben

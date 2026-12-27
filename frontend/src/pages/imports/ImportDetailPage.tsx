@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { API, ApiError, api } from "../../api/client";
 import { BOOKING_DATA, useAction } from "../../api/hooks";
@@ -7,7 +7,11 @@ import type { ImportDecision, ImportDetail, ImportMapping, ImportRow } from "../
 import { formatDate, formatDateTime } from "../../components/format";
 import { Alert, ErrorAlert, Loading, useConfirm } from "../../components/ui";
 import { Money } from "../accounts/common";
+import { CorrectedValues } from "../transactions/CorrectedValues";
+import { CorrectionForm, type Correction } from "./CorrectionForm";
 import { MappingForm } from "./MappingForm";
+
+const PdfView = lazy(() => import("../../components/PdfView"));
 
 const ACTIONS: Record<ImportRow["action"], { label: string; kind: string }> = {
   new: { label: "Neu", kind: "ok" },
@@ -43,11 +47,16 @@ export function ImportDetailPage() {
   const { confirm, element } = useConfirm();
   const [checked, setChecked] = useState(false);
   const [limit, setLimit] = useState(VISIBLE);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [showPdf, setShowPdf] = useState(true);
   const key = ["imports", "detail", id];
   const q = useQuery({ queryKey: key, queryFn: () => api.get<ImportDetail>(`/imports/${id}`) });
-  const change = useAction(async (v: { method: "put" | "post"; path: string; body: object }) => {
+  const change = useAction(async (v: { method: "put" | "post" | "del"; path: string; body?: object }) => {
     try {
-      const next = await api[v.method]<ImportDetail>(`/imports/${id}${v.path}`, v.body);
+      const path = `/imports/${id}${v.path}`;
+      const next = await (v.method === "del"
+        ? api.del<ImportDetail>(path)
+        : api[v.method]<ImportDetail>(path, v.body));
       qc.setQueryData(key, next);
       return next;
     } catch (e) {
@@ -71,6 +80,8 @@ export function ImportDetailPage() {
     );
   const edit = imp.level !== "view";
   const refreshBookings = () => BOOKING_DATA.forEach((queryKey) => qc.invalidateQueries({ queryKey }));
+  const isPdf = imp.format === "pdf" || imp.file_name.toLowerCase().endsWith(".pdf");
+  const pdf = isPdf && showPdf && imp.status !== "applied" && !imp.needs_mapping;
   const selected = (imp.counts.decision_import ?? 0) + (imp.counts.decision_merge ?? 0);
   const blocked = imp.errors.length > 0 || imp.needs_mapping || selected === 0;
 
@@ -89,7 +100,7 @@ export function ImportDetailPage() {
           Original herunterladen
         </a>
       </div>
-      <ErrorAlert error={change.error ?? remove.error} />
+      <ErrorAlert error={(editing ? null : change.error) ?? remove.error} />
       {imp.errors.map((t) => (
         <Alert key={t} kind="error">
           {t}
@@ -107,6 +118,11 @@ export function ImportDetailPage() {
           Das PDF ist beim Konto abgelegt. Seine Umsätze lassen sich nicht auslesen; bitte erfassen Sie sie
           von Hand oder importieren Sie zusätzlich die CSV- oder Excel-Datei.
         </Alert>
+      )}
+      {imp.status === "filed" && (
+        <section className="card" aria-label="Inhalt">
+          <OriginalPdf imp={imp} />
+        </section>
       )}
 
       {imp.status === "applied" && (
@@ -162,36 +178,71 @@ export function ImportDetailPage() {
                 change.mutate({ method: "put", path: "/mapping", body: { version: imp.version, mapping } })
               }
             />
+            {imp.rows.some((r) => r.original) && (
+              <p className="small muted">
+                Eine neue Zuordnung liest die Datei neu; Ihre Berichtigungen gehen verloren.
+              </p>
+            )}
           </details>
         </section>
       )}
 
       {imp.status === "preview" && !imp.needs_mapping && (
         <section className="card" aria-labelledby="vorschau">
-          <h2 id="vorschau">Vorschau</h2>
+          <div className="row space-between">
+            <h2 id="vorschau">Vorschau</h2>
+            {isPdf && (
+              <button className="btn small" aria-pressed={showPdf} onClick={() => setShowPdf(!showPdf)}>
+                {showPdf ? "PDF ausblenden" : "PDF daneben zeigen"}
+              </button>
+            )}
+          </div>
           <Totals imp={imp} />
-          <ul className="plain import-rows">
-            {imp.rows.slice(0, limit).map((r) => (
-              <Row
-                key={r.id}
-                row={r}
-                editable={edit}
-                pending={change.isPending}
-                onDecide={(decision) =>
-                  change.mutate({
-                    method: "put",
-                    path: `/rows/${r.id}`,
-                    body: { version: imp.version, decision },
-                  })
-                }
-              />
-            ))}
-          </ul>
-          {imp.rows.length > limit && (
-            <button className="btn" onClick={() => setLimit(limit + 500)}>
-              Weitere {imp.rows.length - limit} Zeilen anzeigen
-            </button>
-          )}
+          <div className={pdf ? "beside" : undefined}>
+            <div>
+              <ul className="plain import-rows">
+                {imp.rows.slice(0, limit).map((r) => (
+                  <Row
+                    key={r.id}
+                    row={r}
+                    editable={edit}
+                    pending={change.isPending}
+                    editing={editing === r.id}
+                    error={editing === r.id ? change.error : null}
+                    onEdit={(on) => {
+                      change.reset();
+                      setEditing(on ? r.id : null);
+                    }}
+                    onCorrect={(values) =>
+                      change.mutate(
+                        values
+                          ? {
+                              method: "put",
+                              path: `/rows/${r.id}/values`,
+                              body: { ...values, version: imp.version },
+                            }
+                          : { method: "del", path: `/rows/${r.id}/values?version=${imp.version}` },
+                        { onSuccess: () => setEditing(null) },
+                      )
+                    }
+                    onDecide={(decision) =>
+                      change.mutate({
+                        method: "put",
+                        path: `/rows/${r.id}`,
+                        body: { version: imp.version, decision },
+                      })
+                    }
+                  />
+                ))}
+              </ul>
+              {imp.rows.length > limit && (
+                <button className="btn" onClick={() => setLimit(limit + 500)}>
+                  Weitere {imp.rows.length - limit} Zeilen anzeigen
+                </button>
+              )}
+            </div>
+            {pdf && <OriginalPdf imp={imp} />}
+          </div>
         </section>
       )}
 
@@ -244,6 +295,14 @@ export function ImportDetailPage() {
   );
 }
 
+function OriginalPdf({ imp }: { imp: ImportDetail }) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <PdfView path={`/imports/${imp.id}/file`} name={imp.file_name} />
+    </Suspense>
+  );
+}
+
 function Totals({ imp }: { imp: ImportDetail }) {
   const b = imp.balance;
   return (
@@ -285,12 +344,21 @@ function Row({
   row: r,
   editable,
   pending,
+  editing,
+  error,
   onDecide,
+  onEdit,
+  onCorrect,
 }: {
   row: ImportRow;
   editable: boolean;
   pending: boolean;
+  editing: boolean;
+  error: unknown;
   onDecide: (d: ImportDecision) => void;
+  onEdit: (on: boolean) => void;
+  /** null: gelesene Werte wiederherstellen */
+  onCorrect: (values: Correction | null) => void;
 }) {
   const title = r.counterparty_name ?? r.purpose ?? r.booking_text ?? `Zeile ${r.position}`;
   const options = DECISIONS[r.action];
@@ -301,8 +369,14 @@ function Row({
         <strong>{title}</strong>
         {r.purpose && r.purpose !== title && <span className="tx-purpose">{r.purpose}</span>}
         <span>
-          <span className={`badge ${ACTIONS[r.action].kind}`}>{ACTIONS[r.action].label}</span>
+          <span className={`badge ${ACTIONS[r.action].kind}`}>{ACTIONS[r.action].label}</span>{" "}
+          {r.original && <span className="badge">Berichtigt</span>}
         </span>
+        {r.original && (
+          <span className="small muted">
+            <CorrectedValues values={r.original} />
+          </span>
+        )}
         {r.messages.map((m) => (
           <span key={m} className="small muted">
             {m}
@@ -334,7 +408,27 @@ function Row({
             ))}
           </select>
         )}
+        {editable && !editing && r.action !== "pending" && (
+          <button
+            className="btn small"
+            aria-label={`${title} berichtigen`}
+            disabled={pending}
+            onClick={() => onEdit(true)}
+          >
+            Berichtigen
+          </button>
+        )}
       </span>
+      {editing && (
+        <CorrectionForm
+          row={r}
+          error={error}
+          pending={pending}
+          onSubmit={onCorrect}
+          onReset={() => onCorrect(null)}
+          onCancel={() => onEdit(false)}
+        />
+      )}
     </li>
   );
 }

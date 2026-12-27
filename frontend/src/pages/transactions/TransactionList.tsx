@@ -91,11 +91,29 @@ export function TransactionList({
                   <strong>{title}</strong>
                   {t.purpose && t.purpose !== title && <span className="tx-purpose">{t.purpose}</span>}
                   {t.note && <span className="tx-purpose">Notiz: {t.note}</span>}
+                  {(t.tags.length > 0 || t.receipts.length > 0) && (
+                    <span className="tag-list">
+                      {t.tags.map((tag) => (
+                        <span key={tag} className="tag">
+                          <span className="sr-only">Schlagwort </span>
+                          {tag}
+                        </span>
+                      ))}
+                      {t.receipts.length > 0 && (
+                        <span className="badge">
+                          {t.receipts.length === 1 ? "1 Beleg" : `${t.receipts.length} Belege`}
+                        </span>
+                      )}
+                    </span>
+                  )}
                   {showAccount && account && <span className="small muted">{account.name}</span>}
                 </span>
                 <span className="tx-amount">
                   <Money value={t.amount} />
-                  {t.source === "manual" && <span className="badge">manuell</span>}
+                  {t.source === "manual" && (
+                    <span className="badge">{t.adjustment ? "Kassensturz" : "manuell"}</span>
+                  )}
+                  {t.corrected && <span className="badge">berichtigt</span>}
                   {t.pending && <span className="badge warn">vorgemerkt</span>}
                 </span>
               </button>

@@ -2,6 +2,40 @@
 
 Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Daten sind fiktiv (B-X-05).
 
+## Version 0.6.0 – 27.12.2026
+
+Lokale Ergebnisse und CI. GitHub Actions für den Commit `879e1d1`
+([Lauf 52078582276](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/52078582276)): Jobs backend, frontend, e2e
+und images erfolgreich, darin 440 Backend-, 71 Oberflächen- und 27 Browsertests, die Sicherung mit Belegen sowie der
+Trivy-Scan beider Images.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend: pytest mit PostgreSQL 17, Redis, ClamAV und Test-AD (Bank, AD, Windows-Anmeldung und E-Mail: **Simulation**) | in der CI 440 bestanden, keiner übersprungen; lokal in Teilen, ohne die AD-Tests |
+| davon neue Funktionen (`test_extras.py`, `test_schedule.py`) | 25 und 9 bestanden |
+| ruff, ruff format, mypy (136 Dateien) | ohne Befund |
+| Migration von 0.5.0 mit Bestandsdaten, `alembic check` | Konten, Buchungen und Teilbeträge unverändert |
+| Oberfläche: ESLint, Prettier, TypeScript, Build; Vitest | ohne Befund; 71 bestanden |
+| `npm audit`; `pip-audit` | ohne Befund; weiterhin eine begründete Ausnahme (CVE-2026-137940, siehe `ARCHITEKTUR.md` Abschnitt 7) |
+| Browser im Compose-Stack: Playwright (Chromium) mit axe, hell, dunkel und 360 px Breite | 27 bestanden |
+| Importordner im Compose-Stack: Dateien abgelegt, vom Dienst `worker` eingelesen | in der Vorschau, Hinweise vorhanden, Dateien verschoben |
+| Sicherung, Löschen von Belegen, Vorlagen, Budgets, Zugängen, Buchungen und Dateien, Wiederherstellung | alles identisch; Wiederherstellung 43 s |
+| Parallelbetrieb neben einem Fremdprojekt | bestanden |
+| Tempo mit 100.000 Umsätzen in 12 Konten | Umsatzliste 0,2 s, nach Schlagwort 0,03 s, Gegenbuchungen 0,02 s, Gesamtexport 19 s |
+| Seiten als Bild durchgesehen (hell, dunkel, Smartphone) | nach Korrekturen in Ordnung |
+
+Für den lokalen Browsertest gelten dieselben Einschränkungen beim Bau der Images wie in 0.1.0.
+
+**Gefunden und behoben:** Der Gesamtexport der Eltern enthielt persönliche Budgets und Hinweise der Kinder, obwohl die
+Anwendung sie als nur für das Kind sichtbar bezeichnet. Auf dem Smartphone ragte „Berichtigen“ in der Importvorschau über
+den Rand.
+
+**Abnahmetests:** AT-08 auch für Schlagwörter, Belege, Vorlagen und Gesamtexport bestanden.
+
+**Nicht ausgeführt:** Importordner auf einer echten Netzwerkfreigabe, Berichtigen an echten Kontoauszügen, AT-01 und AT-02
+(echte Banken), Excel-Export und Monatsabrechnung der easybank an Originalen, echter Versand der Hinweise per E-Mail, echtes
+Active Directory, Installation als App, OWASP ZAP.
+
 ## Version 0.5.0 – 26.12.2026
 
 Lokale Ergebnisse und CI. GitHub Actions für den Commit `7b05fdd`

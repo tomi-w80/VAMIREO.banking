@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.5.0 |
+| Stand | 27.12.2026, Version 0.6.0 |
 | Quelle der Wahrheit | `backend/app/authz/permissions.py`, `backend/app/authz/accounts.py` |
 | Anforderungen | B-R-01 bis B-R-08, TA-A03, TA-A04, TA-P01, TA-R03, TA-S02 |
 
@@ -58,7 +58,12 @@ Ohne `accounts.write` wirkt jede Freigabe höchstens als „Sehen“, auch eine 
     Einstellungen, und nur, wenn darüber ein für sie sichtbares Konto abgerufen wird.
 11. **Zugang und Freigabe sind getrennt** (B-R-05): Wird das Konto eines Kindes über den Zugang eines Elternteils
     abgerufen, sieht das Kind das Konto und dessen letzten Abruf, aber keinen Hinweis auf den Zugang.
-12. `system.banking.*` verwaltet nur Bankenliste, Produktnummer und Simulation, keine Zugänge.
+12. **Schlagwörter, Belege, Vorlagen** folgen der Stufe am Konto: Sehen zeigt sie, Bearbeiten ändert sie. Eine Vorlage für eine
+    Umbuchung sieht nur, wer beide Konten sieht. Eine Vorlage, die selbst bucht, nutzt die aktuellen Rechte der Person, die sie
+    zuletzt gespeichert hat.
+13. **Importordner** richtet ein, wer das Konto verwalten darf. Eingelesen wird mit den aktuellen Rechten dieser Person.
+14. **Export aller Daten** verlangt „Alle Konten“. Persönliche Budgets und Hinweise anderer Personen sind nicht enthalten.
+15. `system.banking.*` verwaltet nur Bankenliste, Produktnummer und Simulation, keine Zugänge.
 
 ## 4. Bekannte Grenzen
 
