@@ -2,11 +2,12 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { API, api } from "../../api/client";
-import { BOOKING_DATA, useAccounts, useAction } from "../../api/hooks";
+import { BOOKING_DATA, useAccounts, useAction, useTags } from "../../api/hooks";
 import type { Transaction, TransactionPage } from "../../api/types";
 import { AccountPicker } from "../../components/AccountPicker";
 import { CategoryField } from "../../components/CategorySelect";
 import { moneyInput, parseMoney } from "../../components/money";
+import { TagField } from "../../components/TagField";
 import { Alert, ErrorAlert, Field, Loading, SelectField } from "../../components/ui";
 import { Money } from "../accounts/common";
 import { TransactionDialog } from "./TransactionDialog";
@@ -26,6 +27,8 @@ const FILTERS = {
   vorgemerkt: "pending",
   ab: "amount_min",
   hoechstens: "amount_max",
+  schlagwort: "tag",
+  beleg: "receipt",
 } as const;
 
 /** Betragsfilter: übernimmt nur lesbare Beträge ohne Vorzeichen. */
@@ -68,6 +71,8 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
   const [message, setMessage] = useState<ReactNode>(null);
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [bulk, setBulk] = useState("");
+  const [bulkTags, setBulkTags] = useState<string[]>([]);
+  const tags = useTags().data ?? [];
   const [resets, setResets] = useState(0);
   const [term, setTerm] = useState(params.get("suche") ?? "");
   const page = Math.max(1, Number(params.get("seite")) || 1);
@@ -113,6 +118,24 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
       api.post<{ changed: number; skipped: number }>("/transactions/categorize", { ids, category_id: bulk }),
     BOOKING_DATA,
   );
+  const label = useAction(
+    (v: { ids: string[]; add?: string[]; remove?: string[] }) =>
+      api.post<{ changed: number }>("/transactions/tag", v),
+    BOOKING_DATA,
+  );
+  const tagSelection = (how: "add" | "remove") =>
+    label.mutate(
+      { ids: [...(selected ?? [])], [how]: bulkTags },
+      {
+        onSuccess: (r) => {
+          setSelected(new Set());
+          setBulkTags([]);
+          setMessage(
+            `Schlagwörter bei ${r.changed === 1 ? "1 Buchung" : `${r.changed} Buchungen`} ${how === "add" ? "ergänzt" : "entfernt"}.`,
+          );
+        },
+      },
+    );
   const q = useQuery({
     queryKey: ["transactions", "list", query.toString()],
     queryFn: () => api.get<TransactionPage>(`/transactions?${query}`),
@@ -232,6 +255,31 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
               />
             </>
           )}
+          {(tags.length > 0 || params.get("schlagwort")) && (
+            <SelectField
+              label="Schlagwort"
+              value={params.get("schlagwort") ?? ""}
+              onChange={(v) => set("schlagwort", v)}
+              options={[
+                { value: "", label: "Alle" },
+                ...[...new Set([...tags.map((t) => t.name), params.get("schlagwort") ?? ""])]
+                  .filter(Boolean)
+                  .map((name) => ({ value: name, label: name })),
+              ]}
+            />
+          )}
+          {!unassigned && (
+            <SelectField
+              label="Belege"
+              value={params.get("beleg") ?? ""}
+              onChange={(v) => set("beleg", v)}
+              options={[
+                { value: "", label: "Alle" },
+                { value: "true", label: "Mit Beleg" },
+                { value: "false", label: "Ohne Beleg" },
+              ]}
+            />
+          )}
           <AmountFilter
             key={`ab-${resets}`}
             label="Betrag ab"
@@ -297,7 +345,7 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
                   });
                 }}
               >
-                <ErrorAlert error={categorize.error} />
+                <ErrorAlert error={categorize.error ?? label.error} />
                 <label className="check">
                   <input
                     type="checkbox"
@@ -319,6 +367,22 @@ export function TransactionsPage({ unassigned = false }: { unassigned?: boolean 
                 >
                   {selected.size === 1 ? "1 Buchung zuordnen" : `${selected.size} Buchungen zuordnen`}
                 </button>
+                <div className="tx-bulk-tags">
+                  <TagField label="Schlagwörter für die Auswahl" value={bulkTags} onChange={setBulkTags} />
+                  <div className="row">
+                    {(["add", "remove"] as const).map((how) => (
+                      <button
+                        key={how}
+                        type="button"
+                        className="btn"
+                        disabled={bulkTags.length === 0 || selected.size === 0 || label.isPending}
+                        onClick={() => tagSelection(how)}
+                      >
+                        {how === "add" ? "Schlagwörter ergänzen" : "Schlagwörter entfernen"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </form>
             )}
             <p>

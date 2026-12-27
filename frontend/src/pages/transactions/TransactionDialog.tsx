@@ -8,8 +8,12 @@ import { CategoryField } from "../../components/CategorySelect";
 import { categoryName } from "../../components/categories";
 import { formatDate, today } from "../../components/format";
 import { formatIban, formatMoney, moneyInput, parseMoney } from "../../components/money";
+import { TagField } from "../../components/TagField";
 import { Dialog, ErrorAlert, Field, SelectField, fieldError } from "../../components/ui";
+import { CollectiveForm } from "./CollectiveForm";
 import { PartsEditor } from "./PartsEditor";
+import { Receipts } from "./Receipts";
+import { CorrectedValues } from "./CorrectedValues";
 import { canEdit, titleOf } from "./TransactionList";
 import { changed, openRest, toBody, toDraft, type PartDraft } from "./parts";
 
@@ -35,12 +39,16 @@ function useSaveBooking(t: Transaction | undefined) {
     return saved;
   }, BOOKING_DATA);
   const complete = (total: string) => drafts.length < 2 || openRest(total, drafts) === "0.00";
-  return { drafts, setDrafts, save, complete };
+  /** Belege speichern sich sofort und erhöhen dabei die Version der Buchung. */
+  const saved = (next: Transaction) => {
+    version.current = next.version;
+  };
+  return { drafts, setDrafts, save, complete, saved };
 }
 
 /** Buchung ansehen, erfassen oder ändern. `transaction` fehlt beim Erfassen. */
 export function TransactionDialog({
-  transaction,
+  transaction: initial,
   accounts,
   accountId,
   onClose,
@@ -52,6 +60,9 @@ export function TransactionDialog({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
+  // Mit den Belegen, die im geöffneten Dialog dazugekommen sind
+  const [transaction, setTransaction] = useState(initial);
+  const [collecting, setCollecting] = useState(false);
   const done = (message: string) => {
     onSaved(message);
     onClose();
@@ -59,6 +70,18 @@ export function TransactionDialog({
   const account = accounts.find((a) => a.id === transaction?.account_id);
   const editable = canEdit(account);
   const title = transaction ? titleOf(transaction) : "Buchung erfassen";
+  if (transaction && collecting)
+    return (
+      <Dialog open title="Sammelbuchung" onClose={onClose}>
+        <CollectiveForm
+          transaction={transaction}
+          version={transaction.version}
+          onBack={() => setCollecting(false)}
+          onDone={done}
+        />
+      </Dialog>
+    );
+  const onCollect = editable && canCollect(transaction) ? () => setCollecting(true) : undefined;
   return (
     <Dialog open title={title} onClose={onClose}>
       {transaction && !(editable && transaction.source === "manual") && (
@@ -71,19 +94,34 @@ export function TransactionDialog({
           accountId={accountId}
           onClose={onClose}
           onDone={done}
+          onReceipts={setTransaction}
+          onCollect={onCollect}
         />
       ) : editable ? (
-        <OwnForm transaction={transaction} onClose={onClose} onDone={done} />
+        <OwnForm
+          transaction={transaction}
+          onClose={onClose}
+          onDone={done}
+          onReceipts={setTransaction}
+          onCollect={onCollect}
+        />
       ) : (
-        <div className="row end">
-          <button className="btn" onClick={onClose}>
-            Schließen
-          </button>
-        </div>
+        <>
+          <Receipts transaction={transaction} editable={false} onChanged={setTransaction} />
+          <div className="row end">
+            <button className="btn" onClick={onClose}>
+              Schließen
+            </button>
+          </div>
+        </>
       )}
     </Dialog>
   );
 }
+
+/** Aufgeteilte, vorgemerkte und schon verknüpfte Buchungen lassen sich nicht als Sammelbuchung führen (B-U-09). */
+const canCollect = (t: Transaction | undefined) =>
+  t !== undefined && !t.pending && t.parts.length === 1 && t.parts[0]!.transfer?.status !== "linked";
 
 function ManualForm({
   transaction: t,
@@ -91,12 +129,16 @@ function ManualForm({
   accountId,
   onClose,
   onDone,
+  onReceipts,
+  onCollect,
 }: {
   transaction?: Transaction;
   accounts: Account[];
   accountId?: string;
   onClose: () => void;
   onDone: (message: string) => void;
+  onReceipts: (t: Transaction) => void;
+  onCollect?: () => void;
 }) {
   const [account, setAccount] = useState(t?.account_id ?? accountId ?? accounts[0]?.id ?? "");
   const [kind, setKind] = useState<"out" | "in" | "transfer">(t && !t.amount.startsWith("-") ? "in" : "out");
@@ -109,6 +151,7 @@ function ManualForm({
   const [name, setName] = useState(t?.counterparty_name ?? "");
   const [purpose, setPurpose] = useState(t?.purpose ?? "");
   const [note, setNote] = useState(t?.note ?? "");
+  const [tags, setTags] = useState(t?.tags ?? []);
   const [amountError, setAmountError] = useState<string>();
   const suggestions = useQuery({
     queryKey: ["transactions", "suggestions", account],
@@ -116,7 +159,7 @@ function ManualForm({
       api.get<{ counterparty_name: string; purpose: string | null }[]>(`/accounts/${account}/suggestions`),
     enabled: Boolean(account),
   });
-  const { drafts, setDrafts, save, complete } = useSaveBooking(t);
+  const { drafts, setDrafts, save, complete, saved } = useSaveBooking(t);
   const everywhere = useAccounts().data?.accounts ?? accounts;
   const targets = everywhere.filter((a) => canEdit(a) && a.id !== account);
   const remove = useAction(() => api.del(`/transactions/${t!.id}?version=${t!.version}`), BOOKING_DATA);
@@ -136,6 +179,7 @@ function ManualForm({
       counterparty_name: name,
       purpose,
       note,
+      tags,
     };
     const assignment =
       kind === "transfer" ? { transfer: { account_id: other, create } } : { category_id: category || null };
@@ -247,13 +291,26 @@ function ManualForm({
         onChange={(e) => setPurpose(e.target.value)}
       />
       <Field label="Notiz" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      <TagField value={tags} onChange={setTags} />
       {t && (
-        <PartsEditor
-          transaction={t}
-          total={signed(amount, out) ?? t.amount}
-          drafts={drafts}
-          onChange={setDrafts}
-        />
+        <>
+          <PartsEditor
+            transaction={t}
+            total={signed(amount, out) ?? t.amount}
+            drafts={drafts}
+            onChange={setDrafts}
+            onCollect={onCollect}
+          />
+          <Receipts
+            transaction={t}
+            editable
+            disabled={save.isPending || remove.isPending}
+            onChanged={(next) => {
+              saved(next);
+              onReceipts(next);
+            }}
+          />
+        </>
       )}
       <div className="row end">
         {t &&
@@ -322,11 +379,13 @@ function Facts({ t, account }: { t: Transaction; account?: Account }) {
     ["Gläubiger-ID", t.creditor_id],
     ["Referenz", t.end_to_end_id ?? t.bank_reference],
     ["Notiz", account && canEdit(account) ? null : t.note],
+    ["Schlagwörter", account && canEdit(account) ? null : t.tags.join(", ")],
     ["Zuordnung", account && canEdit(account) ? null : assigned.filter(Boolean).join("; ")],
     [
       "Von Hand erfasst",
       m && [formatDate(m.booking_date), m.counterparty_name, m.purpose].filter(Boolean).join(" · "),
     ],
+    ["In der Vorschau berichtigt", t.corrected && <CorrectedValues values={t.corrected} />],
     ["Status", t.pending && "Vorgemerkt: noch nicht gebucht, zählt nicht zum Kontostand"],
     ["Quelle", t.source === "bank" && "Bankabruf"],
     ["Herkunft", t.import_id && <Link to={`/import/${t.import_id}`}>Importierte Datei ansehen</Link>],
@@ -349,20 +408,25 @@ function OwnForm({
   transaction: t,
   onClose,
   onDone,
+  onReceipts,
+  onCollect,
 }: {
   transaction: Transaction;
   onClose: () => void;
   onDone: (message: string) => void;
+  onReceipts: (t: Transaction) => void;
+  onCollect?: () => void;
 }) {
   const [name, setName] = useState(t.display_name ?? "");
   const [note, setNote] = useState(t.note ?? "");
-  const { drafts, setDrafts, save, complete } = useSaveBooking(t);
+  const [tags, setTags] = useState(t.tags);
+  const { drafts, setDrafts, save, complete, saved } = useSaveBooking(t);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(
-          { path: `/transactions/${t.id}/own`, body: { display_name: name, note }, total: t.amount },
+          { path: `/transactions/${t.id}/own`, body: { display_name: name, note, tags }, total: t.amount },
           { onSuccess: () => onDone("Ihre Angaben wurden gespeichert.") },
         );
       }}
@@ -376,7 +440,23 @@ function OwnForm({
         hint="Ersetzt in der Liste den Namen der Bank. Die Originaldaten bleiben unverändert."
       />
       <Field label="Notiz" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-      <PartsEditor transaction={t} total={t.amount} drafts={drafts} onChange={setDrafts} />
+      <TagField value={tags} onChange={setTags} />
+      <PartsEditor
+        transaction={t}
+        total={t.amount}
+        drafts={drafts}
+        onChange={setDrafts}
+        onCollect={onCollect}
+      />
+      <Receipts
+        transaction={t}
+        editable
+        disabled={save.isPending}
+        onChanged={(next) => {
+          saved(next);
+          onReceipts(next);
+        }}
+      />
       <div className="row end">
         <button type="button" className="btn" onClick={onClose}>
           Abbrechen

@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.5.0 |
+| Stand | 27.12.2026, Version 0.6.0 |
 | Grundlagen | VAMIREO.sys Abschnitt 13 (TA-T01–T03), Pflichtenheft Abschnitt 15 (AT-01 bis AT-18) |
 | Ergebnisse | `TESTREPORT.md` |
 
@@ -134,7 +134,17 @@ laufen gegen die Simulationsbank.
 | Ende-zu-Ende mit axe und 360 px | `e2e/tests/grundausstattung.spec.ts` | B-A-01 bis B-A-07, B-N-02, B-UI-02, B-UI-03, AT-08 |
 | Sicherung mit Budgets und Hinweisen | CI-Job `e2e` | B-X-04 |
 
-## 9. Spätere Phasen
+## 9. Tests der Phase 0.6
+
+| Bereich | Tests | Anforderungen |
+|---|---|---|
+| Berichtigen, Schlagwörter, Belege, Sammelbuchungen, Vorlagen, Kassensturz, Importordner, Gesamtexport | `tests/api/test_extras.py` | B-I-06, B-I-22, B-I-33, B-I-34, B-U-09, B-C-09, B-C-10, B-M-03, B-N-01, AT-08 |
+| Termine der Vorlagen | `tests/unit/test_schedule.py` | B-I-33 |
+| Eingabe von Schlagwörtern, Differenz der Sammelbuchung | `frontend/src/components/TagField.test.tsx`, `tags.test.ts`, `frontend/src/pages/transactions/collective.test.ts` | B-C-09, B-U-09, TA-K04 |
+| Ende-zu-Ende mit PDF-Ansicht, axe und 360 px | `e2e/tests/grundausstattung.spec.ts` | wie oben |
+| Sicherung mit Belegen und Vorlagen | CI-Job `e2e` | B-X-04 |
+
+## 10. Spätere Phasen
 
 | Phase | Tests |
 |---|---|

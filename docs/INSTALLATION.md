@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.5.0 |
+| Version | 0.6.0 |
 | Stand | 26.12.2026 |
 | Status | Installation für Test- und Abnahmeumgebungen. **Nicht für den Produktivbetrieb freigegeben.** Skripte für Installation, Update, Sicherung, Wiederherstellung und Deinstallation: `scripts/` (TA-B05). |
 
@@ -25,7 +25,7 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
                                                        └── /api/      ──▶ backend (FastAPI)
                                                                             ├── db (PostgreSQL 17)
                                                                             ├── redis (Celery-Broker)
-                                                                            ├── Volume documents (eigenes Logo, Importdateien verschlüsselt)
+                                                                            ├── Volume documents (eigenes Logo, Importdateien und Belege verschlüsselt)
                                                                             └── LDAP/AD (ausgehend)
                                                      worker / bank / scheduler (Celery) ──▶ db, redis, LDAP, SMTP, clamav, Banken
 ```
@@ -45,7 +45,7 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
 - Netzwerk `internal` ist als `internal: true` angelegt: Datenbank und Redis haben keinen Internetzugang und keinen veröffentlichten Port.
 - Alle Netzwerk- und Volume-Namen beginnen mit dem Compose-Projektnamen (Standard `vamireo-banking`). Mehrere Installationen oder andere Projekte auf demselben Host kollidieren deshalb nicht, solange Projektname und Port verschieden sind.
 - Alle Container der Anwendung laufen mit schreibgeschütztem Dateisystem, ohne zusätzliche Linux-Capabilities und mit `no-new-privileges`. Ausnahme: Das offizielle ClamAV-Image braucht ein beschreibbares Dateisystem; es läuft mit `no-new-privileges` und ist nur aus dem internen Netz erreichbar.
-- Volumes: `db_data` (Datenbank), `redis_data`, `documents` (eigenes Logo, Importdateien verschlüsselt; nur `backend` und `worker`), `clamav_db` (Virensignaturen). `documents` gehört in jede Datensicherung zusammen mit der Datenbank.
+- Volumes: `db_data` (Datenbank), `redis_data`, `documents` (eigenes Logo, Importdateien und Belege verschlüsselt; nur `backend`, `worker` und `bank`), `inbox` (überwachter Ordner für Kontoauszüge, §5.4), `clamav_db` (Virensignaturen). `documents` gehört in jede Datensicherung zusammen mit der Datenbank.
 - Nach dem ersten Start lädt ClamAV die Signaturen herunter. Das dauert einige Minuten; bis dahin ist der Dienst nicht `healthy`, `worker` startet nicht und Kontoauszüge lassen sich nicht hochladen.
 
 ## 3. Installation
@@ -53,14 +53,14 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
 ### 3.1 Repository und Konfiguration
 
 Installiert wird immer eine **freigegebene Version**: Jede Version steht auf `main` und trägt einen Tag `vX.Y.Z`
-(z. B. `v0.5.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
+(z. B. `v0.6.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
 
 ```bash
 git clone https://github.com/tomi-w80/VAMIREO.banking.git vamireo-banking
 ```
 
 ```bash
-cd vamireo-banking && git checkout v0.5.0
+cd vamireo-banking && git checkout v0.6.0
 ```
 
 ```bash
@@ -113,11 +113,11 @@ Beim Bauen werden die Systempakete der Basis-Images aktualisiert (Debian-Spiegel
 Hinter einem TLS-prüfenden Proxy kann beim Bauen eine zusätzliche CA übergeben werden. Sie wird nur während des Builds verwendet und gelangt nicht ins Image:
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.5.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.6.0 .
 ```
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.5.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.6.0 .
 ```
 
 Kontrolle:
@@ -157,7 +157,7 @@ server {
     client_max_body_size 60m;
 
     location / {
-        client_max_body_size 12m;  # Kontoauszüge bis 10 MB
+        client_max_body_size 12m;  # Kontoauszüge und Belege bis 10 MB
         proxy_pass http://127.0.0.1:8491;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -196,7 +196,7 @@ Unverschlüsselte Verbindungen und das Abschalten der Zertifikatsprüfung sind n
 | Datensicherung | `scripts/backup.sh` (§5.1) |
 | Wiederherstellung | `scripts/restore.sh DATEI` (§5.2) |
 | Update | `scripts/update.sh` (§5.3) |
-| Deinstallation | `scripts/uninstall.sh` (§5.4) |
+| Deinstallation | `scripts/uninstall.sh` (§5.5) |
 
 Technische Protokolle enthalten keine Kontodaten und keine Passwörter.
 
@@ -210,6 +210,7 @@ scripts/backup.sh
 
 Die Sicherung läuft bei laufendem Betrieb. Sie enthält die Datenbank (`pg_dump`, Custom-Format) und die Dokumentablage (Volume `documents`) sowie ein Manifest mit Version, Migrationsstand, Zeitpunkt (UTC) und Prüfsummen. Das Ganze wird mit `secrets/backup_key` symmetrisch verschlüsselt (GnuPG, AES-256) und als `backups/banking-<Zeitpunkt>-v<Version>.tar.gpg` mit den Rechten `0600` abgelegt (anderer Ort: `BANKING_BACKUP_DIR`). Die Skripte brauchen auf dem Host `docker`, `gpg`, `tar` und `sha256sum`.
 
+- **Nicht enthalten** ist der überwachte Importordner (§5.4): Eingelesene Dateien liegen verschlüsselt in `documents`. Dateien, die dort noch auf das Einlesen warten, sichern Sie bei Bedarf selbst.
 - **Nicht enthalten** sind die Secrets (Master-Key, Datenbank-Passwörter, Sicherungsschlüssel). Sie werden getrennt gesichert (§3.2).
 - **Empfehlung:** täglich sichern, 30 Tage aufbewahren, zusätzlich eine Kopie auf einem **getrennten Gerät** (z. B. NAS). Den **Sicherungsschlüssel** `secrets/backup_key` getrennt davon aufbewahren, etwa in einer Passwortverwaltung.
 - **Aufbewahrung:** Nach jeder erfolgreichen Sicherung löscht das Skript Sicherungen in diesem Verzeichnis, die älter als `BANKING_BACKUP_KEEP_DAYS` Tage sind (Standard **30**, Einstellung in `.env`; `0` = nie löschen). Gelöscht werden nur Dateien nach dem Muster `banking-*-v*.tar.gpg`, nie die eben erstellte; scheitert die Sicherung, wird nichts gelöscht. Die Kopie auf dem getrennten System verwalten Sie selbst mit derselben Frist.
@@ -225,7 +226,7 @@ Die Sicherung läuft bei laufendem Betrieb. Sie enthält die Datenbank (`pg_dump
 ### 5.2 Wiederherstellung
 
 ```bash
-scripts/restore.sh backups/banking-20261226T013000Z-v0.5.0.tar.gpg
+scripts/restore.sh backups/banking-20261227T013000Z-v0.6.0.tar.gpg
 ```
 
 Ablauf:
@@ -247,7 +248,7 @@ git fetch --tags origin
 ```
 
 ```bash
-git checkout v0.5.0
+git checkout v0.6.0
 ```
 
 Die Versionsnummer ersetzen Sie durch die gewünschte Version. Den Tag setzt der Auftraggeber auf GitHub, bevor er
@@ -262,7 +263,35 @@ scripts/update.sh
 
 Das Skript ergänzt fehlende Secrets einer neuen Version (vorhandene bleiben unverändert), erstellt eine Sicherung (§5.1; nur mit `--no-backup` entfällt sie), baut die Images neu und startet den Stack. Die Datenbankmigrationen laufen automatisch, sind vorwärtsgerichtet und verlustfrei. Rückweg bei Problemen: vorherige Version bereitstellen und `scripts/restore.sh` mit der eben erstellten Sicherung ausführen.
 
-### 5.4 Deinstallation
+### 5.4 Importordner für Kontoauszüge
+
+Die Anwendung liest Kontoauszüge auch aus einem Ordner. Ohne Einstellung ist das ein Docker-Volume, das von außen schwer
+erreichbar ist. Sinnvoll ist deshalb ein Ordner des Servers, zum Beispiel einer, der als Netzwerkfreigabe eingebunden ist.
+
+```bash
+sudo install -d -o 10001 -g 10001 -m 0770 /srv/banking-import
+```
+
+Tragen Sie den vollen Pfad in `.env` ein:
+
+```bash
+BANKING_INBOX=/srv/banking-import
+```
+
+Danach neu starten:
+
+```bash
+docker compose up -d
+```
+
+- Die Anwendung läuft mit der Benutzerkennung (UID) **10001**. Sie muss in den Ordner schreiben und die abgelegten Dateien lesen
+  dürfen. Bei Samba erreichen Sie das am einfachsten, wenn die Freigabe alle Zugriffe auf diese Kennung abbildet (`force user`).
+- Geben Sie den Ordner nur Personen frei, die alle Kontoauszüge sehen dürfen. **Er ist nicht verschlüsselt.**
+- Welches Konto welchen Unterordner nutzt, legen die Eltern in der Anwendung fest (Benutzerhandbuch, Abschnitt 4.5).
+- Sicherung und Wiederherstellung lassen den Ordner unberührt. Eingelesene Dateien stecken trotzdem in der Sicherung, weil die
+  Anwendung sie zusätzlich verschlüsselt ablegt.
+
+### 5.5 Deinstallation
 
 ```bash
 scripts/uninstall.sh
@@ -281,4 +310,4 @@ Das Test-AD ist ein Samba-Container mit fiktiven Konten und einer eigenen Test-C
 
 ## 7. Noch nicht enthalten (folgt laut Entwicklungsplan)
 
-- **Keine Verbindung zu Banken:** Der FinTS-Abruf folgt in Phase 0.4 (ADR 0001).
+- **Echter Bankabruf:** Der Abruf ist umgesetzt, aber noch nicht an echten Banken geprüft (ADR 0001).

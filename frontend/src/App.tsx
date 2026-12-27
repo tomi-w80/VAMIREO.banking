@@ -25,6 +25,7 @@ import { CashflowPage } from "./pages/reports/CashflowPage";
 import { CategoryReportPage } from "./pages/reports/CategoryReportPage";
 import { ForecastPage } from "./pages/reports/ForecastPage";
 import { WealthPage } from "./pages/reports/WealthPage";
+import { TemplatesPage as BookingTemplatesPage } from "./pages/transactions/TemplatesPage";
 import { TransactionsPage } from "./pages/transactions/TransactionsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { RolesPage } from "./pages/admin/RolesPage";
@@ -123,6 +124,14 @@ export function App() {
           element={
             <Guard perm="accounts.write">
               <TransactionsPage key="offen" unassigned />
+            </Guard>
+          }
+        />
+        <Route
+          path="buchungen/vorlagen"
+          element={
+            <Guard perm="accounts.write">
+              <BookingTemplatesPage />
             </Guard>
           }
         />

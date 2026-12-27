@@ -26,7 +26,7 @@ export function onAuthError(fn: Listener) {
   };
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
   let payload: BodyInit | undefined;
   if (body instanceof FormData) payload = body;
@@ -46,8 +46,8 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   } catch {
     throw new ApiError(0, "network", "Der Server ist nicht erreichbar. Bitte prüfen Sie Ihre Verbindung.");
   }
-  const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
+    const data = await res.json().catch(() => null);
     const err = new ApiError(
       res.status,
       data?.code ?? (res.status === 429 ? "rate_limited" : "error"),
@@ -61,7 +61,26 @@ export async function request<T>(method: string, path: string, body?: unknown): 
       authListeners.forEach((fn) => fn(err));
     throw err;
   }
-  return data as T;
+  return res;
+}
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await send(method, path, body);
+  return (res.status === 204 ? null : await res.json().catch(() => null)) as T;
+}
+
+/** Datei laden, mit denselben Fehlern wie bei den übrigen Anfragen. */
+export async function requestFile(method: "GET" | "POST", path: string): Promise<Blob> {
+  return (await send(method, path)).blob();
+}
+
+/** Geladene Datei unter einem Namen speichern. */
+export function saveFile(blob: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 export const api = {

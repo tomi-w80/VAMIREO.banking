@@ -7,6 +7,7 @@ import type { AccountList, HouseholdAccess, HouseholdPerson } from "../../api/ty
 import { useAuth } from "../../auth/AuthContext";
 import { Alert, Dialog, ErrorAlert, Loading } from "../../components/ui";
 import { AccessSelect } from "./AccessSelect";
+import { ExportCard } from "./ExportCard";
 import { AccountGroups, TotalStat } from "./common";
 
 /** Haushalt → Personen und Kontenfreigaben (B-R-02…08). */
@@ -23,9 +24,10 @@ export function HouseholdPage() {
         <h1>Personen und Kontenfreigaben</h1>
       </div>
       <p className="muted">
-        <strong>Sehen:</strong> Saldo und Kontodaten. <strong>Bearbeiten:</strong> künftig auch Buchungen und
-        Kategorien. <strong>Verwalten:</strong> zusätzlich Kontodaten ändern, archivieren und löschen.
-        Änderungen gelten sofort. Neue Personen und Rollen legt die Systemadministration unter sys an.
+        <strong>Sehen:</strong> Kontostand, Umsätze und Belege. <strong>Bearbeiten:</strong> auch Buchungen,
+        Kategorien und Belege. <strong>Verwalten:</strong> zusätzlich Kontodaten ändern, archivieren und
+        löschen. Änderungen gelten sofort. Neue Personen und Rollen legt die Systemadministration unter sys
+        an.
       </p>
       {persons.map((p) => (
         <PersonCard
@@ -35,6 +37,7 @@ export function HouseholdPage() {
           onView={can("accounts.all") && !p.is_self ? () => setViewing(p) : undefined}
         />
       ))}
+      {can("accounts.all") && <ExportCard />}
       <Dialog
         open={viewing !== null}
         title={`Was sieht ${viewing?.name ?? ""}?`}

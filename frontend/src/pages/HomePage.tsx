@@ -81,6 +81,16 @@ function OpenTasks() {
   const items = [
     ...bankTasks(connections).map((text) => ({ to: "/bankzugaenge", count: 1, text })),
     {
+      to: "/import",
+      count: t.imports,
+      text: n(t.imports, "Kontoauszug", "Kontoauszüge") + " prüfen",
+    },
+    {
+      to: "/buchungen/vorlagen",
+      count: t.templates,
+      text: n(t.templates, "wiederkehrende Buchung", "wiederkehrende Buchungen") + " fällig",
+    },
+    {
       to: "/nicht-zugeordnet",
       count: t.unassigned,
       text: n(t.unassigned, "Buchung", "Buchungen") + " ohne Kategorie",

@@ -3,6 +3,31 @@
 Alle wesentlichen Änderungen an VAMIREO.banking. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.6.0] – 2026-12-27
+
+### Hinzugefügt
+
+- **Berichtigen in der Importvorschau:** Falsch oder nicht gelesene Umsätze lassen sich vor der Übernahme ändern. Bei
+  PDF-Dateien steht das Original daneben. Berichtigte Buchungen bleiben gekennzeichnet, mit dem gelesenen Wert.
+- **Schlagwörter** fassen Buchungen über Kategorien hinweg zusammen, zum Beispiel alle Ausgaben eines Urlaubs. Sie
+  lassen sich für mehrere Buchungen auf einmal vergeben, filtern, umbenennen und zusammenführen.
+- **Belege:** PDF und Bilder direkt an der Buchung ablegen und ansehen. Die Dateien liegen verschlüsselt auf dem Server.
+- **Wiederkehrende Buchungen** aus Vorlagen, zum Beispiel Taschengeld in bar. Zum Termin bucht die Anwendung selbst oder
+  erinnert daran.
+- **Kassensturz** für Bargeldkonten: Die Differenz zum gezählten Betrag entsteht als eigene, gekennzeichnete Buchung.
+- **Sammelbuchungen:** Eine Buchung mit mehreren Gegenbuchungen verknüpfen. Eine Differenz, etwa eine Gebühr, bleibt als
+  eigener Teilbetrag stehen.
+- **Importordner:** Kontoauszüge aus einem Ordner des Servers werden von selbst eingelesen und zur Prüfung vorgelegt, auf
+  Wunsch ohne Rückfrage übernommen, wenn alles lesbar ist und der Kontostand stimmt.
+- **Export aller Daten** des Haushalts als ZIP-Datei in offenen Formaten, mit Kontoauszügen und Belegen.
+- Hinweise, wenn ein Kontoauszug zu prüfen ist oder eine wiederkehrende Buchung ansteht.
+
+### Geändert
+
+- Die CSV-Datei der Umsätze enthält eine Spalte „Schlagwörter“ vor der Spalte „Status“.
+- Beim Konto abgelegte PDF-Auszüge lassen sich direkt ansehen.
+- Der Reverse-Proxy muss weiterhin Dateien bis 12 MB durchlassen, jetzt auch für Belege.
+
 ## [0.5.0] – 2026-12-26
 
 ### Hinzugefügt

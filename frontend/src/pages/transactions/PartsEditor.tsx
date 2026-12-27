@@ -32,11 +32,14 @@ export function PartsEditor({
   total,
   drafts,
   onChange,
+  onCollect,
 }: {
   transaction: Transaction;
   total: string;
   drafts: PartDraft[];
   onChange: (d: PartDraft[]) => void;
+  /** Mit mehreren Gegenbuchungen verknüpfen; fehlt, wenn die Buchung sich dafür nicht eignet. */
+  onCollect?: () => void;
 }) {
   const { can } = useAuth();
   const accounts = useAccounts().data?.accounts ?? [];
@@ -155,6 +158,11 @@ export function PartsEditor({
         >
           {split ? "Weiterer Teilbetrag" : "Buchung aufteilen"}
         </button>
+        {onCollect && !split && accounts.some((a) => a.id !== t.account_id && canEdit(a)) && (
+          <button type="button" className="btn small" onClick={onCollect}>
+            Mehrere Gegenbuchungen
+          </button>
+        )}
         {can("rules.manage") && <Link to={`/regeln?aus=${t.id}`}>Regel daraus erstellen</Link>}
       </div>
     </fieldset>

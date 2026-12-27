@@ -16,6 +16,7 @@ import {
   fieldError,
   useConfirm,
 } from "../../components/ui";
+import { TagsCard } from "./TagsCard";
 import { COLORS } from "../accounts/common";
 
 const DIRECTIONS = [
@@ -157,6 +158,7 @@ export function CategoriesPage() {
           <p className="small muted">Gezählt sind nur Buchungen auf Konten, die für Sie freigegeben sind.</p>
         )}
       </section>
+      <TagsCard editable={can("accounts.write")} />
       {edit && (
         <CategoryDialog
           all={all}

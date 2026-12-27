@@ -166,10 +166,18 @@ async function firstLogin(page: Page, user: string) {
   await expect(page.getByRole("heading", { name: /Willkommen/ })).toBeVisible();
 }
 
+const usedWindow: Record<string, number> = {};
 async function again(page: Page, user: string) {
   await signIn(page, user, FAMILY_PW);
   // Sind die zehn Ersatzcodes verbraucht, folgt der Code aus der App; er gilt nur einmal je Zeitfenster
-  await page.getByLabel("Code").fill(codes[user]!.shift() ?? totp(keys[user]!));
+  const window = () => Math.floor(Date.now() / 30_000);
+  let code = codes[user]!.shift();
+  if (!code) {
+    while (window() === usedWindow[user]) await page.waitForTimeout(500);
+    usedWindow[user] = window();
+    code = totp(keys[user]!);
+  }
+  await page.getByLabel("Code").fill(code);
   await page.getByRole("button", { name: "Bestätigen" }).click();
   await expect(page.getByRole("heading", { name: /Willkommen/ })).toBeVisible();
 }
@@ -270,7 +278,7 @@ test("Konto archivieren und nach Rückfrage endgültig löschen (B-K-07)", async
   await page.getByLabel("Betrag in Euro").fill("12,00");
   await page.getByRole("button", { name: "Konto anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Altes Sparbuch", level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Kontodaten und Freigaben bearbeiten" }).click();
+  await page.getByRole("button", { name: "Kontodaten, Freigaben und Importordner" }).click();
   await page.getByRole("button", { name: "Archivieren" }).click();
   await expect(page.getByText("Das Konto ist archiviert.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Endgültig löschen" }).click();
@@ -299,7 +307,7 @@ test("Buchung von Hand erfassen und Auszug importieren: Vorschau, Zusammenführe
   await again(page, "petra");
   await openAccount(page, "Haushaltskonto");
   // Anfangssaldo auf einen Stichtag vor den Buchungen legen
-  await page.getByRole("button", { name: "Kontodaten und Freigaben bearbeiten" }).click();
+  await page.getByRole("button", { name: "Kontodaten, Freigaben und Importordner" }).click();
   await page.getByLabel("Stand am Ende des Tages").fill(day(-30));
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(`Anfangssaldo vom ${de(day(-30))}`).first()).toBeVisible();
@@ -878,4 +886,235 @@ test("Kind: Auswertungen und Budgets nur mit eigenen Konten (AT-08)", async ({ p
   }
   await expect(page.locator("main")).toContainText("Diese Budgets sehen nur Sie.");
   await expect(page.locator("main")).toContainText("Für diesen Monat gibt es kein Budget.");
+});
+
+const PNG_1PX =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==";
+const EASYBANK = fileURLToPath(new URL("../fixtures/easybank-fiktiv.pdf", import.meta.url));
+
+test("Importvorschau neben dem PDF berichtigen (B-I-22)", async ({ page }) => {
+  test.setTimeout(90_000);
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/app/import");
+  await page.getByLabel("Konto", { exact: true }).selectOption({ label: "Haushaltskonto" });
+  await page.getByLabel("Dateien", { exact: true }).setInputFiles(EASYBANK);
+  const rows = page.locator(".import-rows > li");
+  await expect(rows).toHaveCount(3);
+  // Das PDF ist wirklich gezeichnet: Die Leinwand enthält dunkle Bildpunkte
+  const sheet = page.getByRole("img", { name: /^Seite 1 von/ });
+  await expect
+    .poll(() =>
+      sheet.evaluate((c: HTMLCanvasElement) => {
+        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        let dark = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i]! < 100 && d[i + 3]! > 200) dark++;
+        return dark;
+      }),
+    )
+    .toBeGreaterThan(200);
+  await rows.first().getByRole("button", { name: /berichtigen/ }).click();
+  const form = page.getByRole("form", { name: /berichtigen/ });
+  await axe(page, "Berichtigen neben dem PDF");
+  await form.getByLabel("Betrag in Euro").fill("abc");
+  await form.getByRole("button", { name: "Berichtigen" }).click();
+  await expect(form).toContainText("Bitte einen Betrag wie");
+  await form.getByLabel("Betrag in Euro").fill("-8,10");
+  await form.getByRole("button", { name: "Berichtigen" }).click();
+  await expect(rows.first()).toContainText("In der Datei: Betrag: -7,10");
+  await rows.first().getByRole("button", { name: /berichtigen/ }).click();
+  await form.getByRole("button", { name: "Gelesene Werte wiederherstellen" }).click();
+  await expect(rows.first()).not.toContainText("In der Datei");
+  await page.getByRole("button", { name: "Verwerfen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.getByRole("heading", { name: "Auszüge importieren" })).toBeVisible();
+
+  // Eine unlesbare Zeile berichtigen und übernehmen
+  await page.getByLabel("Konto", { exact: true }).selectOption({ label: "Haushaltskonto" });
+  const csv = `Buchungstag;Name Zahlungsbeteiligter;Verwendungszweck;Betrag\n${de(day(-2))};Baumarkt Beispiel;Farbe;-1O,00\n`;
+  await page.getByLabel("Dateien", { exact: true }).setInputFiles({ name: "b.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(rows.first()).toContainText("Nicht lesbar");
+  await rows.first().getByRole("button", { name: /berichtigen/ }).click();
+  await form.getByLabel("Betrag in Euro").fill("-10");
+  await form.getByRole("button", { name: "Berichtigen" }).click();
+  await expect(rows.first()).toContainText("Berichtigt");
+  await page.getByRole("button", { name: "1 Umsatz übernehmen" }).click();
+  await expect(page.getByText(/1 Buchung übernommen/)).toBeVisible();
+  await page.goto("/app/umsaetze?suche=Baumarkt");
+  await expect(page.locator(".tx-list > li")).toContainText("berichtigt");
+  expect(problems).toEqual([]);
+});
+
+test("Schlagwörter, Belege, Kassensturz und Sammelbuchung (B-C-09, B-C-10, B-I-34, B-U-09)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await page.goto("/app/umsaetze?suche=Baumarkt");
+  await page.locator(".tx-row").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Schlagwörter").fill("Renovierung");
+  await page.keyboard.press("Enter");
+  await dialog.getByLabel("Beleg anhängen").setInputFiles([
+    { name: "rechnung.pdf", mimeType: "application/pdf", buffer: readFileSync(EASYBANK) },
+    { name: "foto.png", mimeType: "image/png", buffer: Buffer.from(PNG_1PX, "base64") },
+    { name: "programm.exe", mimeType: "application/pdf", buffer: Buffer.from("MZ") },
+  ]);
+  await expect(dialog.getByText("2 Belege sind angehängt.")).toBeVisible();
+  await expect(dialog.getByRole("alert")).toContainText("programm.exe");
+  await dialog.getByRole("button", { name: "rechnung.pdf ansehen" }).click();
+  await expect(dialog.getByRole("img", { name: /^Seite 1 von/ })).toBeVisible();
+  await axe(page, "Buchung mit Belegen");
+  await dialog.getByRole("button", { name: "foto.png ansehen" }).click();
+  await expect
+    .poll(() => dialog.getByRole("img", { name: "foto.png" }).evaluate((i: HTMLImageElement) => i.naturalWidth))
+    .toBe(1);
+  await dialog.getByRole("button", { name: "foto.png löschen" }).click();
+  await dialog.getByRole("button", { name: "foto.png wirklich löschen" }).click();
+  await expect(dialog.getByText("Der Beleg wurde gelöscht.")).toBeVisible();
+  // Nach dem Anhängen gilt die neue Fassung der Buchung: Speichern gelingt
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Ihre Angaben wurden gespeichert.")).toBeVisible();
+  await expect(page.locator(".tx-list > li")).toContainText("Renovierung");
+  await expect(page.locator(".tx-list > li")).toContainText("1 Beleg");
+  await page.goto("/app/umsaetze");
+  await page.getByLabel("Schlagwort", { exact: true }).selectOption("Renovierung");
+  await expect(page.getByRole("status").filter({ hasText: "1 Umsatz" })).toBeVisible();
+  await page.getByRole("button", { name: "Mehrere auswählen" }).click();
+  await page.getByLabel("Alle auf dieser Seite").check();
+  await page.getByLabel("Schlagwörter für die Auswahl").fill("Haus");
+  await page.keyboard.press("Enter");
+  await axe(page, "Schlagwörter für mehrere Buchungen");
+  await page.getByRole("button", { name: "Schlagwörter ergänzen" }).click();
+  await expect(page.getByText("Schlagwörter bei 1 Buchung ergänzt.")).toBeVisible();
+  await page.goto("/app/kategorien");
+  await page.getByRole("button", { name: "Haus ändern" }).click();
+  await dialog.getByLabel("Bezeichnung").fill("renovierung");
+  await expect(dialog).toContainText("Wird mit „Renovierung“ zusammengeführt");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("button", { name: "Haus ändern" })).toHaveCount(0);
+  await axe(page, "Kategorien und Schlagwörter");
+
+  // Kassensturz
+  const cash = await call(page, "POST", "/accounts", {
+    name: "Haushaltskasse", type: "bargeld", opening_balance: "80.00", opening_date: day(-60),
+  });
+  expect(cash.status, JSON.stringify(cash.json)).toBe(201);
+  await openAccount(page, "Haushaltskasse");
+  await page.getByRole("button", { name: "Kassensturz" }).click();
+  await dialog.getByLabel("Gezähltes Bargeld in Euro").fill("77,50");
+  await expect(dialog).toContainText(/Differenz: -2,50/);
+  await axe(page, "Kassensturz");
+  await dialog.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(page.getByText(/Die Differenz von -2,50/)).toBeVisible();
+  await expect(page.locator(".tx-list > li")).toContainText("Kassensturz");
+
+  // Sammelbuchung: 152,50 vom Haushaltskonto an zwei Konten, 2,50 Gebühr bleiben übrig
+  const accounts = (await call(page, "GET", "/accounts")).json.accounts as { id: string; name: string }[];
+  const id = (name: string) => accounts.find((a) => a.name === name)!.id;
+  for (const [account, amount, purpose] of [
+    ["Haushaltskonto", "-152.50", "Sammelauftrag"],
+    ["Haushaltskasse", "50.00", "Anteil Kasse"],
+    ["Taschengeld Kim", "100.00", "Anteil Kim"],
+  ] as const) {
+    const r = await call(page, "POST", "/transactions", {
+      account_id: id(account), amount, booking_date: day(-1), purpose,
+    });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+  }
+  await page.goto("/app/umsaetze?suche=Sammelauftrag");
+  await page.locator(".tx-row").click();
+  await dialog.getByRole("button", { name: "Mehrere Gegenbuchungen" }).click();
+  await dialog.getByRole("checkbox", { name: /Anteil Kasse/ }).check();
+  await dialog.getByRole("checkbox", { name: /Anteil Kim/ }).check();
+  await expect(dialog.getByRole("status")).toContainText(/Differenz: -2,50/);
+  await dialog.getByLabel("Notiz zur Differenz").fill("Gebühr");
+  await axe(page, "Sammelbuchung");
+  await dialog.getByRole("button", { name: "Verknüpfen" }).click();
+  await expect(page.getByText("Die Sammelbuchung ist mit ihren Gegenbuchungen verknüpft.")).toBeVisible();
+  await expect(page.locator(".tx-assign")).toContainText("Umbuchung mit Haushaltskasse");
+  await expect(page.locator(".tx-assign")).toContainText("Umbuchung mit Taschengeld Kim");
+  expect(problems).toEqual([]);
+});
+
+test("Wiederkehrende Buchungen, Importordner und Export aller Daten (B-I-33, B-I-06, B-M-03), 360 px", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watchProblems(page);
+  await again(page, "petra");
+  await page.goto("/app/buchungen/vorlagen");
+  await page.getByRole("button", { name: "Vorlage anlegen" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Umbuchung" }).click();
+  await dialog.getByLabel("Betrag in Euro").fill("10");
+  await dialog.getByLabel("Von Konto").selectOption({ label: "Haushaltskasse" });
+  await dialog.getByLabel("Auf Konto").selectOption({ label: "Taschengeld Kim" });
+  await dialog.getByLabel("Wofür").fill("Taschengeld in bar");
+  await dialog.getByLabel("Wiederholung").selectOption("weekly");
+  await axe(page, "Vorlage anlegen");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Die Vorlage wurde gespeichert.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Fällig" })).toContainText("Haushaltskasse an Taschengeld Kim (Umbuchung)");
+  await axe(page, "Wiederkehrende Buchungen");
+  await page.goto("/app/");
+  await page.getByRole("link", { name: "1 wiederkehrende Buchung fällig" }).click();
+  await page.getByRole("button", { name: "Taschengeld in bar buchen" }).click();
+  await dialog.getByLabel("Ausgabe in Euro").fill("12");
+  await dialog.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.getByText("„Taschengeld in bar“ ist gebucht.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Fällig" })).toHaveCount(0);
+  await page.goto("/app/umsaetze?suche=Taschengeld%20in%20bar");
+  // Die Gegenbuchung nennt ihren Zweck nicht (B-U-07); verknüpft ist sie trotzdem
+  await expect(page.locator(".tx-list > li")).toHaveCount(1);
+  await expect(page.locator(".tx-list > li")).toContainText("Umbuchung mit Taschengeld Kim");
+  await expect(page.locator(".tx-list > li")).toContainText("-12,00");
+
+  await openAccount(page, "Haushaltskonto");
+  await page.getByRole("button", { name: "Kontodaten, Freigaben und Importordner" }).click();
+  await page.getByLabel("Unterordner").fill("haus halt");
+  await page.getByRole("button", { name: "Ordner überwachen" }).click();
+  await expect(page.locator(".field .error")).toContainText("Erlaubt sind");
+  await page.getByLabel("Unterordner").fill("haushalt");
+  await page.getByRole("button", { name: "Ordner überwachen" }).click();
+  await expect(page.getByText("Eingelesen wird mit den Rechten von Petra Mustermann.")).toBeVisible();
+  await axe(page, "Importordner");
+
+  await page.goto("/app/haushalt/freigaben");
+  await page.getByRole("button", { name: "Export erstellen" }).click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Bestätigen" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^VAMIREO\.banking_Export_.*\.zip$/);
+  const zip = readFileSync((await file.path())!).toString("latin1");
+  expect(zip.slice(0, 2)).toBe("PK");
+  for (const name of ["LIESMICH.txt", "umsaetze.csv", "daten/transactions.json", "_rechnung.pdf"]) expect(zip).toContain(name);
+  await expect(page.getByText("Der Export ist erstellt.")).toBeVisible();
+  await axe(page, "Export aller Daten");
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const path of ["buchungen/vorlagen", "kategorien", "umsaetze", "haushalt/freigaben"]) {
+    await page.goto(`/app/${path}`);
+    await expect(page.locator("main .card").first()).toBeVisible();
+    await expect(page.getByText("Wird geladen …")).toHaveCount(0);
+    expect(await narrow(page), path).toBe(true);
+    await axe(page, `${path} (360 px)`);
+  }
+  await page.goto("/app/umsaetze?suche=Baumarkt");
+  await page.locator(".tx-row").click();
+  await dialog.getByRole("button", { name: "rechnung.pdf ansehen" }).click();
+  await expect(dialog.getByRole("img", { name: /^Seite 1 von/ })).toBeVisible();
+  expect(await narrow(page)).toBe(true);
+  await axe(page, "Beleg (360 px)");
+  expect(problems).toEqual([]);
+});
+
+test("Kind: keine Belege, Schlagwörter, Vorlagen oder Gesamtexporte der Eltern (AT-08)", async ({ page }) => {
+  await again(page, "kim");
+  expect((await call(page, "GET", "/tags")).json).toEqual([]);
+  expect((await call(page, "GET", "/booking-templates")).json).toEqual([]);
+  expect((await call(page, "POST", "/household/export")).status).toBe(403);
+  await page.goto("/app/umsaetze?suche=Anteil");
+  await expect(page.locator(".tx-list > li")).toHaveCount(1);
+  await expect(page.locator("main")).not.toContainText("Haushaltskonto");
+  await expect(page.locator("main")).not.toContainText("Umbuchung mit");
+  await expect(page.locator("main")).not.toContainText("Renovierung");
 });

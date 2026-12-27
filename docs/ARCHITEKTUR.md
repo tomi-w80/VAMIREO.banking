@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 26.12.2026, Version 0.5.0 |
+| Stand | 27.12.2026, Version 0.6.0 |
 | Verbindliche Vorgabe | [VAMIREO.sys – Technische Anforderungen](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md), Fassung 1.3 |
 | Entscheidungen | `docs/adr/` (0001 Bankanbindung – vorgeschlagen, 0002 Herkunft der Grundausstattung, 0003 Ablauf des Bankabrufs) |
 
@@ -86,8 +86,8 @@ backend/app/
 ├── domain/              reine Fachfunktionen ohne Datenbank: iban.py, statement_files.py (Dateityp),
 │                        bank_statements.py (CAMT, MT940), statement_tables.py (CSV, Excel, easybank-PDF),
 │                        pdf_tables.py (PDF-Tabellen, eigener Prozess), periods.py (Zeiträume), recurring.py
-│                        (wiederkehrende Zahlungen)
-├── services/            Anwendungslogik: bank_* (Zugänge, Abruf, Verbuchung, Hinweise), accounts, transactions, imports, categories, rules, transfers, reports, budgets, forecast, exports und pdf (Ausgabe), alerts und notices (Hinweise), files (Ablage), outbox (queue_mail), organization, settings, ldap …
+│                        (wiederkehrende Zahlungen), schedule.py (Termine der Vorlagen)
+├── services/            Anwendungslogik: bank_* (Zugänge, Abruf, Verbuchung, Hinweise), accounts, transactions, imports, categories, rules, transfers, reports, budgets, forecast, exports und pdf (Ausgabe), alerts und notices (Hinweise), tags, receipts (Belege), collective (Sammelbuchungen), cash (Kassensturz), booking_templates (Vorlagen), inbox (Importordner), household_export (Gesamtexport), files (Ablage), outbox (queue_mail), organization, settings, ldap …
 ├── models/              SQLAlchemy-Modelle (siehe DATENMODELL.md)
 ├── workers/             Celery-Aufgaben und Zeitplan
 └── cli.py               banking-cli (create-admin, Bereinigung)
@@ -96,6 +96,10 @@ backend/app/
 - **Rechteprüfung:** Jeder interne Endpunkt hängt an `require(...)` aus `app/authz`; `tests/api/test_policy_coverage.py` schlägt fehl, wenn ein Endpunkt ohne Prüfung hinzukommt.
 - **Sichtbarkeit der Konten:** Alle Zugriffe laufen über `visible_accounts` und `account_or_404` in `app/authz/accounts.py`. Dort werden Rolle und Freigabe zusammengeführt; nicht sichtbare Konten liefern dieselbe Antwort wie nicht vorhandene (B-R-06). Umsätze und Importe bauen auf derselben Abfrage auf, Auswertungen, Budgets, Vorschau und Exporte ebenso.
 - **Dateiimport:** Typ nach Inhalt erkennen → Virenprüfung im Arbeitsspeicher → lesen → Vorschau in der Datenbank, Datei verschlüsselt ablegen. Eine Datei mit Virenfund wird **abgewiesen und nicht aufbewahrt**; eine Quarantäne entfällt deshalb. XML ohne DTD und Entitäten (`defusedxml`), Excel nur Werte, ZIP und Tabellen mit Größengrenzen. PDF liest ein eigener Prozess ohne Umgebungsvariablen, mit höchstens 40 Sekunden, 512 MB und 200 Seiten.
+- **Importordner:** `services/inbox.py` läuft jede Minute im Dienst `worker` und nutzt denselben Weg wie das Hochladen, einschließlich Virenprüfung, mit den aktuellen Rechten der Person, die den Ordner eingerichtet hat. Verknüpfungen werden nie verfolgt, Ordnernamen sind auf `a–z`, Ziffern, `-` und `_` begrenzt. Ohne Rückfrage gebucht wird nur bei vollständig lesbarer Datei und stimmigem Saldo.
+- **Berichtigen:** Die gelesenen Werte bleiben in `statement_import_rows.original` und an der Buchung in `corrected` stehen (B-I-22).
+- **Belege:** gleiche Prüfungen wie beim Dateiimport, verschlüsselt unter `receipts/<ID>.enc`. Ausgeliefert werden sie nur an Personen, die das Konto sehen, mit festem Dateityp und `nosniff`.
+- **Gesamtexport:** `services/household_export.py` schreibt die ZIP-Datei während des Herunterladens mit einheitlichem Datenstand; auf dem Server entsteht keine Datei. Zugangsdaten, Passwörter und persönliche Budgets anderer Personen fehlen.
 - **Umbuchungen:** `services/transfers.py` erkennt Paare über alle Konten des Haushalts, in dieser Reihenfolge: erwartete Gegenbuchung, IBAN eines eigenen Kontos, Regel mit Gegenkonto. Änderungen laufen über eine Sperre nacheinander. Was eine Person davon erfährt, entscheidet allein die Ausgabe (`to_out` in `services/transactions.py`): Ist eines der Konten für sie nicht sichtbar, fehlt jeder Hinweis (B-U-07).
 - **Regeln:** `services/rules.py` wendet Regeln beim Erfassen und nach einem Import an. Die erste passende entscheidet; Zuordnungen von Hand und aufgeteilte Buchungen bleiben unberührt (B-C-06).
 - **Auswertungen:** `services/reports.py` rechnet in der Datenbank mit denselben Zählregeln wie die Umsatzliste. Jede Zahl lässt sich dadurch als gefilterte Liste öffnen; ein Test vergleicht beides auf den Cent.
@@ -109,10 +113,11 @@ backend/app/
 
 ```text
 frontend/src/
+├── components/          gemeinsame Bausteine, darunter PdfView.tsx (PDF-Ansicht) und TagField.tsx (Schlagwörter)
 ├── components/shell/    Kopfzeile, Navigation (nav.ts ist die Konfiguration), Theme
 ├── pages/               Übersicht, Benutzereinstellungen, Benachrichtigungen
 ├── pages/accounts/      Kontenliste, Kontoformular, Freigaben
-├── pages/transactions/  Umsatzliste, Buchung erfassen und ansehen
+├── pages/transactions/  Umsatzliste, Buchung erfassen und ansehen, Belege, Sammelbuchung, Vorlagen
 ├── pages/assignment/    Kategorien, Regeln, Umbuchungen
 ├── pages/reports/       Auswertungen, Budgets, Vorschau; Diagramme (charts.tsx) als SVG ohne Bibliothek
 ├── pages/bank/          Bankzugänge, Abrufdialog, Verlauf
@@ -125,6 +130,7 @@ frontend/src/
 - Navigation aus `nav.ts`; `nav.test.ts` prüft die Reihenfolge der Sys-Gruppen, das Recht jedes Punktes und dass jede Route dasselbe Recht verlangt (TA-N06).
 - Diagramme verwenden zwei feste Datenfarben, geprüft auf Farbfehlsichtigkeit und beide Darstellungen. Sie sind mit Maus, Finger und Pfeiltasten ablesbar; alle Werte stehen zusätzlich als Text oder Tabelle auf der Seite.
 - Zugänge und Abruf stehen gemeinsam unter **Konten → Kontenabruf** statt auf zwei Seiten (B-UI-02).
+- PDF-Dateien zeichnet **pdf.js** (Apache-2.0) im Browser auf eine Leinwand. Es wird nur bei Bedarf geladen und liegt auf dem eigenen Server. Damit braucht die Seite weder ein PDF-Plugin noch eine Lockerung der Content-Security-Policy.
 - Beträge bleiben im Browser Text (`components/money.ts`); verbindlich rechnet nur der Server. Beim Aufteilen zeigt die Oberfläche den offenen Rest, gerechnet in ganzen Cent.
 
 ## 6. Navigationsfarbe (TA-F01–F04)

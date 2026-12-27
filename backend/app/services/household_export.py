@@ -13,7 +13,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import IO, Any, cast
 
-from sqlalchemy import LargeBinary, Table, select
+from sqlalchemy import LargeBinary, Select, Table, or_, select
 from sqlalchemy.orm import Session
 
 from app.authz.accounts import sees_all
@@ -74,6 +74,9 @@ TABLES: tuple[tuple[Any, tuple[str, ...] | None], ...] = (
     (ConnectionAccount, ("id", "connection_id", "iban", "product", "holder", "type", "account_id", "ignored")),
 )
 
+#: Persönliche Angaben, die auch Personen mit „Alle Konten“ bei anderen nicht sehen (B-A-06, B-N-02)
+PERSONAL = (Budget, AccountAlert, HiddenRecurring)
+
 README = """VAMIREO.banking {version} – vollständiger Export
 Erstellt am {now:%d.%m.%Y um %H:%M} Uhr
 
@@ -83,8 +86,8 @@ daten/*.json           Alle fachlichen Daten, je Tabelle eine Datei (UTF-8). Bet
 kontoauszuege/         Originaldateien der Importe, je Konto ein Ordner.
 belege/                Belege, je Konto ein Ordner. Der Name beginnt mit dem Buchungstag.
 
-Nicht enthalten sind Zugangsdaten der Banken, Passwörter, Systemeinstellungen, das Protokoll und die
-Verlaufsdaten der Abrufe.
+Nicht enthalten sind Zugangsdaten der Banken, Passwörter, Systemeinstellungen, das Protokoll, die
+Verlaufsdaten der Abrufe sowie persönliche Budgets und Hinweise anderer Personen.
 
 ACHTUNG: Diese Datei ist nicht verschlüsselt. Bewahren Sie sie sicher auf und löschen Sie sie, wenn Sie sie
 nicht mehr brauchen. Für eine Wiederherstellung ist sie nicht gedacht; dafür gibt es die Datensicherung.
@@ -159,7 +162,10 @@ def _write(db: Session, principal: Principal, zf: zipfile.ZipFile) -> Iterator[N
     zf.writestr("umsaetze.csv", exports.transactions_csv(db, principal, transactions.Filter()))
     yield
     for model, wanted in TABLES:
-        yield from _table(db, zf, model.__table__, wanted)
+        stmt = select(*_columns(model.__table__, wanted)).order_by(*model.__table__.primary_key.columns)
+        if model in PERSONAL:
+            stmt = stmt.where(or_(model.user_id.is_(None), model.user_id == principal.user.id))
+        yield from _table(db, zf, model.__table__.name, stmt)
     names = {a.id: a.name for a in db.scalars(select(Account))}
     # Gleich benannte Konten bekommen eigene Ordner
     folders = {i: _safe(n) if list(names.values()).count(n) == 1 else f"{_safe(n)} {str(i)[-6:]}"
@@ -176,10 +182,8 @@ def _write(db: Session, principal: Principal, zf: zipfile.ZipFile) -> Iterator[N
         yield from _file(zf, path, file_id, "receipt")
 
 
-def _table(db: Session, zf: zipfile.ZipFile, table: Table, wanted: tuple[str, ...] | None) -> Iterator[None]:
-    columns = _columns(table, wanted)
-    stmt = select(*columns).order_by(*table.primary_key.columns)
-    with zf.open(f"daten/{table.name}.json", "w", force_zip64=True) as fh:
+def _table(db: Session, zf: zipfile.ZipFile, name: str, stmt: Select[Any]) -> Iterator[None]:
+    with zf.open(f"daten/{name}.json", "w", force_zip64=True) as fh:
         fh.write(b"[")
         for n, row in enumerate(db.execute(stmt, execution_options={"yield_per": 500}).mappings()):
             line = json.dumps(dict(row), default=_json, ensure_ascii=False)

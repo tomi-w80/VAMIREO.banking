@@ -507,6 +507,16 @@ def test_full_export_contains_everything_but_secrets(db, family, mum, giro, kid)
     assert db.scalar(select(AuditEntry.id).where(AuditEntry.action == "household.exported"))
 
 
+def test_full_export_keeps_personal_budgets_private(db, mum, giro, kid):  # noqa: F811
+    category = categories(mum)["Lebensmittel"]["id"]
+    for person, amount in ((mum, "310.00"), (kid, "13.37")):
+        r = person.client.put(f"{API}/budgets", json={"category_id": category, "month": "2026-06-01", "amount": amount})
+        assert r.status_code == 200, r.text
+    zf = zipfile.ZipFile(io.BytesIO(mum.client.post(f"{API}/household/export").content))
+    assert [b["amount"] for b in json.loads(zf.read("daten/budgets.json"))] == ["310.00"]
+    assert "Budgets und Hinweise anderer Personen" in zf.read("LIESMICH.txt").decode()
+
+
 def test_full_export_survives_a_missing_file(storage, mum, giro):  # noqa: F811
     attach(mum, book(mum, giro).json())
     for p in (storage / "documents" / "receipts").iterdir():

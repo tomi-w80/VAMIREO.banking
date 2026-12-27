@@ -3,14 +3,17 @@ import { api } from "./client";
 import type {
   AccountAlert,
   AccountList,
+  BookingTemplate,
   CategoryList,
   Connection,
   HouseholdAccess,
+  Inbox,
   Option,
   Permission,
   Role,
   Rule,
   StatementImport,
+  Tag,
   Tasks,
   TransferOverview,
 } from "./types";
@@ -36,7 +39,14 @@ export const BOOKING_DATA = [
   ["transfers"],
   ["tasks"],
   ["reports"],
+  ["tags"],
+  ["templates"],
 ];
+export const useTags = () => useQuery({ queryKey: ["tags"], queryFn: () => api.get<Tag[]>("/tags") });
+export const useTemplates = () =>
+  useQuery({ queryKey: ["templates"], queryFn: () => api.get<BookingTemplate[]>("/booking-templates") });
+export const useInbox = (id: string) =>
+  useQuery({ queryKey: ["inbox", id], queryFn: () => api.get<Inbox>(`/accounts/${id}/inbox`) });
 export const useCategories = () =>
   useQuery({ queryKey: ["categories"], queryFn: () => api.get<CategoryList>("/categories") });
 export const useRules = () => useQuery({ queryKey: ["rules"], queryFn: () => api.get<Rule[]>("/rules") });
