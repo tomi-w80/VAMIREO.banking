@@ -514,7 +514,7 @@ def test_full_export_keeps_personal_budgets_private(db, mum, giro, kid):  # noqa
         assert r.status_code == 200, r.text
     zf = zipfile.ZipFile(io.BytesIO(mum.client.post(f"{API}/household/export").content))
     assert [b["amount"] for b in json.loads(zf.read("daten/budgets.json"))] == ["310.00"]
-    assert "Budgets und Hinweise anderer Personen" in zf.read("LIESMICH.txt").decode()
+    assert "persönliche Budgets, Hinweise und Bankzugänge anderer Personen" in zf.read("LIESMICH.txt").decode()
 
 
 def test_full_export_survives_a_missing_file(storage, mum, giro):  # noqa: F811

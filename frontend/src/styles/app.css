@@ -405,6 +405,48 @@ textarea:focus {
   font-size: 0.8rem;
   color: var(--shell-muted);
 }
+.rail-btn {
+  flex: none;
+  font-weight: 500;
+  color: var(--shell-muted);
+}
+.shell[data-rail="true"] {
+  --sidebar: 72px;
+}
+.shell[data-rail="true"] .sidebar {
+  overflow-x: hidden;
+}
+.shell[data-rail="true"] :is(.app-title, .sidebar-foot, .nav-sub, .chevron) {
+  display: none;
+}
+.shell[data-rail="true"] .app-tabs {
+  flex-direction: column;
+  margin-bottom: var(--space-3);
+}
+.shell[data-rail="true"] .app-tabs-sep {
+  display: none;
+}
+.shell[data-rail="true"] .app-tab {
+  min-height: 44px;
+  font-size: 0.7rem;
+}
+.shell[data-rail="true"] .nav-entry {
+  justify-content: center;
+  padding-inline: 0;
+}
+.shell[data-rail="true"] .nav-group.contains-active {
+  background: var(--shell-nav-active);
+  box-shadow: inset 4px 0 0 var(--shell-accent);
+}
+/* Beschriftung nur für Vorleseprogramme; mit der Maus erscheint sie als Hinweis */
+.shell[data-rail="true"] .nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .sidebar :focus-visible,
 .topbar :focus-visible {
   outline-color: var(--shell-accent);
@@ -450,6 +492,9 @@ textarea:focus {
   }
   .sidebar[data-open="true"] {
     display: flex;
+  }
+  .rail-btn {
+    display: none;
   }
   .content {
     padding: var(--space-4);
@@ -2274,5 +2319,49 @@ details > summary {
   .beside > .pdf {
     position: sticky;
     top: var(--space-4);
+  }
+}
+
+/* Bedienung mit dem Finger: Ziele mindestens 44 × 44 px (TA-D02). Verweise im Fließtext sind ausgenommen. */
+@media (pointer: coarse) {
+  button,
+  .btn,
+  .icon-btn,
+  .nav-entry,
+  .nav-sub .nav-entry,
+  .app-links .nav-entry,
+  .tabs a,
+  .link-btn,
+  :is(.picker, details) > summary,
+  select,
+  :is(.tx-assign, .import-rows, .decide) select,
+  input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    min-height: 44px;
+  }
+  button,
+  .icon-btn,
+  .money-link {
+    min-width: 44px;
+  }
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    min-width: 44px;
+  }
+  .skip-link,
+  .topbar-logo,
+  .money-link,
+  .card a.small,
+  .card li > a:only-child,
+  .handbook-toc a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* Wenig Platz in der Kopfzeile: Die Hilfe steht dann nur im Profilmenü */
+@media (max-width: 480px) {
+  .topbar-help {
+    display: none;
   }
 }

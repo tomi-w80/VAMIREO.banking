@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.6.0 |
+| Stand | 27.12.2026, Version 0.9.0 |
 | Grundlagen | VAMIREO.sys Abschnitt 13 (TA-T01–T03), Pflichtenheft Abschnitt 15 (AT-01 bis AT-18) |
 | Ergebnisse | `TESTREPORT.md` |
 
@@ -27,7 +27,7 @@
 | Parallelbetrieb | `scripts/check-parallel.sh` | CI-Job `e2e` | Compose-Stack plus Fremdprojekt |
 | Statische Prüfung | ruff, mypy, ESLint, tsc | – | – |
 | Abhängigkeiten / Images | pip-audit, npm audit, Trivy | CI | – |
-| Schwachstellenscan | OWASP ZAP | vor Freigabe (TA-X07) | laufender Stack |
+| Schwachstellenscan | OWASP ZAP | von Hand vor jeder Freigabe (TA-X07, Abschnitt 10) | laufender Stack |
 
 **Rechteabdeckungstest** (`tests/api/test_policy_coverage.py`): Jeder interne Endpunkt muss eine Prüfung aus
 `app/authz` tragen; Verwaltungsendpunkte verlangen Systemrechte. Ein neuer Endpunkt ohne Prüfung lässt den Test
@@ -144,10 +144,27 @@ laufen gegen die Simulationsbank.
 | Ende-zu-Ende mit PDF-Ansicht, axe und 360 px | `e2e/tests/grundausstattung.spec.ts` | wie oben |
 | Sicherung mit Belegen und Vorlagen | CI-Job `e2e` | B-X-04 |
 
-## 10. Spätere Phasen
+## 10. Tests der Phase 0.9
+
+| Bereich | Tests | Anforderungen |
+|---|---|---|
+| Jeder interne Endpunkt ohne Anmeldung, ohne CSRF-Kennung, ohne Rolle, nur mit Verwaltungs- und nur mit Leserechten | `tests/api/test_security.py` | TA-X07, TA-A04, AT-08, AT-15 |
+| Befunde der Sicherheitsdurchsicht | `test_security.py`, `test_bank.py` | B-R-03, B-R-06, B-U-07, B-F-09, B-I-06, B-M-03, TA-X02, TA-X05 |
+| Wiederherstellung hält Abrufe, Sitzungen und E-Mails an | `test_restore_stops_what_would_continue_by_itself`; CI-Job `e2e` | B-X-04, AT-16 |
+| Alle Seiten am nachgestellten Smartphone: axe hell und dunkel, 360 px, Ziele ab 44 × 44 px | `e2e/tests/grundausstattung.spec.ts` | TA-D02, TA-G08, B-UI-01 |
+| Navigation einklappen, Hilfe zur Seite, Sicherheits-Header | ebenda, `help.test.ts` | TA-N04, TA-H07, TA-X01 |
+| Lizenzen der Abhängigkeiten | `scripts/licenses.py` in der CI | TA-G11 |
+| Tempo mit 200.000 Umsätzen | Messung von Hand | B-X-07 |
+
+**OWASP ZAP:** drei Läufe gegen den eigenen Teststack mit fiktiven Daten, nie gegen fremde Systeme: öffentliche Seiten über den
+Proxy sowie die Schnittstelle nach ihrer OpenAPI-Beschreibung, einmal mit der Rolle „Eltern“, einmal mit
+„Systemadministration“. Anmeldeadressen sind ausgenommen, weil deren Sperre den Scan beendet. Bewertet werden alle
+Meldungen und alle Serverfehler im Protokoll.
+
+## 11. Spätere Phasen
 
 | Phase | Tests |
 |---|---|
 | 0.2.x | AT-06 vollständig |
 | 0.4.x | AT-01 und AT-02 echt durch den Auftraggeber, danach AT-03 bis AT-05 an beiden Banken wiederholen |
-| 0.9 | AT-16 vollständig, OWASP ZAP, Gerätetests |
+| vor 1.0 | Prüfungen des Haushalts nach `PROBEBETRIEB.md` |

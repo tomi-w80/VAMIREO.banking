@@ -6,6 +6,7 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = logging.getLogger("app.errors")
@@ -96,6 +97,12 @@ def install_error_handlers(app: FastAPI) -> None:
                 "field_errors": {},
             },
         )
+
+    @app.exception_handler(DataError)
+    async def _unstorable(_: Request, __: DataError) -> JSONResponse:
+        """Werte, die die Datenbank nicht annimmt, etwa Nullzeichen im Text."""
+        message = "Die Eingabe enthält Zeichen oder Werte, die sich nicht speichern lassen."
+        return JSONResponse(status_code=400, content={"code": "invalid", "message": message, "field_errors": {}})
 
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception) -> JSONResponse:

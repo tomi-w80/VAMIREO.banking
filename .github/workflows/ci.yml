@@ -77,6 +77,8 @@ jobs:
         # Lücken. Die Anwendung nutzt ImageMath nicht und liest kein TIFF (tests/unit/test_reports_rules.py).
         # Ausnahme entfernen, sobald es eine korrigierte Version gibt.
         run: pip-audit --skip-editable --ignore-vuln CVE-2026-137940
+      - name: Lizenzen der Abhängigkeiten (TA-G11)
+        run: python scripts/licenses.py python
 
   frontend:
     runs-on: ubuntu-24.04
@@ -84,6 +86,7 @@ jobs:
       run: { working-directory: frontend }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 50 }
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
@@ -92,6 +95,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
+      - name: Lizenzen der Abhängigkeiten (TA-G11)
+        run: python3 ../scripts/licenses.py node
+      - name: Handbuch mitgeändert? (TA-H03, nur Hinweis)
+        run: ../scripts/check-handbook.sh "${{ github.event.before && format('{0}..{1}', github.event.before, github.sha) || 'HEAD~1..HEAD' }}"
 
   e2e:
     # Vollständiger Stack (compose.yaml + compose.test.yaml) mit Test-AD und Mailpit (Simulationen)
@@ -132,7 +139,7 @@ jobs:
           TX="SELECT count(*) || md5(coalesce(string_agg(t::text, '|' ORDER BY t.id), '')) FROM transactions t"
           PARTS="SELECT count(*) || md5(coalesce(string_agg(p::text, '|' ORDER BY p.id), '')) FROM transaction_parts p"
           LINKS="SELECT count(*) || md5(coalesce(string_agg(t::text, '|' ORDER BY t.id), '')) FROM transfers t"
-          BANK="SELECT count(*) || md5(coalesce(string_agg(b::text, '|' ORDER BY b.id), '')) FROM bank_connections b"
+          BANK="SELECT count(*) || md5(coalesce(string_agg((to_jsonb(b) - 'approval_needed')::text, '|' ORDER BY b.id), '')) FROM bank_connections b"
           BANKACC="SELECT count(*) || md5(coalesce(string_agg(b::text, '|' ORDER BY b.id), '')) FROM connection_accounts b"
           PLAN="SELECT (SELECT count(*) || md5(string_agg(b::text, '|' ORDER BY b.id)) FROM budgets b) || (SELECT count(*) || md5(string_agg(a::text, '|' ORDER BY a::text)) FROM account_alerts a)"
           EXTRA="SELECT (SELECT count(*) || md5(string_agg(r::text, '|' ORDER BY r.id)) FROM receipts r) || (SELECT count(*) || md5(string_agg(t::text, '|' ORDER BY t.id)) FROM booking_templates t)"
@@ -167,7 +174,15 @@ jobs:
           test "$(q "$EXTRA")" = "$extrabefore"
           test "$(receipts)" = "$receiptsbefore"
           $C exec -T backend sh -c 'test "$(cat /data/documents/ci-probe.txt)" = fiktiv && test ! -e /data/documents/verschoben.txt'
+          # Nichts läuft von selbst weiter: Zeitpläne warten, alle melden sich neu an (B-X-04)
+          test "$(q "SELECT count(*) FROM bank_connections WHERE schedule::text <> '[]' AND NOT approval_needed")" = 0
+          test "$(q "SELECT count(*) FROM sessions WHERE state IN ('active', 'suspended')")" = 0
+          test "$(q "SELECT count(*) FROM audit_log WHERE action = 'system.restored'")" = 1
           curl -fsS http://127.0.0.1:8491/api/health/ready >/dev/null
+      - name: Adresse hinter dem Reverse-Proxy (INSTALLATION §3.5)
+        run: |
+          curl -fsS -H 'X-Forwarded-For: 203.0.113.77' "http://127.0.0.1:8491/api/health/ready?probe=adresse" >/dev/null
+          docker compose -f compose.yaml -f compose.test.yaml logs --no-log-prefix proxy | grep 'probe=adresse' | grep -q '203.0.113.77'
       - name: Parallelbetrieb (TA-G04)
         run: scripts/check-parallel.sh -f compose.yaml -f compose.test.yaml
       - name: Protokolle bei Fehler

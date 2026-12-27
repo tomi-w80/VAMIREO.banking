@@ -1123,3 +1123,94 @@ test("Kind: keine Belege, Schlagwörter, Vorlagen oder Gesamtexporte der Eltern 
   await expect(page.locator("main")).not.toContainText("Umbuchung mit");
   await expect(page.locator("main")).not.toContainText("Renovierung");
 });
+
+/** Zu kleine Ziele für die Bedienung mit dem Finger (TA-D02); Verweise im Fließtext sind ausgenommen (WCAG 2.5.8). */
+async function smallTargets(page: Page) {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, summary")) {
+      if (el instanceof HTMLInputElement && ["hidden", "file"].includes(el.type)) continue;
+      const choice = el instanceof HTMLInputElement && ["checkbox", "radio"].includes(el.type);
+      const target = (choice && el.closest("label")) || el;
+      const box = target.getBoundingClientRect();
+      const style = getComputedStyle(target);
+      if (!box.width || !box.height || style.visibility === "hidden" || el.closest(".sr-only")) continue;
+      if (el.tagName === "A" && style.display === "inline") continue;
+      if (box.width < 43.5 || box.height < 43.5)
+        found.push(`${el.tagName.toLowerCase()}.${el.className} „${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30)}“ ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    return [...new Set(found)];
+  });
+}
+
+const FAMILY_PAGES = [
+  "", "konten", "konten/neu", "umsaetze", "buchungen/vorlagen", "import", "bankzugaenge", "nicht-zugeordnet",
+  "umbuchungen", "regeln", "kategorien", "auswertungen/einnahmen-ausgaben", "auswertungen/kategorien",
+  "auswertungen/vermoegen", "auswertungen/budgets", "auswertungen/vorschau", "haushalt/freigaben", "konto",
+  "benachrichtigungen",
+];
+const SYS_PAGES = [
+  "benutzer", "rollen", "organisation", "banking", "ldap", "e-mail", "e-mail/protokoll", "vorlagen", "einstellungen",
+  "protokoll", "system", "software-info", "handbuch", "handbuch/administration",
+].map((p) => `admin/${p}`);
+
+/** Jede Seite am Smartphone: hell und dunkel barrierefrei, kein seitliches Rollen, große Bedienelemente. */
+async function checkOnPhone(page: Page, paths: string[]) {
+  const phone = await page.context().browser()!.newContext({
+    viewport: { width: 360, height: 740 },
+    hasTouch: true,
+    isMobile: true,
+    storageState: await page.context().storageState(),
+  });
+  const p = await phone.newPage();
+  const problems = watchProblems(p);
+  const faults: string[] = [];
+  for (const path of paths) {
+    await p.goto(`/app/${path}`);
+    await expect(p.locator("main h1").first()).toBeVisible();
+    await expect(p.getByText("Wird geladen …")).toHaveCount(0);
+    if (!(await narrow(p))) faults.push(`${path}: breiter als der Bildschirm`);
+    faults.push(...(await smallTargets(p)).map((t) => `${path}: ${t}`));
+    for (const theme of ["light", "dark"]) {
+      await p.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await axe(p, `${path || "Startseite"} (Smartphone, ${theme})`);
+    }
+  }
+  await phone.close();
+  expect(faults).toEqual([]);
+  expect(problems).toEqual([]);
+}
+
+test("Alle Seiten der Familie am Smartphone: barrierefrei, hell und dunkel, große Bedienelemente (TA-D02, TA-G08)", async ({ page }) => {
+  test.setTimeout(150_000);
+  await again(page, "petra");
+  await checkOnPhone(page, FAMILY_PAGES);
+});
+
+test("Alle Verwaltungsseiten am Smartphone: barrierefrei, hell und dunkel, große Bedienelemente (TA-D02, TA-G08)", async ({ page }) => {
+  test.setTimeout(150_000);
+  await loginWithCode(page);
+  await checkOnPhone(page, SYS_PAGES);
+});
+
+test("Navigation einklappen und Hilfe zur Seite (TA-N04, TA-H07), Sicherheits-Header (TA-X01)", async ({ page }) => {
+  await again(page, "petra");
+  await page.goto("/app/regeln");
+  const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await page.getByRole("button", { name: "Navigation einklappen" }).click();
+  await expect(nav.getByRole("link", { name: "Regeln" })).toBeHidden();
+  await axe(page, "Navigation als Symbolleiste");
+  await page.reload();
+  // Bleibt nach dem Neuladen eingeklappt; ein Klick auf eine Gruppe klappt sie wieder aus
+  await nav.getByRole("button", { name: "Auswertungen" }).click();
+  await expect(nav.getByRole("link", { name: "Budgets" })).toBeVisible();
+  await page.getByRole("link", { name: "Hilfe zu dieser Seite" }).click();
+  await expect(page).toHaveURL(/handbuch#5-3-regeln$/);
+  await expect(page.locator("[id='5-3-regeln']")).toBeInViewport();
+  for (const path of ["/app/", "/app/manifest.webmanifest", "/api/health/ready", "/api/internal/v1/auth/me"]) {
+    const headers = (await page.request.get(path)).headers();
+    expect(headers["strict-transport-security"], path).toContain("max-age=31536000");
+    expect(headers["x-content-type-options"], path).toBe("nosniff");
+    expect(headers["content-security-policy"], path).toContain("default-src");
+  }
+});

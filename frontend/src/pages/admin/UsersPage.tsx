@@ -69,7 +69,7 @@ export function UsersPage() {
         {users.isLoading ? (
           <Loading />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Benutzer als Tabelle">
             <table>
               <thead>
                 <tr>

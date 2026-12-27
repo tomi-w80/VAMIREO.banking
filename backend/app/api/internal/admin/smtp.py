@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.authn.deps import require_any_system, require_system
 from app.authz.principal import Principal
 from app.core.crypto import encrypt_secret
-from app.core.errors import conflict, not_found
+from app.core.errors import bad_request, conflict, not_found
 from app.db.session import get_db
 from app.models import EmailMessage
 from app.services import audit, outbox, smtp
@@ -124,6 +124,15 @@ def write(body: SmtpIn, actor: Principal = Depends(_smtp), db: Session = Depends
         if getattr(cfg, key) != value:
             setattr(cfg, key, value)
             changed.append(key)
+    if (
+        body.password is None
+        and cfg.password_enc
+        and {"host", "port", "security", "ca_certificates_pem"} & set(changed)
+    ):
+        # Ein gespeichertes Passwort geht nie an einen neuen Server; hier würde es sonst der Verbindungstest verraten
+        raise bad_request(
+            "Bitte geben Sie das Passwort für den geänderten Server neu ein.", {"password": "Neu eingeben"}
+        )
     if body.password is not None:
         cfg.password_enc = encrypt_secret(body.password, smtp.password_context()) if body.password else None
         changed.append("password")

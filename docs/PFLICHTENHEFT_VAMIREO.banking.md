@@ -1,6 +1,6 @@
 # Pflichtenheft – VAMIREO.banking
 
-**Fassung:** 0.6 · 27.12.2026  
+**Fassung:** 0.9 · 27.12.2026  
 **Adressat:** Claude Code  
 **Projektziel:** Eigenständige, selbst gehostete Finanzverwaltung für Haushalt und Familie im Browser, mit automatischem Bankabruf und Offline-Konten; funktional angelehnt an WISO Mein Geld  
 **Status:** Fachlicher Entwurf zur Abstimmung; keine Produktivfreigabe
@@ -363,6 +363,16 @@ Bei der Umsetzung von 0.6 festgelegt, jederzeit änderbar:
 - **B-M-03:** Der Export steht nur Personen mit „Alle Konten“ offen und ist nicht verschlüsselt. Persönliche Budgets und Hinweise
   anderer Personen fehlen darin, weil auch die Eltern sie in der Anwendung nicht sehen (B-A-06).
 
+**Festlegungen aus der Umsetzung von 0.9** (Vorschläge der Entwicklung, bis der Auftraggeber widerspricht):
+
+- **B-X-04:** Nach einer Wiederherstellung läuft nichts von selbst weiter: Alle melden sich neu an, automatische Abrufe warten
+  auf einen Abruf durch die Person, alte E-Mails werden verworfen.
+- **B-U-07:** Eine Umbuchung mit einem verborgenen Konto gilt für die Person als nicht vorhanden. Verknüpft sie die Buchung
+  selbst, ersetzt das die verborgene Verknüpfung. Gegenbuchungen auf Konten ohne Stufe „Bearbeiten“ bleiben unberührt.
+- **B-R-03:** „Alle Konten“ kommt nur mit einer eigenen Zuweisung samt Begründung, nie über eine nachträglich geänderte Rolle.
+- **B-I-06:** Einen vorhandenen Unterordner wählt nur, wer alle Konten sieht.
+- **Abnahme von 1.0:** Geräte-, Bank- und Wiederherstellungstests des Haushalts nach `PROBEBETRIEB.md`.
+
 ### 16.2 Offen
 
 | Nr. | Frage | Vorschlag | Nötig bis |
@@ -396,3 +406,5 @@ Bei der Umsetzung von 0.6 festgelegt, jederzeit änderbar:
 | 0.3 | 26.12.2026 | Festlegungen zu Umbuchungen, Regeln und Kategorien aus der Umsetzung von 0.3 (Abschnitt 16.1) |
 | 0.4 | 26.12.2026 | Festlegungen zum Bankabruf aus der Umsetzung von 0.4 (Abschnitt 16.1) |
 | 0.5 | 26.12.2026 | Festlegungen zu Auswertungen, Budgets, Vorschau und Hinweisen aus der Umsetzung von 0.5 (Abschnitt 16.1) |
+| 0.6 | 27.12.2026 | Festlegungen zu Schlagwörtern, Belegen, Kassensturz, Sammelbuchungen und Gesamtexport aus der Umsetzung von 0.6 (Abschnitt 16.1) |
+| 0.9 | 27.12.2026 | Festlegungen aus der Sicherheitsprüfung (Abschnitt 16.1), Checkliste für den Probebetrieb |

@@ -2,8 +2,8 @@
 
 | Merkmal | Wert |
 |---|---|
-| Aktueller Projektstatus | Phase 0.6 (Ergänzungen) umgesetzt; Bankabruf an echten Banken noch nicht geprüft; **nicht produktionsbereit** |
-| Stand | 27.12.2026, Version 0.6.0 |
+| Aktueller Projektstatus | Phase 0.9 umgesetzt, soweit ohne echte Banken, Geräte und Daten möglich; Probebetrieb durch den Haushalt steht aus; **nicht produktionsbereit** |
+| Stand | 27.12.2026, Version 0.9.0 |
 | Grundlage | Pflichtenheft Abschnitt 14 |
 
 ## 1. Phasen
@@ -19,10 +19,11 @@
 | 0.5.0 | Auswertungen, Export, Budgets, Vorschau, einstellbare Hinweise | – | umgesetzt |
 | 0.6.0 | Berichtigen beim Import, Schlagwörter, Belege, Sammelbuchungen, Vorlagen, Kassensturz, Importordner, vollständiger Export | – | umgesetzt |
 | 0.6.x | ggf. Übernahme aus WISO Mein Geld | OE-10 | offen |
-| 0.9.x | Parallelbetrieb, Wiederherstellung, Sicherheitsprüfung, Gerätetests | – | offen |
+| 0.9.0 | Sicherheitsprüfung, Tempo, Wiederherstellung, Bedienung mit dem Finger, Checkliste für den Probebetrieb | – | umgesetzt |
+| 0.9.x | Probebetrieb des Haushalts mit Geräte- und Banktests (`PROBEBETRIEB.md`), nötige Korrekturen | Mitwirkung des Auftraggebers | offen |
 | 1.0.0 | Freigabe nach Abnahme aller MUSS-Anforderungen | Definition of Done | offen |
 
-## 2. In 0.6.0 noch nicht enthalten
+## 2. In 0.9.0 noch nicht enthalten
 
 - **Echter Bankabruf:** Der Abruf ist nur mit Simulationen geprüft. Der Echttest bei Harzer Volksbank (AT-01) und Postbank
   (AT-02) braucht die FinTS-Produktnummer (OE-03) und läuft auf dem Server des Auftraggebers. Welche Konten die Banken
@@ -35,7 +36,8 @@
   längeres Original; Unlesbares fällt in der Vorschau auf.
 - **Übernahme aus WISO Mein Geld (B-M-01, OE-10):** nur auf Wunsch. Umsätze lassen sich schon jetzt je Konto als CSV importieren.
 - **Verträge mit Kündigungsfrist (B-A-08, KANN):** ohne festen Termin.
-- **Navigation am Computer einklappen (TA-N04):** offen, auch in der Vorlage.
+- **Bildschirmfotos im Handbuch (TA-H08, SOLL):** ohne festen Termin.
+- **Prüfung mit Vorleseprogramm (TA-G08):** ausstehend; automatisch geprüft sind alle Seiten.
 
 ## 3. Ablauf je Version
 

@@ -42,6 +42,7 @@ from app.db.session import get_sessionmaker
 from app.models import (
     OPEN_RUNS,
     Account,
+    Bank,
     BankConnection,
     ConnectionAccount,
     SyncResult,
@@ -433,6 +434,11 @@ def _logged_in(job: _Job, session: BankSession, new_pin: str | None) -> None:
     if new_pin:
         values["pin_enc"] = seal(job.connection_id, "pin", new_pin)
     with get_sessionmaker()() as db:
+        # Wurde die Adresse der Bank inzwischen geändert, darf hier keine PIN wieder gültig werden
+        bank = select(Bank.url, Bank.blz).join(BankConnection, BankConnection.bank_id == Bank.id)
+        now = db.execute(bank.where(BankConnection.id == job.connection_id).with_for_update(of=Bank)).one()
+        if tuple(now) != (job.credentials.url, job.credentials.blz):
+            raise BankError("bank_changed")
         _write_connection(db, job.connection_id, status="active", halt_reason=None, approval_needed=False, **values)
         if new_pin:
             _audit(db, job, "bank.connection.pin_saved", {})

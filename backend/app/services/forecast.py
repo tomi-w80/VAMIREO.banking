@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, noload, selectinload
 
 from app.authz.principal import Principal
 from app.core.time import berlin_today
@@ -37,12 +37,15 @@ def _detect(db: Session, principal: Principal, accounts: Sequence[Account]) -> l
             Transaction.pending.is_(False),
             Transaction.booking_date > today - timedelta(days=rules.LOOKBACK),
         )
-        .options(selectinload(Transaction.parts))
+        .options(noload(Transaction.receipts))
     )
     items = [rules.Item(t.booking_date, t.amount, g, t) for t in txs if (g := _group(t))]
     found = rules.detect(items, today)
     hidden = set(db.scalars(select(HiddenRecurring.key).where(HiddenRecurring.user_id == principal.user.id)))
     latest = [s.items[-1].ref for s in found]
+    # Teilbeträge nur für die gezeigten Buchungen; für alle wäre es bei großen Beständen zu langsam (B-X-07)
+    needed = select(Transaction).where(Transaction.id.in_([t.id for t in latest]))
+    db.scalars(needed.options(selectinload(Transaction.parts))).all()
     linked = {p.transfer_id for t in latest for p in t.parts if p.transfer_id}
     transfers = {
         t.id: t

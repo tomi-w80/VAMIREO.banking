@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import { useAction } from "../../api/hooks";
 import type { AppNotification } from "../../api/types";
@@ -8,6 +8,7 @@ import { formatDateTime } from "../format";
 import { Logo } from "../Logo";
 import { Disclosure } from "./Disclosure";
 import { useInstallPrompt } from "../../pwa";
+import { helpFor } from "./help";
 import { Icon } from "./Icon";
 import { shown, useTheme } from "./theme";
 
@@ -93,6 +94,7 @@ function Notifications() {
 function UserMenu() {
   const { me, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [theme, setTheme] = useTheme();
   const install = useInstallPrompt();
   if (!me) return null;
@@ -128,6 +130,16 @@ function UserMenu() {
                 }}
               >
                 <Icon name="gear" size={18} /> Benutzereinstellungen
+              </button>
+            </li>
+            <li>
+              <button
+                onClick={() => {
+                  close();
+                  navigate(helpFor(pathname));
+                }}
+              >
+                <Icon name="help" size={18} /> Hilfe zu dieser Seite
               </button>
             </li>
             <li>
@@ -171,6 +183,7 @@ function UserMenu() {
 
 export function Topbar({ navOpen, onToggleNav }: { navOpen: boolean; onToggleNav: () => void }) {
   const { me } = useAuth();
+  const { pathname } = useLocation();
   return (
     <header className="topbar">
       <button
@@ -187,6 +200,14 @@ export function Topbar({ navOpen, onToggleNav }: { navOpen: boolean; onToggleNav
       </Link>
       <div className="topbar-org">{me?.workspace?.organization_name}</div>
       <div className="topbar-actions">
+        <Link
+          to={helpFor(pathname)}
+          className="icon-btn topbar-help"
+          aria-label="Hilfe zu dieser Seite"
+          title="Hilfe zu dieser Seite"
+        >
+          <Icon name="help" size={22} />
+        </Link>
         <Notifications />
         <Link
           to="/konto"

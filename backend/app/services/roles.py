@@ -69,6 +69,13 @@ def create_role(db: Session, actor: Principal, name: str, description: str, perm
     return role
 
 
+def _in_use(db: Session, role: Role) -> bool:
+    active = select(UserRoleAssignment.id).where(
+        UserRoleAssignment.role_id == role.id, UserRoleAssignment.revoked_at.is_(None)
+    )
+    return db.execute(active.limit(1)).first() is not None
+
+
 def _ensure_only_local_holders(db: Session, role: Role) -> None:
     """Eine Rolle erhält Administrationsrechte nur, wenn sie keinem Domänenkonto zugewiesen ist (TA-P01)."""
     holders = db.execute(
@@ -117,6 +124,13 @@ def update_role(
                 raise forbidden("Sie können die Rechte einer Rolle, die Sie selbst innehaben, nicht ändern.")
             ensure_admin_remains(db, role_override=(role.id, new))
             ensure_all_accounts_remains(db, role_override=(role.id, new))
+            if "accounts.all" in new - old and _in_use(db, role):
+                # Sonst entfielen Begründung und Benachrichtigung, die beim Zuweisen Pflicht sind (B-R-03)
+                raise bad_request(
+                    "Das Recht auf alle Konten lässt sich nur einer Rolle geben, die niemand hat. Entziehen Sie die "
+                    "Rolle zuerst und weisen Sie sie danach mit Begründung neu zu.",
+                    {"permissions": "Rolle ist vergeben"},
+                )
             if admin_permissions(new - old):
                 _ensure_only_local_holders(db, role)
             role.permissions = [RolePermission(permission_key=p) for p in sorted(new)]

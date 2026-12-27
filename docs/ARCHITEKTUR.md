@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.6.0 |
+| Stand | 27.12.2026, Version 0.9.0 |
 | Verbindliche Vorgabe | [VAMIREO.sys – Technische Anforderungen](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md), Fassung 1.3 |
 | Entscheidungen | `docs/adr/` (0001 Bankanbindung – vorgeschlagen, 0002 Herkunft der Grundausstattung, 0003 Ablauf des Bankabrufs) |
 
@@ -166,7 +166,7 @@ Kontraste (WCAG 2.2, geprüft in `frontend/src/styles/contrast.test.ts`):
 |---|---|---|
 | Zwei-Faktor (TA-P07) | für alle Pflicht statt freiwillig | Entscheidung des Auftraggebers (OE-01, B-X-02) |
 | Changelog (TA-C01) | Versionsliste auf der Seite Software-Info, kein eigener Menüpunkt | wie VAMIREO.verein |
-| Navigation einklappen (TA-N04) | nur mobil als Schublade, keine Symbolleiste am Computer | offen, auch in der Vorlage |
+| Logo in E-Mails (TA-O03) | E-Mails sind reiner Text ohne Logo | Die Vorgabe sagt „auf Wunsch“; reiner Text ist überall lesbar und lädt nichts nach |
 | Quarantäne für Uploads (TA-X02) | Dateien mit Befund werden abgewiesen, nicht aufbewahrt | Schadcode muss nicht auf dem Server liegen; die Person hat das Original |
 | Gemeinsame Anmeldung (TA-SSO01–10) | nicht vorhanden | der Anmeldedienst existiert noch nicht |
 

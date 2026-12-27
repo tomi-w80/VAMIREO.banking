@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.authn.deps import require_any_system, require_system
 from app.authn.directory import AuthRejected, DirectoryError, DirectoryUnavailable
 from app.authz.principal import Principal
-from app.core.errors import conflict
+from app.core.errors import bad_request, conflict
 from app.db.session import get_db
 from app.models import LdapConfig
 from app.schemas.admin import LdapConfigIn, LdapConfigOut, LdapTestResult, LdapTestUser
@@ -93,6 +93,12 @@ def save_ldap(body: LdapConfigIn, actor: Principal = Depends(_ldap), db: Session
     changed = sorted(k for k, v in data.items() if getattr(cfg, k) != v)
     for k, v in data.items():
         setattr(cfg, k, v)
+    moved = {"server_hosts", "port", "security", "ca_certificates_pem"} & set(changed)
+    if body.bind_password is None and cfg.bind_password_enc and moved:
+        # Ein gespeichertes Passwort geht nie an einen neuen Server; hier würde es sonst der Verbindungstest verraten
+        raise bad_request(
+            "Bitte geben Sie das Bind-Passwort für den geänderten Server neu ein.", {"bind_password": "Neu eingeben"}
+        )
     if body.bind_password is not None:
         set_bind_password(cfg, body.bind_password)
         changed.append("bind_password")

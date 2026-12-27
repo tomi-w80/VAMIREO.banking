@@ -2,6 +2,7 @@
 
 banking-cli create-admin --username admin --first-name … --last-name …   (Passwort über Eingabe/STDIN)
 banking-cli verify-audit
+banking-cli after-restore     (nach einer Wiederherstellung, vor dem Start der Dienste; ruft scripts/restore.sh auf)
 banking-cli purge-audit-log   (Audit-Einträge älter als die Aufbewahrungsfrist entfernen; Eigentümerrolle)
 """
 
@@ -87,6 +88,18 @@ def verify_audit(_: argparse.Namespace) -> int:
     return 2
 
 
+def after_restore(_: argparse.Namespace) -> int:
+    from app.services.restore import settle
+
+    with get_sessionmaker()() as db:
+        n = settle(db)
+    print(
+        f"Beendet: {n['sessions']} Sitzungen, {n['runs']} offene Bankabrufe, {n['mails']} wartende E-Mails. "
+        f"Zeitpläne in Pause bis zum nächsten eigenen Abruf: {n['schedules']}."
+    )
+    return 0
+
+
 def purge_audit_log(args: argparse.Namespace) -> int:
     """Entfernt Audit-Einträge älter als die Aufbewahrungsfrist (SI-02). Die Laufzeitrolle darf das nicht;
     das Kommando nutzt die Eigentümerrolle der Datenbank (wie die Migration)."""
@@ -99,7 +112,7 @@ def purge_audit_log(args: argparse.Namespace) -> int:
     from app.services.settings import get_system_settings
 
     s = get_settings()
-    engine = create_engine(s.migration_database_url, pool_pre_ping=True)
+    engine = create_engine(s.migration_database_url, pool_pre_ping=True, hide_parameters=True)
     with Session(engine) as db:
         months = get_system_settings(db).audit_retention_months
         cutoff = utcnow() - timedelta(days=round(months * 30.44))
@@ -132,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--force", action="store_true", help="Auch anlegen, wenn bereits ein Administrator existiert")
     p.set_defaults(func=create_admin)
     sub.add_parser("verify-audit", help="Hash-Kette des Audit-Protokolls prüfen").set_defaults(func=verify_audit)
+    p = sub.add_parser("after-restore", help="Sitzungen, Bankabrufe und E-Mails nach einer Wiederherstellung anhalten")
+    p.set_defaults(func=after_restore)
     p = sub.add_parser("purge-audit-log", help="Audit-Einträge nach Ablauf der Aufbewahrungsfrist entfernen")
     p.add_argument("--dry-run", action="store_true", help="Nur zählen, nichts löschen")
     p.set_defaults(func=purge_audit_log)

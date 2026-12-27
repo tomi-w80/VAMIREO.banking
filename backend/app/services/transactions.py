@@ -366,9 +366,10 @@ def update_manual(
                 {"amount": "Buchung ist aufgeteilt"},
             )
         transfers.lock(db)
+        editable = transfers.account_ids(db, principal, "edit")
         for part in tx.parts:
             amount = data.amount if len(tx.parts) == 1 else part.amount
-            transfers.follow_change(db, tx, part, amount, data.booking_date)
+            transfers.follow_change(db, tx, part, amount, data.booking_date, editable)
             part.amount = amount
         tx.amount, tx.booking_date = data.amount, data.booking_date
         transfers.match(db, [tx])
@@ -393,7 +394,7 @@ def delete(db: Session, principal: Principal, transaction_id: uuid.UUID, version
         raise bad_request("Importierte Buchungen lassen sich nur mit dem ganzen Import zurücknehmen.")
     record(db, principal, "deleted", tx)
     receipts = files.receipt_ids(db, Transaction.id == tx.id)
-    transfers.before_delete(db, [tx])
+    transfers.before_delete(db, [tx], transfers.account_ids(db, principal, "edit"))
     db.delete(tx)
     db.commit()
     files.remove_receipts(receipts)
@@ -432,8 +433,9 @@ def set_parts(
     if len(set(kept)) != len(kept) or not set(kept) <= current.keys():
         raise conflict(extra={"current_version": tx.version})
     visible = set(transfers.account_ids(db, principal))
+    editable = transfers.account_ids(db, principal, "edit")
     for part in [p for i, p in current.items() if i not in kept]:
-        transfers.release(db, tx, part, reject=False)
+        transfers.release(db, tx, part, reject=False, editable=editable)
         tx.parts.remove(part)
     db.flush()
     for position, data in enumerate(wanted, start=1):
@@ -444,7 +446,7 @@ def set_parts(
         if data.category_id != part.category_id:
             set_category(part, data.category_id)
         if old and data.amount != old.amount:
-            transfers.release(db, tx, old, reject=False)
+            transfers.release(db, tx, old, reject=False, editable=editable)
         part.position, part.amount, part.note = position, data.amount, data.note
         if old is None:
             tx.parts.append(part)
@@ -465,15 +467,16 @@ def _set_transfer(
     transfer = db.get_one(Transfer, part.transfer_id) if part.transfer_id else None
     seen = transfer is not None and {transfer.out_account_id, transfer.in_account_id} <= visible
     target = data.transfer.account_id if data.transfer else None
+    editable = transfers.account_ids(db, principal, "edit")
     if transfer and target is None:
         # Von einer nicht sichtbaren Umbuchung weiß die Person nichts; sie bleibt unverändert bestehen
         if seen:
-            transfers.release(db, tx, part, reject=True)
+            transfers.release(db, tx, part, reject=True, editable=editable)
         return
     if target is None or (transfer and seen and transfers.other_account(transfer, part) == target):
         return
     if transfer:
-        transfers.release(db, tx, part, reject=seen)
+        transfers.release(db, tx, part, reject=seen, editable=editable)
     transfers.connect(db, principal, tx, part, target, bool(data.transfer and data.transfer.create))
 
 

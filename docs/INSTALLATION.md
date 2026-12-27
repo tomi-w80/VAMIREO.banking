@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.6.0 |
+| Version | 0.9.0 |
 | Stand | 26.12.2026 |
 | Status | Installation für Test- und Abnahmeumgebungen. **Nicht für den Produktivbetrieb freigegeben.** Skripte für Installation, Update, Sicherung, Wiederherstellung und Deinstallation: `scripts/` (TA-B05). |
 
@@ -53,14 +53,14 @@ Browser ──HTTPS──▶ externer Reverse-Proxy ──HTTP──▶ proxy (n
 ### 3.1 Repository und Konfiguration
 
 Installiert wird immer eine **freigegebene Version**: Jede Version steht auf `main` und trägt einen Tag `vX.Y.Z`
-(z. B. `v0.6.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
+(z. B. `v0.9.0`). Die Liste der Versionen zeigt `git tag --list 'v*'`, die Neuerungen `CHANGELOG.md`.
 
 ```bash
 git clone https://github.com/tomi-w80/VAMIREO.banking.git vamireo-banking
 ```
 
 ```bash
-cd vamireo-banking && git checkout v0.6.0
+cd vamireo-banking && git checkout v0.9.0
 ```
 
 ```bash
@@ -73,7 +73,7 @@ In `.env` anpassen:
 |---|---|---|
 | `COMPOSE_PROJECT_NAME` | Projektname, Präfix für Container, Netzwerke, Volumes | `vamireo-banking` |
 | `BANKING_HTTP_BIND` / `BANKING_HTTP_PORT` | Adresse und Port, auf dem der externe Reverse-Proxy die Anwendung erreicht | `127.0.0.1` / `8491` |
-| `BANKING_TRUSTED_PROXIES` | IP/CIDR des externen Reverse-Proxys; nur von dort wird `X-Forwarded-For` übernommen | `127.0.0.1/32` |
+| `BANKING_TRUSTED_PROXIES` | Nur nötig, wenn der externe Reverse-Proxy auf einem **anderen** Gerät läuft: dessen IP/CIDR. Einen Reverse-Proxy auf demselben Server erkennt die Anwendung selbst (Adresse des Docker-Gateways). | `127.0.0.1/32` |
 | `BANKING_SECRETS_DIR` | Verzeichnis mit den Secrets (außerhalb des Repositorys empfohlen) | `./secrets` |
 | `BANKING_SESSION_COOKIE_SECURE` | Sitzungs-Cookie nur über HTTPS. In Produktion zwingend `true`; die Anwendung startet sonst nicht. | `true` |
 | `BANKING_API_DOCS_ENABLED` | OpenAPI-Beschreibung für Berechtigte unter `/api/internal/v1/openapi.json` | `false` |
@@ -113,11 +113,11 @@ Beim Bauen werden die Systempakete der Basis-Images aktualisiert (Debian-Spiegel
 Hinter einem TLS-prüfenden Proxy kann beim Bauen eine zusätzliche CA übergeben werden. Sie wird nur während des Builds verwendet und gelangt nicht ins Image:
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.6.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f backend/Dockerfile -t vamireo-banking-backend:0.9.0 .
 ```
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.6.0 .
+DOCKER_BUILDKIT=1 docker build --secret id=extra_ca,src=/pfad/zur/proxy-ca.pem -f frontend/Dockerfile -t vamireo-banking-proxy:0.9.0 .
 ```
 
 Kontrolle:
@@ -154,10 +154,9 @@ server {
     server_name banking.example.invalid;
     ssl_certificate     /etc/ssl/certs/banking.pem;
     ssl_certificate_key /etc/ssl/private/banking.key;
-    client_max_body_size 60m;
+    client_max_body_size 12m;  # Kontoauszüge und Belege bis 10 MB
 
     location / {
-        client_max_body_size 12m;  # Kontoauszüge und Belege bis 10 MB
         proxy_pass http://127.0.0.1:8491;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -168,9 +167,14 @@ server {
 
 Die Oberfläche ist unter `https://<host>/app/` erreichbar (`https://<host>/` leitet dorthin weiter).
 
+**`X-Forwarded-For` ist wichtig:** Daraus kennt die Anwendung die Adresse der Person und bremst Fehlversuche je Adresse. Weil sie
+dieser Angabe vom eigenen Server vertraut, bleibt `BANKING_HTTP_BIND` auf `127.0.0.1`. Nur wenn der Reverse-Proxy auf einem
+anderen Gerät läuft, tragen Sie dort die interne Adresse des Servers ein, dazu `BANKING_TRUSTED_PROXIES`, und lassen den Port
+in der Firewall nur für den Reverse-Proxy zu.
+
 **Nur im Heimnetz oder über VPN (B-X-03):** Die Anwendung verwaltet Finanzdaten und später Bankzugänge. Geben Sie den Port nicht im Router frei. Für den Zugriff von unterwegs eignet sich ein VPN in das Heimnetz, z. B. über den Router.
 
- Die öffentliche Adresse muss in sys → Einstellungen als „Basis-URL der Anwendung“ eingetragen werden; daraus entstehen die Links in E-Mails. Die Anwendung setzt ein Sitzungs-Cookie mit dem Präfix `__Host-` und benötigt deshalb HTTPS.
+Die öffentliche Adresse muss in sys → Einstellungen als „Basis-URL der Anwendung“ eingetragen werden; daraus entstehen die Links in E-Mails. Die Anwendung setzt ein Sitzungs-Cookie mit dem Präfix `__Host-` und benötigt deshalb HTTPS.
 
 ## 4. Anbindung an ein Active Directory (optional)
 
@@ -226,7 +230,7 @@ Die Sicherung läuft bei laufendem Betrieb. Sie enthält die Datenbank (`pg_dump
 ### 5.2 Wiederherstellung
 
 ```bash
-scripts/restore.sh backups/banking-20261227T013000Z-v0.6.0.tar.gpg
+scripts/restore.sh backups/banking-20261227T013000Z-v0.9.0.tar.gpg
 ```
 
 Ablauf:
@@ -234,7 +238,11 @@ Ablauf:
 1. Die Sicherung wird entschlüsselt und anhand der Prüfsummen geprüft. Bei falschem Schlüssel oder beschädigter Datei bricht das Skript ab, ohne etwas zu verändern.
 2. Eine Sicherung aus einer **neueren** Version wird abgelehnt; zuerst diese Version bereitstellen.
 3. Nach Eingabe von `WIEDERHERSTELLEN` werden die laufenden Anwendungsdienste gestoppt, die Datenbank neu angelegt und eingespielt und die Dokumentablage ersetzt. **Alle seit der Sicherung erfassten Daten gehen dabei verloren.**
-4. Die zuvor laufenden Dienste starten wieder; der Dienst `migrate` bringt eine ältere Sicherung auf den aktuellen Datenbankstand. Das Skript zeigt die Dauer an.
+4. Der Dienst `migrate` bringt eine ältere Sicherung auf den aktuellen Datenbankstand.
+5. Bevor die Dienste wieder starten, werden alle Sitzungen beendet, automatische Bankabrufe angehalten und wartende E-Mails
+   verworfen. Sonst würden Abrufe und Nachrichten vom Zeitpunkt der Sicherung ungefragt nachgeholt. Alle melden sich neu
+   an; automatische Abrufe laufen weiter, sobald die Person ihren Zugang einmal selbst abruft.
+6. Die zuvor laufenden Dienste starten wieder. Das Skript zeigt die Dauer an.
 
 Ohne Terminal (z. B. in Skripten) ist `--yes` nötig: `scripts/restore.sh --yes DATEI`. 
 
@@ -248,7 +256,7 @@ git fetch --tags origin
 ```
 
 ```bash
-git checkout v0.6.0
+git checkout v0.9.0
 ```
 
 Die Versionsnummer ersetzen Sie durch die gewünschte Version. Den Tag setzt der Auftraggeber auf GitHub, bevor er

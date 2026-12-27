@@ -160,7 +160,7 @@ export function UserDetailPage() {
         {activeAssignments.length === 0 ? (
           <p className="muted">Keine Rollen zugewiesen – das Konto hat keine Rechte.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Rollen als Tabelle">
             <table>
               <thead>
                 <tr>

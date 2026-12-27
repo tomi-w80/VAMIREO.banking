@@ -1,0 +1,6 @@
+#!/bin/sh
+# Anfragen über den veröffentlichten Port kommen im Container von der Adresse des Docker-Gateways. Dahinter steht der
+# externe Reverse-Proxy auf demselben Server; ohne diese Angabe teilten sich alle Personen eine Adresse, und
+# Fehlversuche einer Person könnten die Anmeldung aller sperren. Die Adresse vergibt Docker, deshalb erst beim Start.
+BANKING_GATEWAY="$(ip route 2>/dev/null | awk '$1 == "default" { print $3; exit }')"
+export BANKING_GATEWAY="${BANKING_GATEWAY:-127.0.0.1}"

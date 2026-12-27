@@ -87,7 +87,7 @@ kontoauszuege/         Originaldateien der Importe, je Konto ein Ordner.
 belege/                Belege, je Konto ein Ordner. Der Name beginnt mit dem Buchungstag.
 
 Nicht enthalten sind Zugangsdaten der Banken, Passwörter, Systemeinstellungen, das Protokoll, die
-Verlaufsdaten der Abrufe sowie persönliche Budgets und Hinweise anderer Personen.
+Verlaufsdaten der Abrufe sowie persönliche Budgets, Hinweise und Bankzugänge anderer Personen.
 
 ACHTUNG: Diese Datei ist nicht verschlüsselt. Bewahren Sie sie sicher auf und löschen Sie sie, wenn Sie sie
 nicht mehr brauchen. Für eine Wiederherstellung ist sie nicht gedacht; dafür gibt es die Datensicherung.
@@ -159,12 +159,21 @@ def _write(db: Session, principal: Principal, zf: zipfile.ZipFile) -> Iterator[N
     now = utcnow().astimezone(BERLIN)
     zf.writestr("LIESMICH.txt", README.format(version=__version__, now=now).replace("\n", "\r\n"))
     yield
-    zf.writestr("umsaetze.csv", exports.transactions_csv(db, principal, transactions.Filter()))
-    yield
+    with zf.open("umsaetze.csv", "w", force_zip64=True) as f:
+        for data in exports.transactions_csv(db, principal, transactions.Filter()):
+            f.write(data)
+            yield
     for model, wanted in TABLES:
         stmt = select(*_columns(model.__table__, wanted)).order_by(*model.__table__.primary_key.columns)
         if model in PERSONAL:
             stmt = stmt.where(or_(model.user_id.is_(None), model.user_id == principal.user.id))
+        if model is BankConnection:
+            stmt = stmt.where(BankConnection.owner_id == principal.user.id)
+        if model is ConnectionAccount:
+            # Von Zugängen anderer nur, was einem Konto des Haushalts zugeordnet ist (B-F-10)
+            own = select(BankConnection.id).where(BankConnection.owner_id == principal.user.id)
+            used = ConnectionAccount.account_id.is_not(None)
+            stmt = stmt.where(or_(ConnectionAccount.connection_id.in_(own), used))
         yield from _table(db, zf, model.__table__.name, stmt)
     names = {a.id: a.name for a in db.scalars(select(Account))}
     # Gleich benannte Konten bekommen eigene Ordner

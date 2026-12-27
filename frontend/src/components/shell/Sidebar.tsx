@@ -12,6 +12,7 @@ import {
   type NavEntry,
   type NavGroup,
 } from "./nav";
+import { setRail } from "./rail";
 
 const OPEN_KEY = "vr-nav-open";
 
@@ -27,11 +28,13 @@ function Group({
   group,
   path,
   open,
+  title,
   onToggle,
 }: {
   group: NavGroup;
   path: string;
   open: boolean;
+  title?: string;
   onToggle: () => void;
 }) {
   const id = `nav-gruppe-${group.id}`;
@@ -42,6 +45,7 @@ function Group({
         className={`nav-entry nav-group${containsActive ? " contains-active" : ""}`}
         aria-expanded={open}
         aria-controls={id}
+        title={title}
         onClick={onToggle}
       >
         <Icon name={group.icon} />
@@ -81,7 +85,7 @@ function AppTab({ to, icon, label, active }: { to: string; icon: IconName; label
   );
 }
 
-export function Sidebar({ open }: { open: boolean }) {
+export function Sidebar({ open, rail }: { open: boolean; rail: boolean }) {
   const { me, can, branding } = useAuth();
   const { pathname, search } = useLocation();
   const full = pathname + search;
@@ -109,6 +113,12 @@ export function Sidebar({ open }: { open: boolean }) {
     localStorage.setItem(OPEN_KEY, JSON.stringify([...next]));
   };
 
+  // In der Symbolleiste haben Gruppen keinen Platz für ihre Seiten: Der Klick klappt aus und zeigt sie.
+  const expandAt = (id: string) => {
+    setRail(false);
+    if (!isOpen(id)) toggle(id);
+  };
+
   const links = me?.workspace?.app_links ?? [];
   // TA-N03: Reiter „sys“ nur mit mindestens einem Verwaltungspunkt; Info bleibt über das Profilmenü erreichbar
   const sysStart =
@@ -134,10 +144,17 @@ export function Sidebar({ open }: { open: boolean }) {
         <ul className="plain">
           {entries.map((e) =>
             isGroup(e) ? (
-              <Group key={e.id} group={e} path={full} open={isOpen(e.id)} onToggle={() => toggle(e.id)} />
+              <Group
+                key={e.id}
+                group={e}
+                path={full}
+                open={!rail && isOpen(e.id)}
+                title={rail ? e.label : undefined}
+                onToggle={() => (rail ? expandAt(e.id) : toggle(e.id))}
+              />
             ) : (
               <li key={e.to}>
-                <NavLink to={e.to} end className="nav-entry">
+                <NavLink to={e.to} end className="nav-entry" title={rail ? e.label : undefined}>
                   <Icon name={e.icon} />
                   <span className="nav-label">{e.label}</span>
                 </NavLink>
@@ -152,7 +169,13 @@ export function Sidebar({ open }: { open: boolean }) {
             {links.map((l) => (
               <li key={l.key}>
                 {/* TA-Q04: neuer Tab, ohne Weitergabe von Anmeldedaten oder Kennungen */}
-                <a className="nav-entry" href={l.url} target="_blank" rel="noopener noreferrer">
+                <a
+                  className="nav-entry"
+                  href={l.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={rail ? l.label : undefined}
+                >
                   <Icon name="external" size={18} />
                   <span className="nav-label">{l.label}</span>
                   <span className="sr-only"> (öffnet in neuem Tab)</span>
@@ -162,6 +185,16 @@ export function Sidebar({ open }: { open: boolean }) {
           </ul>
         </nav>
       )}
+      <button
+        className="nav-entry rail-btn"
+        aria-expanded={!rail}
+        aria-controls="seitennavigation"
+        title={rail ? "Navigation ausklappen" : undefined}
+        onClick={() => setRail(!rail)}
+      >
+        <Icon name={rail ? "expand" : "collapse"} />
+        <span className="nav-label">{rail ? "Navigation ausklappen" : "Navigation einklappen"}</span>
+      </button>
       <div className="sidebar-foot">
         {branding?.product_name} {branding?.version}
       </div>

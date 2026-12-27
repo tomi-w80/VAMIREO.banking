@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.6.0 |
+| Version | 0.9.0 |
 | Stand | 26.12.2026 |
 | Umfang | Benutzer, Rollen, Organisation, Verzeichnisdienst und Windows-Anmeldung, E-Mail-Versand, Versandprotokoll, E-Mail-Vorlagen, Einstellungen, Audit-Protokoll, Systeminformationen, Update-Mitteilungen, Banken und FinTS |
 
@@ -67,7 +67,7 @@ Die Gruppe **Info** sehen alle angemeldeten Personen. Den Reiter **sys** sieht n
 | Mitlesen | Nur freigegebene Konten, höchstens Sehen |
 
 - Rollen vergibt die Systemadministration hier. **Welche Konten** ein Kind sieht, legen die Eltern unter **Haushalt → Personen und Freigaben** fest.
-- Rollen mit „Alle Konten“ brauchen eine **Begründung**. Die bisherigen Eltern erhalten eine Benachrichtigung, wenn eine weitere Person dieses Recht bekommt.
+- Rollen mit „Alle Konten“ brauchen eine **Begründung**. Die bisherigen Eltern erhalten eine Benachrichtigung, wenn eine weitere Person dieses Recht bekommt oder ein Benutzerkonto damit wieder aktiviert wird. Einer schon vergebenen Rolle lässt sich „Alle Konten“ nicht nachträglich hinzufügen; weisen Sie stattdessen eine Rolle mit diesem Recht zu.
 - Eigene Rollen lassen sich aus den Einzelrechten zusammenstellen (`ROLLEN_RECHTE.md`).
 - Jede Zuweisung gilt für den gesamten Haushalt, optional mit Ablaufdatum. Vergabe und Entzug wirken bei der nächsten Anfrage, ohne neue Anmeldung.
 
@@ -85,7 +85,7 @@ Für einen Haushalt optional; lokale Konten genügen.
 | Modus | Active Directory (Kontostatus über `userAccountControl`) oder generisches LDAP |
 | Server | Ein oder mehrere Domänencontroller. Der Name muss zum Serverzertifikat passen. |
 | Port / Verschlüsselung | LDAPS (636) oder STARTTLS (389). Unverschlüsselt ist nicht möglich. |
-| Base-DN, Bind-DN, Bind-Passwort | Das Bind-Passwort wird verschlüsselt gespeichert und nie wieder angezeigt („gesetzt“/„nicht gesetzt“). Leer lassen = unverändert. |
+| Base-DN, Bind-DN, Bind-Passwort | Das Bind-Passwort wird verschlüsselt gespeichert und nie wieder angezeigt („gesetzt“/„nicht gesetzt“). Leer lassen = unverändert. Ändern sich Server, Port, Verbindungsart oder CA-Zertifikat, ist es neu einzugeben. |
 | Benutzerfilter | Platzhalter `{username}`, z. B. `(&(objectClass=user)(sAMAccountName={username}))` |
 | Zugangsgruppe (DN) | Die **eine** Gruppe, deren Mitglieder sich anmelden dürfen |
 | Verschachtelte Gruppen | Standard aus. Im AD-Modus über `LDAP_MATCHING_RULE_IN_CHAIN`. |
@@ -174,7 +174,7 @@ Am Seitenende: **Logo hochladen** (PNG, JPEG oder WebP, höchstens 1 MB; SVG wir
 | Server, Port | Mailserver, z. B. der des E-Mail-Anbieters |
 | Verbindungssicherheit | `STARTTLS` (Standard, meist Port 587), `TLS` (Port 465) oder „ohne Verschlüsselung – nur internes Relay“. Die letzte Option muss ausdrücklich bestätigt werden und erlaubt keine Anmeldung mit Benutzername und Passwort. |
 | CA-Zertifikat (PEM) | optional; nötig, wenn das Serverzertifikat von einer internen CA stammt. Die Zertifikatsprüfung ist nicht abschaltbar. |
-| Benutzername, Passwort | Das Passwort wird verschlüsselt gespeichert und nie angezeigt. Leer lassen = unverändert; „Passwort löschen“ entfernt es. |
+| Benutzername, Passwort | Das Passwort wird verschlüsselt gespeichert und nie angezeigt. Leer lassen = unverändert; „Passwort löschen“ entfernt es. Ändern sich Server, Port, Verbindungssicherheit oder CA-Zertifikat, ist es neu einzugeben. |
 | Absenderadresse, Absendername, Antwortadresse | Absenderadresse ist Pflicht, sobald der Versand aktiv ist |
 | Zustellversuche, Zeitlimit | Standard 6 Versuche; Abstände 1 min, 5 min, 15 min, 1 h, 4 h |
 
@@ -257,6 +257,9 @@ VAMIREO.banking informiert alle Personen per E-Mail, sobald eine neue Version l�
 ## 14. Datensicherung
 
 Sicherung, Wiederherstellung, Update und Deinstallation laufen über die Skripte in `scripts/`; siehe `INSTALLATION.md` Abschnitt 5. Die Sicherung ist verschlüsselt und enthält alle Konten, Umsätze, importierten Dateien und Freigaben, aber nicht die Schlüssel aus `secrets/`.
+
+**Nach einer Wiederherstellung** melden sich alle neu an. Automatische Bankabrufe pausieren, bis die Person ihren Zugang
+einmal selbst abruft. E-Mails, die zum Zeitpunkt der Sicherung noch warteten, werden nicht mehr verschickt.
 
 ## 15. Kontoauszüge und Virenscanner
 
