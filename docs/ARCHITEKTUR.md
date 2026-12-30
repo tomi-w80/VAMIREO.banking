@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.9.0 |
+| Stand | 30.12.2026, Version 0.10.0 |
 | Verbindliche Vorgabe | [VAMIREO.sys – Technische Anforderungen](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md), Fassung 1.3 |
 | Entscheidungen | `docs/adr/` (0001 Bankanbindung – vorgeschlagen, 0002 Herkunft der Grundausstattung, 0003 Ablauf des Bankabrufs) |
 
@@ -29,7 +29,7 @@ Was dort steht, wird hier nicht wiederholt.
 | Proxy | nginx (CSP `default-src 'self'`, HSTS, Rate-Limits) |
 | PDF-Ausgabe | ReportLab (BSD) mit der beiliegenden Schrift DejaVu Sans; Diagramme als Vektorgrafik |
 | Virenprüfung | ClamAV (`clamd`, INSTREAM über das interne Netz) |
-| Anmeldung | lokal (Argon2id, TOTP), LDAP/AD (LDAPS/StartTLS), Windows-Anmeldung (Kerberos/SPNEGO) |
+| Anmeldung | lokal (Argon2id, TOTP), LDAP/AD (LDAPS/StartTLS), Windows-Anmeldung (Kerberos/SPNEGO), Passkeys (WebAuthn, Bibliothek `webauthn`) |
 | Tests | pytest (echte PostgreSQL), Vitest, Playwright mit axe |
 | Bankanbindung | eigene Schnittstelle mit python-fints und Simulationsbank (ADR 0001, 0003); an echten Banken noch nicht geprüft |
 
@@ -107,6 +107,7 @@ backend/app/
 - **Hinweise:** `services/alerts.py` prüft alle fünf Minuten im Zeitplan. Jeder Hinweis erscheint einmal; Texte nennen weder Konto noch Betrag.
 - **Bankabruf:** `services/bank_sync.py` führt einen Abruf durch (ADR 0003). Verbucht wird je Konto in einer eigenen Transaktion, damit ein Fehler die übrigen Konten nicht aufhält. Umsätze durchlaufen denselben Abgleich wie importierte Dateien. Fehlertexte der Bibliothek werden nie protokolliert, nur Art und Rückmeldecode.
 - **Anmeldung:** Eine Sitzung durchläuft Stufen (Code eingeben → Passwort ändern → Zwei-Faktor einrichten → vollständig). Vor der letzten Stufe liefert der Server keine Rechte und keine Daten (B-X-02).
+- **Passkeys** (`services/passkeys.py`, B-X-08): Adresse und Domäne stammen aus der Einstellung, nie aus dem Kopf der Anfrage. Aufgaben (Challenges) tragen Zweck, Ablauf (5 Minuten) und Prüfwert in sich; ohne Anmeldung entsteht so kein Datenbankeintrag, und eine eingelöste gilt nicht noch einmal. Das Gerät muss die Person prüfen. `sessions.passkey_id` kennzeichnet solche Sitzungen, sie erhalten nie Verwaltungsrechte (`authz/principal.py`).
 - **E-Mail:** transaktionale Outbox (`email_messages`); fachliche Module rufen nur `queue_mail(template_key, recipient, context, related, idempotency_key)` auf (TA-M04).
 
 ## 5. Oberfläche
@@ -164,16 +165,19 @@ Kontraste (WCAG 2.2, geprüft in `frontend/src/styles/contrast.test.ts`):
 
 | Thema | Umsetzung | Begründung |
 |---|---|---|
+| Zwei-Faktor-Verfahren (TA-P02) | zusätzlich Passkeys, nicht für Verwaltungsrechte | Entscheidung des Auftraggebers (B-X-08) |
 | Zwei-Faktor (TA-P07) | für alle Pflicht statt freiwillig | Entscheidung des Auftraggebers (OE-01, B-X-02) |
 | Changelog (TA-C01) | Versionsliste auf der Seite Software-Info, kein eigener Menüpunkt | wie VAMIREO.verein |
 | Logo in E-Mails (TA-O03) | E-Mails sind reiner Text ohne Logo | Die Vorgabe sagt „auf Wunsch“; reiner Text ist überall lesbar und lädt nichts nach |
 | Quarantäne für Uploads (TA-X02) | Dateien mit Befund werden abgewiesen, nicht aufbewahrt | Schadcode muss nicht auf dem Server liegen; die Person hat das Original |
 | Gemeinsame Anmeldung (TA-SSO01–10) | nicht vorhanden | der Anmeldedienst existiert noch nicht |
 
-**Ausnahme in der Schwachstellenprüfung:** CVE-2026-137940 (Pillow, Bibliothek für das Logo im PDF) ist ausgenommen, weil es noch
+**Ausnahmen in der Schwachstellenprüfung:** CVE-2026-137940 (Pillow, Bibliothek für das Logo im PDF) ist ausgenommen, weil es noch
 keine korrigierte Version gibt. Die Lücke betrifft Berechnungen mit `ImageMath` auf präparierten TIFF-Dateien. Die Anwendung ruft
-`ImageMath` nicht auf und liest nur PNG, JPEG und WebP; ein Test prüft beides. Die Ausnahme entfällt mit der nächsten
-korrigierten Version.
+`ImageMath` nicht auf und liest nur PNG, JPEG und WebP; ein Test prüft beides. GHSA-g75f-g53v-794x (bleach, von
+`python-fints` benötigt) ist ausgenommen, weil es ebenfalls keine korrigierte Version gibt. Die Lücke betrifft nur
+`linkify(parse_email=True)`; `python-fints` ruft allein `clean` auf, die Anwendung nutzt bleach nicht, ein Test prüft beides.
+Beide Ausnahmen entfallen mit der nächsten korrigierten Version.
 
 Herkunft der Grundausstattung und Vorschläge für die Vorlage: ADR 0002.
 

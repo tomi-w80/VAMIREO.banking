@@ -14,6 +14,7 @@ from app.models.config import BrandingAsset, LdapConfig, Setting
 from app.models.identity import (
     KerberosReplay,
     LoginAttempt,
+    Passkey,
     Permission,
     Role,
     RolePermission,
@@ -48,6 +49,7 @@ __all__ = [
     "Setting",
     "KerberosReplay",
     "LoginAttempt",
+    "Passkey",
     "Permission",
     "Role",
     "RolePermission",

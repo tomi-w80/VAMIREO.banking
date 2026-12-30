@@ -3,7 +3,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.authn import passwords, sessions
@@ -15,7 +15,7 @@ from app.authz.permissions import (
 from app.authz.principal import Principal
 from app.core.errors import AppError, bad_request, conflict, forbidden, not_found
 from app.core.time import berlin_today, utcnow
-from app.models import Role, User, UserRoleAssignment
+from app.models import Passkey, Role, User, UserRoleAssignment
 from app.services import audit, notifications
 from app.services.admin_guard import ensure_admin_remains, ensure_all_accounts_remains
 
@@ -136,6 +136,8 @@ def reset_mfa(db: Session, actor: Principal, user: User) -> None:
     user.mfa_pending_secret_enc = None
     user.mfa_recovery_hashes = None
     user.mfa_last_step = None
+    # Zurückgesetzt wird meist wegen eines verlorenen Geräts; es darf auch per Fingerabdruck nicht mehr hinein
+    db.execute(delete(Passkey).where(Passkey.user_id == user.id))
     sessions.revoke_all_for_user(db, user.id, "mfa_reset")
     audit.record(db, "user.mfa_reset", actor.actor, object_type="user", object_id=user.id)
     db.commit()

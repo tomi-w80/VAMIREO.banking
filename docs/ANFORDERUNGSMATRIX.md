@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.9.0 |
+| Stand | 30.12.2026, Version 0.10.0 |
 | Grundlagen | `PFLICHTENHEFT_VAMIREO.banking.md` 0.6; [VAMIREO.sys](https://github.com/tomi-w80/VAMIREO.sys/blob/main/TECHNISCHE_ANFORDERUNGEN_VAMIREO.md) 1.3 |
 
 **Status:** „umgesetzt, getestet“ heißt durch einen automatischen Test belegt, „umgesetzt“ nur durchgesehen, „teilweise“ mit
@@ -119,12 +119,13 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | B-M-02 | Ohne Übernahme beginnt jedes Konto mit einem Anfangssaldo zum Stichtag. Ältere Umsätze lassen sich später … | MUSS | ältere Umsätze ändern den Kontostand nicht | test_older_bookings_do_not_change_the_balance | umgesetzt, getestet |
 | B-M-03 | Vollständiger Export aller Daten eines Haushalts in offenen Formaten, damit ein späterer Wechsel möglich … | MUSS | ZIP mit CSV, JSON, Kontoauszügen und Belegen; ohne Zugangsdaten und persönliche Budgets anderer | test_full_export_contains_everything_but_secrets, test_full_export_keeps_personal_budgets_private; E2E | umgesetzt, getestet |
 | B-X-01 | Alle Vorgaben aus VAMIREO.sys gelten, insbesondere interne Netze, TLS, serverseitige Rechteprüfung, … | MUSS | siehe Abschnitt 2 | siehe Abschnitt 2 | teilweise |
-| B-X-02 | Zwei-Faktor-Anmeldung für alle Personen bei jeder Anmeldung, auch für Kinder, nicht abschaltbar und ohne … | MUSS | `services/auth.py`, alle Anmeldearten | test_second_factor_is_mandatory_for_everyone; tests/ldap (Simulation); E2E | umgesetzt, getestet |
+| B-X-02 | Zwei-Faktor-Anmeldung für alle Personen bei jeder Anmeldung, auch für Kinder, nicht abschaltbar und ohne … | MUSS | `services/auth.py`, alle Anmeldearten; Passkeys nach B-X-08 | test_second_factor_is_mandatory_for_everyone; tests/ldap (Simulation); E2E | umgesetzt, getestet |
 | B-X-03 | Betrieb im Heimnetz oder über VPN empfohlen; ein öffentlicher Zugang über das Internet ist nicht vorgesehen … | MUSS | `INSTALLATION.md` Abschnitt 3.5 | Review | umgesetzt |
 | B-X-04 | Verschlüsselte, geprüfte Sicherung von Datenbank und Dateien. Der Schlüssel wird getrennt gesichert. Nach … | MUSS | `scripts/backup.sh`, `restore.sh`; alle Daten und Dateien enthalten; nach der Wiederherstellung sind Sitzungen beendet, Zeitpläne angehalten und wartende E-Mails verworfen | CI-Job e2e; test_schedule_runs_once_per_time, test_restore_stops_what_would_continue_by_itself | umgesetzt, getestet |
 | B-X-05 | Keine echten Kontoauszüge, IBANs, Kennungen, Produktnummern oder Namen in Repository, Tests, Bildschirmfotos, … | MUSS | `.gitignore`, `CLAUDE.md`, nur fiktive Daten | Review vor dem Commit | umgesetzt |
 | B-X-06 | Echte Bankabrufe nur auf dem Server des Auftraggebers, nach seiner Freigabe und durch ihn selbst. | MUSS | echter Abruf nur mit Produktnummer auf dem Server des Auftraggebers; CI nutzt nur Simulationen | Review | umgesetzt |
 | B-X-07 | 20.000 Umsätze je Konto und 200.000 insgesamt; Umsatzliste und Auswertungen antworten dabei in der Regel … | SOLL | Abfragen mit Fensterfunktionen und Indizes, fortlaufender CSV-Export | Messung mit 200.000 Umsätzen (`TESTREPORT.md`) | umgesetzt, getestet |
+| B-X-08 | Anmeldung mit Fingerabdruck, Gesicht oder Gerätesperre (Passkeys), freiwillig je Person und Gerät … | SOLL | `services/passkeys.py`, `PasskeyCard.tsx`, Anmeldeseite | test_passkeys.py, passkey.test.ts, E2E mit virtuellem Sensor (Simulation); echte Geräte nach `PROBEBETRIEB.md` | umgesetzt, Simulation geprüft |
 
 ## 2. Technische Anforderungen (VAMIREO.sys)
 
@@ -283,7 +284,7 @@ Rest in einer späteren Phase. „Simulation“ steht für Tests gegen Testsyste
 | TA-X04 | Audit-Protokoll unveränderlich (nur anfügen), Aufbewahrung einstellbar, ohne Geheimnisse. | MUSS | Hash-Kette, nur anfügen | test_audit_chain_and_immutability, test_audit_tampering_detected | umgesetzt, getestet |
 | TA-X05 | Technische Logs ohne personenbezogene Daten, in JSON, mit Anfrage-Kennung. | MUSS | JSON-Logs mit Anfrage-Kennung; Fehler ohne Meldungstext der Datenbank | test_errors_never_put_booking_data_into_the_log | umgesetzt, getestet |
 | TA-X06 | Datenschutz-Dokumentation je Anwendung: Verarbeitungsverzeichnis-Beitrag, TOM, Löschkonzept; bei Bedarf DSFA. | MUSS | `DATENSCHUTZ.md` | Review | umgesetzt |
-| TA-X07 | Vor der Freigabe: automatischer Schwachstellenscan der laufenden Anwendung (OWASP ZAP) und Prüfung der Rechte für jeden Endpunkt. | MUSS | OWASP ZAP gegen den laufenden Teststack, unabhängige Durchsicht, Aufruf jedes Endpunkts mit falschen Rechten | `TESTREPORT.md` 0.9.0; test_every_endpoint_rejects_the_wrong_people | umgesetzt, getestet |
+| TA-X07 | Vor der Freigabe: automatischer Schwachstellenscan der laufenden Anwendung (OWASP ZAP) und Prüfung der Rechte für jeden Endpunkt. | MUSS | OWASP ZAP gegen den laufenden Teststack, unabhängige Durchsicht, Aufruf jedes Endpunkts mit falschen Rechten | `TESTREPORT.md` 0.10.0; test_every_endpoint_rejects_the_wrong_people | umgesetzt, getestet |
 | TA-T01 | CI-Jobs: Backend (Lint, Typen, Tests mit echter PostgreSQL), Frontend (Lint, Typen, Tests, Build), Images (Bau und … | MUSS | .github/workflows/ci.yml (backend, frontend, e2e, images) | `TESTREPORT.md` | umgesetzt |
 | TA-T02 | Pflichttests der Grundausstattung: Rechteabdeckung aller Endpunkte, Admin ohne fachliche Rechte, neue Konten ohne Rechte, LDAP … | MUSS | alle Pflichttests vorhanden | siehe TESTREPORT.md | umgesetzt, getestet |
 | TA-T03 | Nicht ausgeführte Tests werden nie als bestanden ausgewiesen; Simulationen (Test-AD, Mailpit, Test-IMAP) werden gekennzeichnet. | MUSS | Testreport kennzeichnet Simulationen und nicht Ausgeführtes | TESTREPORT.md | umgesetzt, getestet |

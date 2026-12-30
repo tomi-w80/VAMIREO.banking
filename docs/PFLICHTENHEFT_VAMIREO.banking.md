@@ -1,6 +1,6 @@
 # Pflichtenheft – VAMIREO.banking
 
-**Fassung:** 0.9 · 27.12.2026  
+**Fassung:** 0.10 · 30.12.2026  
 **Adressat:** Claude Code  
 **Projektziel:** Eigenständige, selbst gehostete Finanzverwaltung für Haushalt und Familie im Browser, mit automatischem Bankabruf und Offline-Konten; funktional angelehnt an WISO Mein Geld  
 **Status:** Fachlicher Entwurf zur Abstimmung; keine Produktivfreigabe
@@ -258,12 +258,13 @@ Die Datenbank sichert zu: Teilbeträge ergeben den Umsatz, ein Teilbetrag gehör
 ## 13. Sicherheit, Datenschutz und Betrieb
 
 - **B-X-01 (MUSS):** Alle Vorgaben aus VAMIREO.sys gelten, insbesondere interne Netze, TLS, serverseitige Rechteprüfung, Audit-Protokoll und Zwei-Faktor für die Administration.
-- **B-X-02 (MUSS):** **Zwei-Faktor-Anmeldung für alle Personen bei jeder Anmeldung**, auch für Kinder, nicht abschaltbar und ohne „Gerät merken“. Das verschärft TA-P07 und gilt für jede Anmeldeart; eine Anmeldung allein über Windows oder ein Verzeichniskonto genügt nicht. Der erste Zugriff nach der Kontoanlage ist nur zum Einrichten möglich.
+- **B-X-02 (MUSS):** **Zwei-Faktor-Anmeldung für alle Personen bei jeder Anmeldung**, auch für Kinder, nicht abschaltbar und ohne „Gerät merken“. Das verschärft TA-P07 und gilt für jede Anmeldeart; eine Anmeldung allein über Windows oder ein Verzeichniskonto genügt nicht. Als Zwei-Faktor-Anmeldung zählen Passwort oder Windows-Anmeldung mit Einmalcode und ein Passkey nach B-X-08. Der erste Zugriff nach der Kontoanlage ist nur zum Einrichten möglich.
 - **B-X-03 (MUSS):** Betrieb im Heimnetz oder über VPN empfohlen; ein öffentlicher Zugang über das Internet ist nicht vorgesehen und wird in der Installationsanleitung entsprechend behandelt.
 - **B-X-04 (MUSS):** Verschlüsselte, geprüfte Sicherung von Datenbank und Dateien. Der Schlüssel wird getrennt gesichert. Nach einer Wiederherstellung entstehen weder Dubletten noch ungewollte Abrufe.
 - **B-X-05 (MUSS):** **Keine echten Kontoauszüge, IBANs, Kennungen, Produktnummern oder Namen** in Repository, Tests, Bildschirmfotos, Tickets oder externen Diensten. Das Repository ist öffentlich; `.gitignore` schließt übliche Ablageorte aus, ersetzt aber keine Prüfung vor dem Commit.
 - **B-X-06 (MUSS):** Echte Bankabrufe nur auf dem Server des Auftraggebers, nach seiner Freigabe und durch ihn selbst.
 - **B-X-07 (SOLL):** 20.000 Umsätze je Konto und 200.000 insgesamt; Umsatzliste und Auswertungen antworten dabei in der Regel innerhalb von zwei Sekunden. **[V]**
+- **B-X-08 (SOLL):** **Anmeldung mit Fingerabdruck, Gesicht oder Gerätesperre** (Passkeys nach WebAuthn), freiwillig je Person und Gerät, am Smartphone und am PC. Sie ersetzt Passwort und Einmalcode. Das Gerät muss die Person bei jeder Anmeldung prüfen. Einrichten verlangt eine vollständige Anmeldung und einen Einmalcode; Geräte lassen sich einzeln entfernen. Ein gesperrtes oder nicht mehr berechtigtes Verzeichniskonto kommt auch damit nicht hinein. Personen mit Verwaltungsrechten melden sich immer mit Passwort und Einmalcode an.
 
 ## 14. Entwicklungsphasen
 
@@ -276,6 +277,7 @@ Die Datenbank sichert zu: Teilbeträge ergeben den Umsatz, ein Teilbetrag gehör
 | 0.5.x | Auswertungen, Export, Budgets, Benachrichtigungen | – |
 | 0.6.x | SOLL-Funktionen nach Priorität, ggf. Übernahme aus WISO Mein Geld | OE-06, OE-10 |
 | 0.9.x | Parallelbetrieb, Wiederherstellung, Sicherheitsprüfung, Handbücher | – |
+| 0.10.x | Anmeldung mit Fingerabdruck (B-X-08), Korrekturen aus dem Probebetrieb | – |
 | 1.0.0 | Freigabe nach Abnahme aller MUSS-Anforderungen | – |
 
 **Früher Banktest:** Bereits während 0.1 prüft der Auftraggeber mit einem kleinen, nur lesenden Testprogramm auf seinem Server beide Banken: Anmeldung, gemeldete Konten, Saldo, Umsätze, Freigabe. Erst das Ergebnis bestätigt die Wahl der Bibliothek. Voraussetzung ist die Produktnummer.
@@ -373,6 +375,20 @@ Bei der Umsetzung von 0.6 festgelegt, jederzeit änderbar:
 - **B-I-06:** Einen vorhandenen Unterordner wählt nur, wer alle Konten sieht.
 - **Abnahme von 1.0:** Geräte-, Bank- und Wiederherstellungstests des Haushalts nach `PROBEBETRIEB.md`.
 
+**Entscheidung des Auftraggebers zu 0.10 (30.12.2026):**
+
+- **B-X-02, B-X-08:** Ein Passkey mit Fingerabdruck, Gesicht oder Gerätesperre zählt als Zwei-Faktor-Anmeldung: Besitz des
+  Geräts und Prüfung der Person. Passwort und Einmalcode bleiben als Ersatzweg.
+
+Bei der Umsetzung festgelegt, jederzeit änderbar:
+
+- **B-X-08:** Passkeys gelten für die unter sys → Einstellungen eingetragene Adresse. Ändert sie sich, richten alle ihre Geräte
+  neu ein. Höchstens zehn Geräte je Person.
+- Passkeys, die das Gerät über ein Google-, Apple- oder anderes Konto sichert, sind erlaubt und als solche erkennbar. Auf
+  Smartphones ist das der Normalfall; ein Verbot schlösse sie weitgehend aus.
+- Wird ein Gerät entfernt, enden seine Sitzungen. Beim Zurücksetzen der Zwei-Faktor-Anmeldung und nach einer
+  Wiederherstellung entfallen alle Geräte.
+
 ### 16.2 Offen
 
 | Nr. | Frage | Vorschlag | Nötig bis |
@@ -408,3 +424,4 @@ Bei der Umsetzung von 0.6 festgelegt, jederzeit änderbar:
 | 0.5 | 26.12.2026 | Festlegungen zu Auswertungen, Budgets, Vorschau und Hinweisen aus der Umsetzung von 0.5 (Abschnitt 16.1) |
 | 0.6 | 27.12.2026 | Festlegungen zu Schlagwörtern, Belegen, Kassensturz, Sammelbuchungen und Gesamtexport aus der Umsetzung von 0.6 (Abschnitt 16.1) |
 | 0.9 | 27.12.2026 | Festlegungen aus der Sicherheitsprüfung (Abschnitt 16.1), Checkliste für den Probebetrieb |
+| 0.10 | 30.12.2026 | Anmeldung mit Fingerabdruck, Gesicht oder Gerätesperre zählt als Zwei-Faktor-Anmeldung (B-X-02, B-X-08, Abschnitt 16.1) |

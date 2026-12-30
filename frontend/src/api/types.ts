@@ -41,6 +41,20 @@ export interface Branding {
   logo_custom: boolean;
   windows_login?: boolean;
   windows_login_auto?: boolean;
+  passkey_host?: string | null;
+}
+export interface Passkey {
+  id: string;
+  name: string;
+  host: string;
+  synced: boolean;
+  created_at: string;
+  last_used_at: string | null;
+}
+export interface PasskeyList {
+  host: string | null;
+  allowed: boolean;
+  items: Passkey[];
 }
 export interface Assignment {
   id: string;

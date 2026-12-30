@@ -2,8 +2,8 @@
 
 | Merkmal | Wert |
 |---|---|
-| Aktueller Projektstatus | Phase 0.9 umgesetzt, soweit ohne echte Banken, Geräte und Daten möglich; Probebetrieb durch den Haushalt steht aus; **nicht produktionsbereit** |
-| Stand | 27.12.2026, Version 0.9.0 |
+| Aktueller Projektstatus | Phase 0.9 und Anmeldung mit Fingerabdruck umgesetzt, soweit ohne echte Banken, Geräte und Daten möglich; Probebetrieb durch den Haushalt steht aus; **nicht produktionsbereit** |
+| Stand | 30.12.2026, Version 0.10.0 |
 | Grundlage | Pflichtenheft Abschnitt 14 |
 
 ## 1. Phasen
@@ -20,15 +20,18 @@
 | 0.6.0 | Berichtigen beim Import, Schlagwörter, Belege, Sammelbuchungen, Vorlagen, Kassensturz, Importordner, vollständiger Export | – | umgesetzt |
 | 0.6.x | ggf. Übernahme aus WISO Mein Geld | OE-10 | offen |
 | 0.9.0 | Sicherheitsprüfung, Tempo, Wiederherstellung, Bedienung mit dem Finger, Checkliste für den Probebetrieb | – | umgesetzt |
-| 0.9.x | Probebetrieb des Haushalts mit Geräte- und Banktests (`PROBEBETRIEB.md`), nötige Korrekturen | Mitwirkung des Auftraggebers | offen |
+| 0.10.0 | Anmeldung mit Fingerabdruck, Gesicht oder Gerätesperre (B-X-08), auf Wunsch aus dem Probebetrieb | – | umgesetzt |
+| 0.10.x | Probebetrieb des Haushalts mit Geräte- und Banktests (`PROBEBETRIEB.md`), nötige Korrekturen | Mitwirkung des Auftraggebers | offen |
 | 1.0.0 | Freigabe nach Abnahme aller MUSS-Anforderungen | Definition of Done | offen |
 
-## 2. In 0.9.0 noch nicht enthalten
+## 2. In 0.10.0 noch nicht enthalten
 
 - **Echter Bankabruf:** Der Abruf ist nur mit Simulationen geprüft. Der Echttest bei Harzer Volksbank (AT-01) und Postbank
   (AT-02) braucht die FinTS-Produktnummer (OE-03) und läuft auf dem Server des Auftraggebers. Welche Konten die Banken
   melden, wie weit sie zurückreichen und wann sie eine Freigabe verlangen, ist bis dahin offen.
-- **Pillow aktualisieren:** Sobald CVE-2026-137940 behoben ist, Version anheben und die Ausnahme in der CI entfernen
+- **Fingerabdruck auf echten Geräten (B-X-08):** Geprüft ist er mit einem nachgebildeten Sensor. iPhone, Android und Windows Hello
+  testet der Haushalt nach `PROBEBETRIEB.md`.
+- **Pillow und bleach aktualisieren:** Sobald CVE-2026-137940 und GHSA-g75f-g53v-794x behoben sind, Versionen anheben und die Ausnahmen in der CI entfernen
   (`ARCHITEKTUR.md` Abschnitt 7).
 - **Kontoauszüge der Bank als PDF (B-F-16, SOLL):** erst nach dem Echttest.
 - **Monatsabrechnung und Excel-Export der easybank (B-I-40):** wartet auf Musterdateien. Der Excel-Export ist nur mit

@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.9.0 |
+| Stand | 30.12.2026, Version 0.10.0 |
 | Grundlagen | VAMIREO.sys Abschnitt 13 (TA-T01–T03), Pflichtenheft Abschnitt 15 (AT-01 bis AT-18) |
 | Ergebnisse | `TESTREPORT.md` |
 
@@ -80,6 +80,7 @@ scripts/check-parallel.sh -f compose.yaml -f compose.test.yaml
 | Konten und Freigaben | `tests/api/test_accounts.py` | B-R-02 bis B-R-08, B-K-02, B-K-03, B-K-05 bis B-K-07, AT-08, AT-09, AT-15 |
 | Anmeldung und Zwei-Faktor | `test_auth_local.py`, `test_smoke.py` | B-X-02, AT-17, TA-P02, TA-P06, TA-R01, TA-R02, TA-A02 |
 | Rechte und Administration | `test_authorization.py`, `test_admin.py`, `test_policy_coverage.py` | TA-A03, TA-A04, TA-P01, TA-R03, TA-S02 |
+| Anmeldung mit Fingerabdruck | `test_passkeys.py` mit nachgebildetem Gerät (`tests/authenticator.py`), `passkey.test.ts`, Browsertest mit virtuellem Sensor (**Simulation**) | B-X-08, B-X-02, TA-P02, TA-P03 |
 | AD und Windows-Anmeldung | `tests/ldap/*` (**Simulation**) | TA-L01–L09, TA-SSO19–26, AT-17 |
 | E-Mail, Update-Mitteilung | `test_mail.py`, `test_release_notes.py` (**Simulation**) | TA-M01–M07 |
 | Beträge und IBAN | `money.test.ts`, `tests/unit/test_iban.py` | B-K-03, B-K-06 |

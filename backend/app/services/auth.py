@@ -1,6 +1,7 @@
 """Anmeldung mit lokalem Konto oder Domänenkonto (AUTH-01). Kein automatischer Rückfall zwischen den Kontotypen."""
 
 import logging
+import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -33,7 +34,7 @@ class LoginResult:
     user: User
 
 
-def _fail(
+def fail(
     db: Session,
     account_type: str,
     username: str,
@@ -64,7 +65,7 @@ def _fail(
     return AppError(status, "login_failed" if status == 401 else reason, message)
 
 
-def _rate_limited(db: Session, account_type: str, username: str, ip: str | None) -> str | None:
+def rate_limited(db: Session, account_type: str, username: str, ip: str | None) -> str | None:
     settings = get_system_settings(db)
     since = utcnow() - _WINDOW
     if ip:
@@ -97,17 +98,30 @@ def _rate_limited(db: Session, account_type: str, username: str, ip: str | None)
 def _mfa_flags(user: User) -> tuple[bool, bool]:
     """(Code nötig, Einrichtung nötig): Zwei-Faktor gilt für jede Person und jede Anmeldeart (B-X-02, TA-P03).
 
-    Eine Ausnahme oder „Gerät merken“ gibt es bewusst nicht.
+    „Gerät merken“ gibt es bewusst nicht. Ohne Code geht es nur mit einem Passkey, der selbst zwei Faktoren prüft.
     """
     return (True, False) if user.mfa_enabled else (False, True)
 
 
-def _success(
-    db: Session, user: User, account_type: str, ip: str | None, user_agent: str | None, method: str | None = None
+def success(
+    db: Session,
+    user: User,
+    account_type: str,
+    ip: str | None,
+    user_agent: str | None,
+    method: str | None = None,
+    passkey_id: uuid.UUID | None = None,
 ) -> LoginResult:
-    mfa_required, mfa_setup_required = _mfa_flags(user)
+    # Ein Passkey hat beide Faktoren schon geprüft (services/passkeys.py)
+    mfa_required, mfa_setup_required = (False, False) if passkey_id else _mfa_flags(user)
     token, sess = sessions.create(
-        db, user, account_type, mfa_required=mfa_required, mfa_setup_required=mfa_setup_required, user_agent=user_agent
+        db,
+        user,
+        account_type,
+        mfa_required=mfa_required,
+        mfa_setup_required=mfa_setup_required,
+        user_agent=user_agent,
+        passkey_id=passkey_id,
     )
     user.last_login_at = utcnow()
     db.add(
@@ -139,9 +153,9 @@ def login(
     db: Session, account_type: str, username: str, password: str, ip: str | None, user_agent: str | None
 ) -> LoginResult:
     username = username.strip()
-    limited = _rate_limited(db, account_type, username, ip)
+    limited = rate_limited(db, account_type, username, ip)
     if limited:
-        raise _fail(
+        raise fail(
             db,
             account_type,
             username,
@@ -167,10 +181,10 @@ def _login_local(db: Session, username: str, password: str, ip: str | None, user
     if user is None or user.account_type != "local":
         passwords.verify_password(None, password)  # gleiche Laufzeit wie bei existierendem Konto
         reason = "unknown_user" if user is None else "wrong_account_type"
-        raise _fail(db, "local", username, ip, reason, user)
+        raise fail(db, "local", username, ip, reason, user)
     now = utcnow()
     if user.locked_until and user.locked_until > now:
-        raise _fail(
+        raise fail(
             db,
             "local",
             username,
@@ -186,14 +200,14 @@ def _login_local(db: Session, username: str, password: str, ip: str | None, user
             user.locked_until = now + timedelta(minutes=settings.local_lockout_minutes)
             user.failed_login_count = 0
             audit.record(db, "auth.account.locked", audit.Actor(None, ip), object_type="user", object_id=user.id)
-        raise _fail(db, "local", username, ip, "invalid_credentials", user)
+        raise fail(db, "local", username, ip, "invalid_credentials", user)
     if not user.is_active:
-        raise _fail(db, "local", username, ip, "user_deactivated", user)
+        raise fail(db, "local", username, ip, "user_deactivated", user)
     user.failed_login_count = 0
     user.locked_until = None
     if user.password_hash and passwords.needs_rehash(user.password_hash):
         user.password_hash = passwords.hash_password(password)
-    return _success(db, user, "local", ip, user_agent)
+    return success(db, user, "local", ip, user_agent)
 
 
 def _login_ldap(db: Session, username: str, password: str, ip: str | None, user_agent: str | None) -> LoginResult:
@@ -201,7 +215,7 @@ def _login_ldap(db: Session, username: str, password: str, ip: str | None, user_
         du = directory(db).authenticate(username, password)
     except DirectoryUnavailable as exc:
         log.warning("Verzeichnisdienst nicht verfügbar: %s", exc.code)
-        raise _fail(
+        raise fail(
             db,
             "ldap",
             username,
@@ -212,12 +226,12 @@ def _login_ldap(db: Session, username: str, password: str, ip: str | None, user_
             "Domänenkonto ist momentan nicht möglich.",
         ) from exc
     except AuthRejected as exc:
-        raise _fail(db, "ldap", username, ip, exc.code) from exc
+        raise fail(db, "ldap", username, ip, exc.code) from exc
     except DirectoryError as exc:
-        raise _fail(db, "ldap", username, ip, exc.code) from exc
+        raise fail(db, "ldap", username, ip, exc.code) from exc
 
     user = _provision(db, du, username, ip, "ldap")
-    return _success(db, user, "ldap", ip, user_agent)
+    return success(db, user, "ldap", ip, user_agent)
 
 
 def _provision(db: Session, du: DirectoryUser, username: str, ip: str | None, method: str) -> User:
@@ -226,7 +240,7 @@ def _provision(db: Session, du: DirectoryUser, username: str, ip: str | None, me
     if user is None:
         clash = db.execute(select(User).where(User.username == du.username)).scalar_one_or_none()
         if clash is not None:
-            raise _fail(db, method, username, ip, "username_conflict", clash)
+            raise fail(db, method, username, ip, "username_conflict", clash)
         user = User(
             account_type="ldap",
             username=du.username,
@@ -252,7 +266,7 @@ def _provision(db: Session, du: DirectoryUser, username: str, ip: str | None, me
     else:
         sync_profile(db, user, du)
     if not user.is_active:
-        raise _fail(db, method, username, ip, "user_deactivated", user)
+        raise fail(db, method, username, ip, "user_deactivated", user)
     return user
 
 
@@ -266,9 +280,9 @@ def login_kerberos(
     cfg = get_kerberos_settings(db)
     if not (cfg.enabled and cfg.realm):
         raise AppError(404, "kerberos_disabled", "Die Windows-Anmeldung ist nicht eingeschaltet.")
-    limited = _rate_limited(db, "kerberos", "", ip)
+    limited = rate_limited(db, "kerberos", "", ip)
     if limited:
-        raise _fail(
+        raise fail(
             db,
             "kerberos",
             "",
@@ -279,19 +293,19 @@ def login_kerberos(
         )
     # Jedes Ticket nur einmal – zusätzlich zur Wiederholungssperre der Kerberos-Bibliothek.
     if not register_token(db, token):
-        raise _fail(db, "kerberos", "", ip, "replayed_ticket", message=WINDOWS_FAILURE)
+        raise fail(db, "kerberos", "", ip, "replayed_ticket", message=WINDOWS_FAILURE)
     app_settings = get_settings()
     try:
         result = kerberos.accept(
             token, app_settings.kerberos_keytab, app_settings.kerberos_service_principal, cfg.realm
         )
     except kerberos.KerberosRejected as exc:
-        raise _fail(db, "kerberos", "", ip, exc.code, message=WINDOWS_FAILURE) from exc
+        raise fail(db, "kerberos", "", ip, exc.code, message=WINDOWS_FAILURE) from exc
     try:
         du, status, in_group = directory(db).lookup(result.username)
     except DirectoryUnavailable as exc:
         log.warning("Verzeichnisdienst nicht verfügbar: %s", exc.code)
-        raise _fail(
+        raise fail(
             db,
             "kerberos",
             result.username,
@@ -302,14 +316,14 @@ def login_kerberos(
             "Domänenkonto ist momentan nicht möglich.",
         ) from exc
     except (AuthRejected, DirectoryError) as exc:
-        raise _fail(db, "kerberos", result.username, ip, exc.code, message=WINDOWS_FAILURE) from exc
+        raise fail(db, "kerberos", result.username, ip, exc.code, message=WINDOWS_FAILURE) from exc
     if status != "ok":
-        raise _fail(db, "kerberos", result.username, ip, status, message=WINDOWS_FAILURE)
+        raise fail(db, "kerberos", result.username, ip, status, message=WINDOWS_FAILURE)
     if not in_group:
-        raise _fail(db, "kerberos", result.username, ip, "not_in_group", message=WINDOWS_FAILURE)
+        raise fail(db, "kerberos", result.username, ip, "not_in_group", message=WINDOWS_FAILURE)
     user = _provision(db, du, result.username, ip, "kerberos")
     # Sitzungen aus der Windows-Anmeldung sind Domänensitzungen: gleiche LDAP-Nachprüfung wie bei Passwortanmeldung.
-    return _success(db, user, "ldap", ip, user_agent, method="kerberos"), result.output_token
+    return success(db, user, "ldap", ip, user_agent, method="kerberos"), result.output_token
 
 
 def check_code(

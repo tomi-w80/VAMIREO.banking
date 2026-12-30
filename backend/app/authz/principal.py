@@ -80,8 +80,8 @@ def load_grants(db: Session, user_id: uuid.UUID) -> list[Grant]:
 
 def load_principal(db: Session, user: User, session: UserSession | None = None, ip: str | None = None) -> Principal:
     grants = load_grants(db, user.id) if user.is_active else []
-    if user.account_type != "local":
-        # Administrationsrechte wirken nur bei lokalen Konten (TA-P01); alte Zuweisungen bleiben sichtbar,
-        # verleihen aber keine Rechte.
+    if user.account_type != "local" or (session is not None and session.passkey_id):
+        # Administrationsrechte wirken nur bei lokalen Konten (TA-P01) und nur nach Anmeldung mit Code (TA-P02,
+        # TA-P03), nie über einen Passkey; Zuweisungen bleiben sichtbar, verleihen aber keine Rechte.
         grants = [replace(g, permissions=frozenset(g.permissions - admin_permissions(g.permissions))) for g in grants]
     return Principal(user, session, grants, ip)

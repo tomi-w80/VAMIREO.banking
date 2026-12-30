@@ -1769,6 +1769,12 @@ mark {
 .notice-list > li > strong {
   flex: 1 1 14rem;
 }
+.notice-list > li > .passkey {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--space-1);
+  justify-items: start;
+}
 .notice-list .field {
   margin: 0;
 }

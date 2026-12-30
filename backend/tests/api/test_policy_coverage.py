@@ -12,6 +12,9 @@ PUBLIC_INTERNAL = {
     ("POST", "/api/internal/v1/auth/login"),
     # Windows-Anmeldung (Kerberos): Anmeldeendpunkt, prüft das Ticket selbst (TA-SSO19)
     ("POST", "/api/internal/v1/auth/kerberos"),
+    # Anmeldung mit Fingerabdruck: prüft die Antwort des Geräts selbst (B-X-08)
+    ("POST", "/api/internal/v1/auth/passkey/options"),
+    ("POST", "/api/internal/v1/auth/passkey/login"),
 }
 PUBLIC_PREFIXES = ("/api/public/", "/api/health/")
 

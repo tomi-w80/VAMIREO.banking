@@ -130,7 +130,7 @@ function SettingsForm({
           value={f.app_base_url}
           onChange={text("app_base_url")}
           error={err("app_base_url")}
-          hint="z. B. https://banking.example.org – für Links in E-Mails"
+          hint="z. B. https://banking.example.org – für Links in E-Mails und die Anmeldung mit Fingerabdruck. Nach einer Änderung richten alle ihre Geräte neu ein."
         />
         {!f.app_base_url.trim() && (
           <Alert kind="warn">

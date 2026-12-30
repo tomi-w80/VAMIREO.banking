@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models import BrandingAsset
 from app.services.kerberos import get_kerberos_settings, is_active
+from app.services.passkeys import site
 from app.version import PRODUCT_NAME, __version__
 
 router = APIRouter(prefix="/branding", tags=["Öffentlich"])
@@ -40,6 +41,8 @@ def branding(db: Session = Depends(get_db)) -> dict:
         # Windows-Anmeldung (Kerberos) – nur Schalter, keine technischen Details
         "windows_login": kerberos_active,
         "windows_login_auto": kerberos_active and kerberos_cfg.auto_login,
+        # Nur unter dieser Adresse funktioniert die Anmeldung mit Fingerabdruck (Passkeys)
+        "passkey_host": current.host if (current := site(db)) else None,
     }
 
 

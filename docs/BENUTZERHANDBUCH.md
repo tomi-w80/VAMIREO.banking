@@ -2,11 +2,11 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.9.0 |
-| Stand | 27.12.2026 |
+| Version | 0.10.0 |
+| Stand | 30.12.2026 |
 | Zielgruppe | alle Personen des Haushalts |
 
-> **Stand 0.9.0:** Sie können Konten führen und freigeben, bei der Bank abrufen, von Hand buchen, Kontoauszüge
+> **Stand 0.10.0:** Sie können Konten führen und freigeben, bei der Bank abrufen, von Hand buchen, Kontoauszüge
 > importieren, Buchungen zuordnen, Belege ablegen und auswerten. Der Bankabruf ist bisher nur mit einer Simulation geprüft. Die Anwendung ist **nicht
 > produktionsbereit**.
 
@@ -16,7 +16,8 @@ der Anwendung im Profilmenü unter **Info und Handbuch**.
 ## 1. Anmelden
 
 1. Öffnen Sie `https://<Adresse>/app/` und geben Sie Benutzername und Passwort ein.
-2. Geben Sie den sechsstelligen Code aus Ihrer Authenticator-App ein. Das ist **bei jeder Anmeldung** nötig, für alle.
+2. Geben Sie den sechsstelligen Code aus Ihrer Authenticator-App ein. Das ist **bei jeder Anmeldung mit Passwort** nötig,
+   für alle. Schneller geht es mit dem Fingerabdruck (Abschnitt 1.1).
 
 **Beim ersten Mal** ändern Sie zuerst das Startpasswort (mindestens 12 Zeichen). Danach scannen Sie den QR-Code mit einer
 Authenticator-App. Sie erhalten **zehn Wiederherstellungscodes**. Bewahren Sie sie getrennt vom Smartphone auf: Jeder
@@ -27,6 +28,29 @@ ersetzt einmal den Code aus der App.
 - **Mehrfach falscher Code:** Die Eingabe ist vorübergehend gesperrt. Warten Sie 15 Minuten.
 - Nach 30 Minuten ohne Aktivität werden Sie abgemeldet (Standardwert).
 - Ist die Windows-Anmeldung eingerichtet, entfällt das Passwort, nicht aber der Code.
+
+### 1.1 Mit Fingerabdruck anmelden
+
+Auf eingerichteten Geräten ersetzt der Fingerabdruck Passwort **und** Code. Gesicht oder Gerätesperre gehen ebenso, am PC
+zum Beispiel Windows Hello oder Touch ID. Richten Sie jedes Gerät einmal ein:
+
+1. Melden Sie sich **auf diesem Gerät** mit Passwort und Code an und öffnen Sie das Zahnrad, dann **Anmeldung mit
+   Fingerabdruck**.
+2. Geben Sie eine Bezeichnung und den aktuellen Code aus der App ein. Jeder Code gilt nur einmal: Warten Sie direkt nach der
+   Anmeldung auf den nächsten.
+3. Wählen Sie **„Fingerabdruck einrichten“** und bestätigen Sie am Gerät.
+
+Danach genügt auf der Anmeldeseite **„Mit Fingerabdruck anmelden“**.
+
+- **Gerätesperre:** Wer die PIN Ihres Handys kennt und es in der Hand hat, kommt damit auch hinein. Hinterlegen Sie auf dem
+  Gerät keine fremden Fingerabdrücke.
+- **Sicherung durch das Gerät:** Smartphones sichern den Schlüssel meist in Ihrem Google- oder Apple-Konto, damit er auch auf
+  Ihren anderen Geräten gilt. Die Liste zeigt das an. Schützen Sie dieses Konto gut. Ihr Fingerabdruck wird nie übertragen.
+- **Gerät verloren oder verkauft:** Entfernen Sie es in der Liste. Es wird sofort abgemeldet. Löschen Sie den Passkey
+  zusätzlich in den Einstellungen des Geräts, sonst bietet es ihn weiter an.
+- **Keine Schaltfläche zu sehen?** Öffnen Sie die Anwendung unter der Adresse, die Ihre Systemadministration nennt, nicht
+  über eine IP-Adresse.
+- **Verwaltungsrechte:** Wer sie hat, meldet sich immer mit Passwort und Code an.
 
 ## 2. Konten
 
@@ -421,9 +445,9 @@ E-Mail kommt. Die E-Mail nennt weder Konto noch Betrag. Die Anwendung prüft all
   als „Hilfe zu dieser Seite“.
 - **Glocke:** Benachrichtigungen, etwa wenn ein Kontoauszug zu prüfen oder eine Buchung fällig ist, die Bank eine Freigabe verlangt, ein automatischer Abruf scheitert, ein neues
   Konto gemeldet wird oder ein Saldo abweicht. Eltern erfahren hier auch, wenn eine weitere Person Zugriff auf alle Konten
-  erhält. Gelesene Einträge werden nach 90 Tagen gelöscht (Standardwert).
+  erhält. Wird ein Gerät für den Fingerabdruck eingerichtet, erhalten Sie ebenfalls einen Hinweis. Gelesene Einträge werden nach 90 Tagen gelöscht (Standardwert).
 - **Zahnrad:** Profilbild, Darstellung (hell, dunkel, wie das Gerät), **Benachrichtigungen** je Art (Abschnitt 8.6),
-  Passwort und **neue Wiederherstellungscodes**. Die bisherigen Codes werden dabei ungültig.
+  Passwort, **Anmeldung mit Fingerabdruck** (Abschnitt 1.1) und **neue Wiederherstellungscodes**. Die bisherigen Codes werden dabei ungültig.
 - Alles ist mit der Tastatur bedienbar.
 
 ## 10. Info und Handbuch

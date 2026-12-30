@@ -3,6 +3,26 @@
 Alle wesentlichen Änderungen an VAMIREO.banking. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.10.0] – 2026-12-30
+
+Schneller anmelden: Fingerabdruck statt Passwort und Code.
+
+### Hinzugefügt
+
+- **Anmeldung mit Fingerabdruck**, Gesicht oder Gerätesperre, am Smartphone und am PC. Sie ersetzt auf eingerichteten Geräten
+  Passwort und Code. Einrichten unter Zahnrad → „Anmeldung mit Fingerabdruck“. Passwort und Code gehen weiterhin.
+- Geräte lassen sich einzeln entfernen und werden dabei abgemeldet. Wird ein neues eingerichtet, erhalten Sie einen Hinweis.
+
+### Sicherheit
+
+- Personen mit Verwaltungsrechten melden sich weiterhin immer mit Passwort und Code an.
+- Gesperrte oder aus der Zugangsgruppe entfernte Domänenkonten kommen auch mit Fingerabdruck nicht hinein.
+- Das Zurücksetzen der Zwei-Faktor-Anmeldung und eine Wiederherstellung entfernen alle Geräte.
+
+### Hinweis zum Update
+
+- Voraussetzung ist die öffentliche HTTPS-Adresse unter **sys → Einstellungen**, mit einem Namen statt einer IP-Adresse.
+
 ## [0.9.0] – 2026-12-27
 
 Vorbereitung des Probebetriebs: Sicherheitsprüfung, Tempo mit großen Datenmengen und Bedienung mit dem Finger.

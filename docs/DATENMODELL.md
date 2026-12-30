@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.9.0 |
+| Stand | 30.12.2026, Version 0.10.0 |
 | Schema | Alembic-Migrationen `0001` (Grundausstattung), `0002` (Konten und Kontenfreigaben), `0003` (Buchungen und Dateiimport), `0004` (Kategorien, Regeln, Umbuchungen), `0005` (Bankabruf) |
 | Grundlage | Pflichtenheft §12 (fachlicher Mindestentwurf), VAMIREO.sys |
 
@@ -24,6 +24,7 @@ erDiagram
   roles ||--o{ role_permissions : enthält
   permissions ||--o{ role_permissions : ""
   users ||--o{ sessions : hat
+  users ||--o{ passkeys : richtet_ein
   users ||--o| user_avatars : hat
   users ||--o{ notifications : erhält
   email_templates ||--o{ email_messages : "Vorlage für"
@@ -35,9 +36,10 @@ erDiagram
 | `users` | lokale und AD-Konten | `account_type` lokal/ldap; AD-Zuordnung über `directory_id` (objectGUID); Passwort nur als Argon2id-Hash; TOTP-Geheimnis verschlüsselt; Wiederherstellungscodes gehasht |
 | `roles`, `permissions`, `role_permissions` | Rollen und Rechtekatalog | Katalog aus `app/authz/permissions.py`, bei jeder Migration abgeglichen |
 | `user_role_assignments` | Rollenzuweisung | `scope_type` nur `global` (ein Haushalt je Installation); Begründung, Ablaufdatum, Entzug mit Zeitpunkt (historisiert, nicht gelöscht) |
-| `sessions` | Sitzungen | nur Hash des Tokens; Inaktivitäts- und Höchstdauer; Nachprüfung bei AD-Konten |
+| `sessions` | Sitzungen | nur Hash des Tokens; Inaktivitäts- und Höchstdauer; Nachprüfung bei AD-Konten; `passkey_id` bei Anmeldung mit Fingerabdruck, ohne Fremdschlüssel, damit der Vermerk das Entfernen des Geräts überdauert |
 | `login_attempts` | Anmeldeversuche | Benutzername und IP nur als Hash |
-| `kerberos_replay` | Schutz vor Wiedereinspielen von Kerberos-Tickets | nur Hash, wird bereinigt |
+| `passkeys` | Geräte für die Anmeldung mit Fingerabdruck | Kennung, öffentlicher Schlüssel, Zähler, Adresse, Bezeichnung; keine biometrischen Daten, kein Geheimnis |
+| `kerberos_replay` | Schutz vor Wiedereinspielen von Kerberos-Tickets und Passkey-Aufgaben | nur Hash, wird bereinigt |
 | `user_avatars` | Profilbilder | PNG/JPEG/WebP, ≤ 1 MB |
 | `settings` | versionierte Einstellungen als JSON je Schlüssel | u. a. `system` (Sitzungen, Anmeldeschutz, App-Links, Aufbewahrung), `organization` (Stammdaten des Haushalts) |
 | `branding_assets` | eigenes Logo | ohne Eintrag gilt das VAMIREO-Logo |
