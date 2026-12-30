@@ -2,6 +2,26 @@
 
 Tests gegen Testsysteme sind als **Simulation** gekennzeichnet (TA-T03). Alle Daten sind fiktiv (B-X-05).
 
+## Version 0.10.0 – 30.12.2026
+
+Lokale Ergebnisse und CI. GitHub Actions für den Commit `ade0f3c`
+([Lauf 52837036169](https://github.com/tomi-w80/VAMIREO.banking/actions/runs/52837036169)): Jobs backend, frontend, e2e
+und images erfolgreich, darin 481 Backend-, 78 Oberflächen- und 31 Browsertests.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend: pytest mit PostgreSQL 17, Redis, ClamAV und Test-AD (Bank, AD, Windows-Anmeldung und E-Mail: **Simulation**) | in der CI 481 bestanden, keiner übersprungen; lokal alle in Teilen bestanden |
+| davon Anmeldung mit Fingerabdruck (`test_passkeys.py`, nachgebildetes Gerät: **Simulation**) | 25 bestanden |
+| Gesperrtes oder aus der Gruppe entferntes AD-Konto (Test-AD: **Simulation**) | Anmeldung mit eingerichtetem Gerät wird abgelehnt |
+| ruff, ruff format, mypy (138 Dateien) | ohne Befund |
+| Oberfläche: ESLint, Prettier, TypeScript, Build; Vitest | ohne Befund; 78 bestanden |
+| `npm audit`; `pip-audit`; Lizenzen der Abhängigkeiten | ohne Befund bis auf zwei begründete Ausnahmen ohne verfügbare Korrektur (CVE-2026-137940 und GHSA-g75f-g53v-794x, siehe `ARCHITEKTUR.md` Abschnitt 7); alle Lizenzen mit der GPL v3 vereinbar |
+| Browser im Compose-Stack: Playwright (Chromium) mit axe | 31 bestanden, darin Einrichten, Anmelden und Entfernen mit virtuellem Sensor bei 360 px Breite (**Simulation**) |
+| Datenbank-Update von 0.9.0 mit den Daten der Browsertests | alle 844 Datensätze und 33 Sitzungen unverändert |
+
+**Nicht ausgeführt:** Anmeldung mit Fingerabdruck an echten Smartphones und PCs, Sicherung der Schlüssel über Google-, Apple- oder
+Microsoft-Konten. Die bei 0.9.0 genannten Punkte sind weiter offen. Checkliste: `PROBEBETRIEB.md`.
+
 ## Version 0.9.0 – 27.12.2026
 
 Lokale Ergebnisse und CI. GitHub Actions für den Commit `605a6e5`
