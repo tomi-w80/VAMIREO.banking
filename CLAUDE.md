@@ -20,7 +20,8 @@ Der aktuelle Stand steht in `docs/ENTWICKLUNGSPLAN.md` (Zeile „Aktueller Proje
    `app/authz/accounts.py` (`visible_accounts`, `account_or_404`), nie über eine eigene Abfrage.
 5. Jeder Endpunkt prüft ein Recht aus `app/authz`; den Rechteabdeckungstest nicht umgehen.
 6. **Systemadministration hat keine fachlichen Rechte** und kann sich keine geben. Neue Benutzer haben keine Rechte.
-7. **Zwei-Faktor für alle bei jeder Anmeldung**, ohne Ausnahme und ohne „Gerät merken“ (B-X-02).
+7. **Zwei-Faktor für alle bei jeder Anmeldung**, ohne „Gerät merken“ (B-X-02). Ein Passkey mit Prüfung der Person zählt als
+   Zwei-Faktor, aber nie für Verwaltungsrechte (B-X-08).
 8. **Beträge nie als Gleitkommazahl:** `Decimal`/`numeric`, in der Schnittstelle als Text (B-K-06).
 9. Keine Geheimnisse in Repository, Protokollen oder API-Antworten. Das Audit-Protokoll enthält keine Kontonamen,
    IBANs oder Beträge.

@@ -157,6 +157,42 @@ def test_disabled_account_new_login_denied_and_session_ended(ldap_config, db, ad
     assert c.get(ME).status_code == 401
 
 
+def test_directory_also_decides_about_fingerprint_logins(ldap_config, db, ad, client_factory):
+    """Ein eingerichtetes Gerät hilft nicht, wenn das AD-Konto gesperrt oder nicht mehr in der Gruppe ist (B-X-08)."""
+    from app.authn import mfa
+    from tests.authenticator import Device
+    from tests.conftest import set_settings, totp_now
+
+    auth = "/api/internal/v1/auth"
+    set_settings(db, app_base_url="https://banking.example.org")
+    db.commit()
+    c = client_factory()
+    login(c, "max.mustermann", USER_PASSWORD, account_type="ldap")
+    user = _user(db, "max.mustermann")
+    user.mfa_last_step = None  # derselbe Code darf im Test noch einmal gelten
+    code = totp_now(mfa.decrypt(user.mfa_secret_enc))
+    db.commit()
+    device = Device()
+    r = c.post(f"{auth}/passkeys/options", json={"code": code})
+    assert r.status_code == 200, r.text
+    r = c.post(f"{auth}/passkeys", json={"name": "Handy", "credential": device.create(r.json())})
+    assert r.status_code == 201, r.text
+
+    def enter():
+        phone = client_factory()
+        options = phone.post(f"{auth}/passkey/options").json()
+        return phone.post(f"{auth}/passkey/login", json={"credential": device.get(options)})
+
+    r = enter()
+    assert r.status_code == 200 and r.json()["session_stage"] == "full"
+    ad.set_disabled("max.mustermann", True)
+    assert enter().status_code == 401
+    ad.set_disabled("max.mustermann", False)
+    assert enter().status_code == 200
+    ad.remove_from_group("max.mustermann")
+    assert enter().status_code == 401
+
+
 @pytest.mark.at("AT-53")
 def test_ldap_unreachable(ldap_config, db, admin, client_factory):
     """Lokaler Admin weiter möglich; LDAP-Anmeldung und bestehende LDAP-Sitzungen gesperrt."""

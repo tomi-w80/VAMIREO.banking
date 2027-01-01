@@ -132,7 +132,9 @@ export function UserDetailPage() {
                 className="btn small"
                 onClick={async () => {
                   if (
-                    await confirm("Zwei-Faktor-Anmeldung zurücksetzen? Die Person muss sie neu einrichten.")
+                    await confirm(
+                      "Zwei-Faktor-Anmeldung zurücksetzen? Die Person muss sie neu einrichten. Ihre Geräte für die Anmeldung mit Fingerabdruck werden entfernt.",
+                    )
                   )
                     await mfaReset.mutateAsync(undefined).then(
                       () => setMessage("Zwei-Faktor-Anmeldung zurückgesetzt."),

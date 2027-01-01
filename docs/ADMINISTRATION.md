@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Version | 0.9.0 |
+| Version | 0.10.0 |
 | Stand | 26.12.2026 |
 | Umfang | Benutzer, Rollen, Organisation, Verzeichnisdienst und Windows-Anmeldung, E-Mail-Versand, Versandprotokoll, E-Mail-Vorlagen, Einstellungen, Audit-Protokoll, Systeminformationen, Update-Mitteilungen, Banken und FinTS |
 
@@ -29,7 +29,7 @@ Die Gruppe **Info** sehen alle angemeldeten Personen. Den Reiter **sys** sieht n
 - **Neue Benutzer haben keine Rechte** – lokal angelegte Konten ebenso wie Konten, die bei der ersten AD-Anmeldung entstehen.
 - **Keine Selbstvergabe.** Niemand kann sich selbst Rollen zuweisen oder eine Rolle ändern, die er selbst innehat.
 - **Administration nur mit lokalen Konten.** Rollen mit Systemrechten lassen sich nur lokalen Konten zuweisen; so bleibt die Verwaltung auch bei einem AD-Ausfall möglich. Fachliche Rollen dürfen AD-Konten erhalten.
-- **Zwei-Faktor-Anmeldung für alle, immer an.** Jede Person richtet sie bei der ersten Anmeldung ein und gibt bei jeder Anmeldung den Code ein, auch Kinder und auch nach einer Windows-Anmeldung. Abschalten lässt sie sich nicht.
+- **Zwei-Faktor-Anmeldung für alle, immer an.** Jede Person richtet sie bei der ersten Anmeldung ein und gibt bei jeder Anmeldung den Code ein, auch Kinder und auch nach einer Windows-Anmeldung. Abschalten lässt sie sich nicht. Die Anmeldung mit Fingerabdruck ersetzt sie nur für Personen ohne Verwaltungsrechte (Abschnitt 2.1).
 - **Genau eine AD-Gruppe.** Die AD-Gruppe entscheidet nur, *ob* sich jemand anmelden darf. Rollen werden ausschließlich hier vergeben.
 - **Interne Deaktivierung hat Vorrang** vor der AD-Gruppe und beendet laufende Sitzungen sofort.
 - **Gleichzeitige Bearbeitung:** Haben zwei Personen denselben Datensatz geöffnet, wird die zweite Änderung abgewiesen („Der Datensatz wurde zwischenzeitlich geändert“). Seite neu laden und die Änderung erneut vornehmen.
@@ -45,7 +45,7 @@ Die Gruppe **Info** sehen alle angemeldeten Personen. Den Reiter **sys** sieht n
 | AD-Konten | Entstehen bei der ersten Anmeldung eines Mitglieds der Zugangsgruppe oder durch Übernahme aus der Gruppe. Name und E-Mail werden bei jeder Anmeldung aus dem AD aktualisiert; Rollen bleiben unberührt. |
 | Deaktivieren / Aktivieren | Deaktivierung beendet alle Sitzungen des Kontos sofort. |
 | Passwort zurücksetzen (lokal) | Setzt ein neues Startpasswort; laufende Sitzungen werden beendet. |
-| Zwei-Faktor-Anmeldung zurücksetzen | Für Personen, die Gerät und Wiederherstellungscodes verloren haben. Nur durch eine andere Person; wird protokolliert. Bei der nächsten Anmeldung wird sie neu eingerichtet. |
+| Zwei-Faktor-Anmeldung zurücksetzen | Für Personen, die Gerät und Wiederherstellungscodes verloren haben. Nur durch eine andere Person; wird protokolliert. Bei der nächsten Anmeldung wird sie neu eingerichtet. Alle Geräte für die Anmeldung mit Fingerabdruck werden dabei entfernt. |
 
 **Passwortrichtlinie (lokale Konten):** mindestens 12 Zeichen, nicht der Benutzername, keine verbreiteten Passwörter. Bewusst keine Pflicht zu Sonderzeichen (Länge vor Komplexität).
 
@@ -54,6 +54,21 @@ Die Gruppe **Info** sehen alle angemeldeten Personen. Den Reiter **sys** sieht n
 **Letzte Administration:** Es bleibt immer mindestens ein aktives lokales Konto mit Benutzer- und Rollenverwaltung. Änderungen, die das verletzen würden, werden abgewiesen.
 
 **Letzte Person mit „Alle Konten“:** Ebenso bleibt immer mindestens eine aktive Person mit diesem Recht, sobald es eine gibt. Vergeben Sie die Rolle „Eltern“ deshalb zuerst neu, bevor Sie sie jemandem entziehen.
+
+### 2.1 Anmeldung mit Fingerabdruck
+
+Jede Person richtet ihre Geräte selbst ein (Benutzerhandbuch, Abschnitt 1.1). Voraussetzung ist die **öffentliche Adresse der
+Anwendung** unter **sys → Einstellungen**, mit `https://` und einem Namen statt einer IP-Adresse. Der Browser darf dort keine
+Zertifikatswarnung zeigen. Eine zusätzliche Einstellung gibt es nicht.
+
+- **Adresse ändern:** Eingerichtete Geräte gelten nur für die bisherige Adresse. Alle richten sie danach neu ein.
+- **Verwaltungsrechte:** Wer Systemrechte hat, kann kein Gerät einrichten und sich nicht per Fingerabdruck anmelden. Bekommt
+  jemand sie später, gelten sie erst nach einer Anmeldung mit Passwort und Code.
+- **AD-Konten:** Bei jeder Anmeldung wird im Verzeichnis geprüft, ob das Konto aktiv und in der Zugangsgruppe ist. Ein neues
+  Passwort im AD entfernt die Geräte nicht; sperren Sie dafür das Konto oder setzen Sie hier die Zwei-Faktor-Anmeldung zurück.
+- **Gerät verloren:** Die Person entfernt es selbst. Kommt sie nicht mehr hinein, setzen Sie ihre Zwei-Faktor-Anmeldung zurück.
+- **Sperre nach falschen Passwörtern:** Sie gilt für die Anmeldung mit Passwort. Wer ein eingerichtetes Gerät hat, kommt weiter hinein.
+- **Protokoll:** `user.passkey.added`, `user.passkey.removed` und bei der Anmeldung `method: passkey`.
 
 ## 3. Rollen und Rechte
 
@@ -203,7 +218,7 @@ Am Seitenende: **Logo hochladen** (PNG, JPEG oder WebP, höchstens 1 MB; SVG wir
 | Sperre lokaler Konten nach Fehlversuchen | 5 | 3–20 |
 | Sperrdauer | 15 min | 1–1440 min |
 | Anmeldeversuche je IP-Adresse (15 Minuten) | 20 | 5–1000 |
-| Öffentliche Adresse der Anwendung | leer | z. B. `https://banking.example.invalid`; Grundlage für Links in E-Mails. Ohne Adresse enthalten E-Mails keinen Link. |
+| Öffentliche Adresse der Anwendung | leer | z. B. `https://banking.example.invalid`; Grundlage für Links in E-Mails und für die Anmeldung mit Fingerabdruck (Abschnitt 2.1). Ohne Adresse enthalten E-Mails keinen Link, und die Schaltfläche fehlt. |
 | VAMIREO-Anwendungen | VAMIREO.doku, VAMIREO.erp, VAMIREO.project ohne Adresse | Liste mit Name und Adresse, bis zu 20 Einträge, Reihenfolge mit den Pfeilen. Ein Eintrag erscheint unten in der Navigation nur mit Adresse. Nur `https://` (im Testbetrieb auch `http://localhost`). Links öffnen sich in einem neuen Tab und übergeben keine Anmeldedaten. |
 | Aufbewahrung des Audit-Protokolls | 24 Monate | 6–120 Monate; Grundlage für `purge-audit-log` (siehe 10) |
 | Gelesene Benachrichtigungen löschen nach | 90 Tage | 7–730 Tage; täglich um 02:17 Uhr |

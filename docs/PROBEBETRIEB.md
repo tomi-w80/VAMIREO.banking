@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.9.0 |
+| Stand | 30.12.2026, Version 0.10.0 |
 | Zweck | Prüfungen, die nur der Haushalt selbst mit eigenen Geräten, Konten und Banken machen kann |
 | Danach | Freigabe von Version 1.0, wenn alle Punkte erledigt oder bewusst zurückgestellt sind |
 
@@ -12,7 +12,7 @@ oder Bildschirmfotos von Konten.
 
 ## 1. Vor dem Start
 
-- [ ] Version 0.9.0 installiert, alle Dienste `healthy` (`INSTALLATION.md` Abschnitt 3.3 oder 5.3)
+- [ ] Version 0.10.0 installiert, alle Dienste `healthy` (`INSTALLATION.md` Abschnitt 3.3 oder 5.3)
 - [ ] Zugriff nur über HTTPS im Heimnetz oder VPN; Port im Router **nicht** freigegeben
 - [ ] `master_key` und `backup_key` getrennt vom Server gesichert (Abschnitt 3.2)
 - [ ] Tägliche Sicherung eingerichtet, mit Kopie auf einem zweiten Gerät (Abschnitt 5.1)
@@ -57,6 +57,7 @@ Abschnitt 16.3), dann in der Anwendung. Die Anwendung liest nur; Überweisungen 
 |---|---|---|---|
 | Als App installiert (Benutzerhandbuch Abschnitt 11) | ☐ | ☐ | ☐ |
 | Anmelden mit Code, auch nach Schließen der App | ☐ | ☐ | ☐ |
+| Fingerabdruck oder Gesicht einrichten und damit anmelden, auch in der installierten App | ☐ | ☐ | ☐ |
 | Umsätze suchen, Kategorie zuordnen, Buchung erfassen | ☐ | ☐ | ☐ |
 | PDF hochladen und Beleg ansehen | ☐ | ☐ | ☐ |
 | Dunkle Darstellung und große Schrift lesbar | ☐ | ☐ | ☐ |

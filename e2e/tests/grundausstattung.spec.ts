@@ -20,7 +20,7 @@ async function login(page: Page) {
   await page.goto("/app/");
   await page.getByLabel("Benutzername").fill(ADMIN);
   await page.getByLabel("Passwort", { exact: true }).fill(ADMIN_PW);
-  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 }
 
 async function loginWithCode(page: Page) {
@@ -123,6 +123,8 @@ const START_PW = "Startpasswort-fuer-Tests-1";
 const FAMILY_PW = "Familien-Passwort-2026";
 const codes: Record<string, string[]> = {};
 const keys: Record<string, string> = {};
+/** Zeitfenster des zuletzt benutzten Codes je Person: Jeder Code gilt nur einmal. */
+const usedWindow: Record<string, number> = {};
 
 /** Aufruf der internen Schnittstelle mit der Sitzung der Seite. */
 async function call(page: Page, method: string, path: string, body?: unknown) {
@@ -145,7 +147,7 @@ async function signIn(page: Page, user: string, password: string) {
   await page.goto("/app/");
   await page.getByLabel("Benutzername").fill(user);
   await page.getByLabel("Passwort", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 }
 
 /** Erste Anmeldung: Startpasswort ändern, Zwei-Faktor einrichten. */
@@ -158,6 +160,7 @@ async function firstLogin(page: Page, user: string) {
   await page.getByRole("button", { name: "Einrichtung starten" }).click();
   const key = (await page.locator("code").first().innerText()).trim();
   keys[user] = key;
+  usedWindow[user] = Math.floor(Date.now() / 30_000);
   await page.getByLabel("Code aus der App").fill(totp(key));
   await page.getByRole("button", { name: "Aktivieren" }).click();
   await expect(page.locator(".codes li")).toHaveCount(10);
@@ -166,7 +169,6 @@ async function firstLogin(page: Page, user: string) {
   await expect(page.getByRole("heading", { name: /Willkommen/ })).toBeVisible();
 }
 
-const usedWindow: Record<string, number> = {};
 async function again(page: Page, user: string) {
   await signIn(page, user, FAMILY_PW);
   // Sind die zehn Ersatzcodes verbraucht, folgt der Code aus der App; er gilt nur einmal je Zeitfenster
@@ -1191,6 +1193,78 @@ test("Alle Verwaltungsseiten am Smartphone: barrierefrei, hell und dunkel, groß
   test.setTimeout(150_000);
   await loginWithCode(page);
   await checkOnPhone(page, SYS_PAGES);
+});
+
+/* ---- Passkeys: Browser verlangen einen Namen, deshalb hier localhost statt 127.0.0.1 ---- */
+const PASSKEY_URL = (process.env.E2E_BASE_URL ?? "http://127.0.0.1:8491").replace("127.0.0.1", "localhost");
+
+test("Anmeldung mit Fingerabdruck: einrichten, anmelden, entfernen; nicht für die Verwaltung (B-X-08), 360 px", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  // Ohne öffentliche Adresse gibt es keine Schaltfläche, danach nur unter dieser Adresse
+  await loginWithCode(page);
+  await page.goto("/app/admin/einstellungen");
+  await page.getByLabel("Öffentliche Adresse der Anwendung").fill(PASSKEY_URL);
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Gespeichert. Die Einstellungen gelten ab sofort.")).toBeVisible();
+  await page.goto("/app/konto");
+  await expect(page.getByText("Mit Verwaltungsrechten nicht möglich")).toBeVisible();
+
+  const context = await browser.newContext({
+    baseURL: PASSKEY_URL,
+    viewport: { width: 360, height: 740 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const phone = await context.newPage();
+  const problems = watchProblems(phone, new URL(PASSKEY_URL).origin);
+  // Nachgebildetes Gerät des Browsers: Fingerabdrucksensor mit Prüfung der Person
+  const cdp = await context.newCDPSession(phone);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  await again(phone, "petra");
+  await phone.goto("/app/konto");
+  await phone.getByLabel("Bezeichnung des Geräts").fill("Petras Handy");
+  while (Math.floor(Date.now() / 30_000) === usedWindow.petra) await phone.waitForTimeout(500);
+  usedWindow.petra = Math.floor(Date.now() / 30_000);
+  await phone.getByLabel("Aktueller Code aus der App").fill(totp(keys.petra!));
+  await phone.getByRole("button", { name: "Fingerabdruck einrichten" }).click();
+  await expect(phone.getByText("„Petras Handy“ ist eingerichtet.")).toBeVisible();
+  expect(await narrow(phone)).toBe(true);
+  expect(await smallTargets(phone)).toEqual([]);
+  await axe(phone, "Benutzereinstellungen mit Gerät (360 px)");
+
+  const fingerprint = phone.getByRole("button", { name: "Mit Fingerabdruck anmelden" });
+  await call(phone, "POST", "/auth/logout");
+  await phone.goto("/app/");
+  await expect(fingerprint).toBeVisible();
+  await axe(phone, "Anmeldung mit Fingerabdruck");
+  await fingerprint.click();
+  await expect(phone.getByRole("heading", { name: /Willkommen/ })).toBeVisible();
+
+  // Entfernt: Das Gerät bietet den Schlüssel noch an, der Server lehnt ihn ab
+  await phone.goto("/app/konto");
+  await phone.getByRole("button", { name: "Petras Handy entfernen" }).click();
+  await phone.getByRole("dialog").getByRole("button", { name: "Bestätigen" }).click();
+  await expect(phone.getByText("„Petras Handy“ wurde entfernt.")).toBeVisible();
+  expect(problems).toEqual([]);
+  await call(phone, "POST", "/auth/logout");
+  await phone.goto("/app/");
+  await fingerprint.click();
+  await expect(phone.getByText("Dieses Gerät ist hier nicht mehr eingerichtet.")).toBeVisible();
+  await expect(phone.getByLabel("Passwort", { exact: true })).toBeVisible();
+  await context.close();
 });
 
 test("Navigation einklappen und Hilfe zur Seite (TA-N04, TA-H07), Sicherheits-Header (TA-X01)", async ({ page }) => {

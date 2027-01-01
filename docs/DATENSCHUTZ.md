@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.9.0 |
+| Stand | 30.12.2026, Version 0.10.0 |
 | Einordnung | Verwaltung der eigenen Finanzen im Haushalt. Ob weitergehende Pflichten gelten, etwa bei anderer Nutzung, prüft der Betreiber. |
 
 ## 1. Grundsätze
@@ -10,7 +10,7 @@
 - **Selbst gehostet, keine externen Dienste.** Ausgehend nur: Virensignaturen, der eigene Mailserver, optional das eigene
   Verzeichnis und die FinTS-Adressen der eingerichteten Banken.
 - **Zugriff je Person und Konto.** Nicht freigegebene Konten sind nirgends erkennbar (`ROLLEN_RECHTE.md`).
-- **Zwei-Faktor für alle** bei jeder Anmeldung.
+- **Zwei-Faktor für alle** bei jeder Anmeldung, mit Einmalcode oder mit einem Passkey (Gerät und Fingerabdruck, Gesicht oder Gerätesperre).
 - **Protokolle ohne Inhalte:** Das Audit-Protokoll nennt wer, wann und was, aber keine Kontonamen, IBANs oder Beträge.
 - **Nur fiktive Daten** in Entwicklung, Tests und im öffentlichen Repository (B-X-05).
 
@@ -20,6 +20,7 @@
 |---|---|---|
 | Benutzerkonten | Name, Benutzername, E-Mail, Rollen, Profilbild | `users`, `user_role_assignments`, `user_avatars` |
 | Anmeldedaten | Passwort-Hash (Argon2id), verschlüsseltes TOTP-Geheimnis, gehashte Wiederherstellungscodes | `users` |
+| Geräte für den Fingerabdruck | Bezeichnung, öffentlicher Schlüssel, zuletzt genutzt, ob das Gerät den Schlüssel in einem Konto sichert. **Keine biometrischen Daten**, sie bleiben im Gerät | `passkeys` |
 | Sitzungen, Anmeldeversuche | Zeitpunkte, Token, Benutzername und IP nur als Hash | `sessions`, `login_attempts` |
 | Konten | Bezeichnung, Bank, Inhaber, IBAN, letzte vier Kartenziffern, Saldo | `accounts` |
 | Umsätze | Datum, Betrag, Gegenseite mit IBAN, Verwendungszweck, eigene Namen, Notizen und Schlagwörter; bei Berichtigungen auch der gelesene Wert | `transactions` |

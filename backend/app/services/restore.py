@@ -6,11 +6,11 @@ geändert oder nach einer Fehlanmeldung gelöscht worden sein. Nichts davon darf
 
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, update
+from sqlalchemy import CursorResult, delete, update
 from sqlalchemy.orm import Session
 
 from app.core.time import utcnow
-from app.models import BankConnection, EmailMessage, SyncRun, UserSession
+from app.models import BankConnection, EmailMessage, Passkey, SyncRun, UserSession
 from app.models.banking import OPEN_RUNS
 from app.services import audit
 
@@ -27,6 +27,8 @@ def settle(db: Session) -> dict[str, int]:
             .where(UserSession.state.in_(("active", "suspended")))
             .values(state="revoked", revoke_reason="restored")
         ),
+        # Ein inzwischen entferntes, etwa verlorenes Gerät darf nicht wieder hineinkommen
+        "passkeys": run(delete(Passkey)),
         # Der Zeitplan ruht bis zum nächsten eigenen Abruf, wie nach einer verlangten Freigabe (B-F-06)
         "schedules": run(
             update(BankConnection)

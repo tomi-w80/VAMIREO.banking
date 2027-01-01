@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NO_AUTO_WINDOWS_LOGIN, api, windowsLogin } from "../api/client";
 import type { Me } from "../api/types";
+import { passkeyLogin, passkeysUsable } from "../auth/passkey";
 import { useAuth } from "../auth/AuthContext";
 import { Logo } from "../components/Logo";
 import { Alert, ErrorAlert, Field } from "../components/ui";
@@ -28,6 +29,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [windowsBusy, setWindowsBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
   const autoTried = useRef(false);
 
   async function tryWindows() {
@@ -40,6 +42,18 @@ export function LoginPage() {
       setError(err);
     } finally {
       setWindowsBusy(false);
+    }
+  }
+
+  async function tryPasskey() {
+    setPasskeyBusy(true);
+    setError(null);
+    try {
+      setMe(await passkeyLogin());
+    } catch (err) {
+      setError(err);
+    } finally {
+      setPasskeyBusy(false);
     }
   }
 
@@ -69,6 +83,24 @@ export function LoginPage() {
     <AuthFrame title="Anmelden">
       {notice && !error && <Alert kind="warn">{notice}</Alert>}
       <ErrorAlert error={error} />
+      {passkeysUsable(branding?.passkey_host) && (
+        <div className="windows-login">
+          <button
+            className="btn primary"
+            type="button"
+            disabled={passkeyBusy || busy}
+            onClick={() => void tryPasskey()}
+          >
+            {passkeyBusy ? "Bitte am Gerät bestätigen …" : "Mit Fingerabdruck anmelden"}
+          </button>
+          <span className="hint">
+            Auch mit Gesicht oder Gerätesperre. Einmal vorher in den Benutzereinstellungen einrichten.
+          </span>
+          <p className="or-divider" aria-hidden="true">
+            oder
+          </p>
+        </div>
+      )}
       {branding?.windows_login && (
         <div className="windows-login">
           <button
@@ -222,7 +254,8 @@ export function MfaSetup({ onDone }: { onDone: () => void }) {
         <>
           <p>
             Zum Schutz Ihrer Finanzdaten ist die Zwei-Faktor-Anmeldung für alle Personen vorgeschrieben. Sie
-            benötigen eine Authenticator-App auf dem Smartphone und geben bei jeder Anmeldung den Code ein.
+            benötigen eine Authenticator-App auf dem Smartphone und geben bei der Anmeldung den Code ein.
+            Danach können Sie in den Benutzereinstellungen auch die Anmeldung mit Fingerabdruck einrichten.
           </p>
           <button className="btn primary" onClick={() => void start()}>
             Einrichtung starten

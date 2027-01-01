@@ -153,6 +153,9 @@ class UserSession(Base):
     ldap_last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoke_reason: Mapped[str | None] = mapped_column(String(100))
     user_agent: Mapped[str | None] = mapped_column(String(300))
+    # Mit welchem Gerät angemeldet wurde. Ohne Fremdschlüssel: Der Vermerk muss das Entfernen des Geräts überdauern,
+    # denn von ihm hängt ab, dass die Sitzung keine Verwaltungsrechte erhält (authz/principal.py).
+    passkey_id: Mapped[uuid.UUID | None] = mapped_column()
 
     user: Mapped[User] = relationship(lazy="joined")
 
@@ -169,7 +172,7 @@ class LoginAttempt(Base):
 
 
 class KerberosReplay(Base):
-    """Bereits verwendete Kerberos-Anmeldetokens (Schutz vor Wiedereinspielen, 0.5.5)."""
+    """Bereits verwendete Kerberos-Anmeldetokens und Passkey-Aufgaben (Schutz vor Wiedereinspielen)."""
 
     __tablename__ = "kerberos_replay"
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -185,9 +188,29 @@ __all__ = [
     "UserSession",
     "LoginAttempt",
     "KerberosReplay",
+    "Passkey",
     "UniqueConstraint",
     "UUID",
 ]
+
+
+class Passkey(Base):
+    """Gerät für die Anmeldung mit Fingerabdruck, Gesicht oder Gerätesperre (B-X-08). Enthält keine Geheimnisse."""
+
+    __tablename__ = "passkeys"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    credential_id: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # Zähler des Geräts: Fällt er zurück, wurde der Schlüssel vermutlich kopiert. Viele Geräte liefern immer 0.
+    sign_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    # Adresse, für die das Gerät eingerichtet wurde; unter einer anderen bietet der Browser den Schlüssel nicht an
+    host: Mapped[str] = mapped_column(String(253), nullable=False)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    # Schlüssel wird über das Google-, Apple- oder Microsoft-Konto des Geräts gesichert
+    synced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = created_at()
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class UserAvatar(Base):

@@ -9,6 +9,7 @@ import { Avatar } from "../components/shell/Topbar";
 import { useTheme } from "../components/shell/theme";
 import { Alert, ErrorAlert, Field } from "../components/ui";
 import { PasswordForm, RecoveryCodes } from "./LoginPage";
+import { PasskeyCard } from "./PasskeyCard";
 
 export function AccountPage() {
   const { me } = useAuth();
@@ -52,6 +53,7 @@ export function AccountPage() {
       )}
 
       <NotificationCard hasMail={Boolean(u.email)} />
+      <PasskeyCard />
       <SecondFactorCard />
     </>
   );
@@ -171,8 +173,9 @@ function SecondFactorCard() {
         <span className="badge ok">Aktiv</span>
       </p>
       <p className="muted">
-        Gilt für alle Personen bei jeder Anmeldung. Für ein neues Smartphone setzt die Systemadministration
-        sie zurück; danach richten Sie sie bei der nächsten Anmeldung neu ein.
+        Gilt für alle Personen bei jeder Anmeldung mit Passwort. Für ein neues Smartphone setzt die
+        Systemadministration sie zurück, dabei entfallen auch die Geräte für den Fingerabdruck; danach richten
+        Sie sie bei der nächsten Anmeldung neu ein.
       </p>
       {codes ? (
         <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />

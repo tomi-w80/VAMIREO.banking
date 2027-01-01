@@ -1,7 +1,8 @@
 import uuid
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.common import ORM
 
@@ -63,6 +64,40 @@ class MfaSetupOut(BaseModel):
     secret: str
     otpauth_uri: str
     qr_svg: str
+
+
+class PasskeyOut(ORM):
+    id: uuid.UUID
+    name: str
+    host: str
+    synced: bool
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class PasskeysOut(BaseModel):
+    """``host``: Adresse, unter der sich Geräte einrichten lassen; ``None``, solange keine geeignete eingetragen ist."""
+
+    host: str | None
+    allowed: bool
+    items: list[PasskeyOut]
+
+
+class PasskeyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    credential: dict[str, Any]
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Bitte einen Namen angeben")
+        return v
+
+
+class PasskeyLogin(BaseModel):
+    credential: dict[str, Any]
 
 
 class RecoveryCodesOut(BaseModel):

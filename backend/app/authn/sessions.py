@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import secrets
+import uuid
 from datetime import timedelta
 from typing import Any, cast
 
@@ -31,7 +32,14 @@ def check_csrf(token: str, presented: str | None) -> bool:
 
 
 def create(
-    db: Session, user: User, auth_method: str, *, mfa_required: bool, mfa_setup_required: bool, user_agent: str | None
+    db: Session,
+    user: User,
+    auth_method: str,
+    *,
+    mfa_required: bool,
+    mfa_setup_required: bool,
+    user_agent: str | None,
+    passkey_id: uuid.UUID | None = None,
 ) -> tuple[str, UserSession]:
     settings = get_system_settings(db)
     now = utcnow()
@@ -40,6 +48,7 @@ def create(
         token_hash=_hash(token),
         user_id=user.id,
         auth_method=auth_method,
+        passkey_id=passkey_id,
         state="active",
         mfa_required=mfa_required,
         mfa_setup_required=mfa_setup_required,

@@ -75,8 +75,10 @@ jobs:
       - name: Abhängigkeiten auf bekannte Schwachstellen prüfen
         # CVE-2026-137940 (Pillow, ImageMath mit präpariertem TIFF): noch keine korrigierte Version, ältere haben weitere
         # Lücken. Die Anwendung nutzt ImageMath nicht und liest kein TIFF (tests/unit/test_reports_rules.py).
-        # Ausnahme entfernen, sobald es eine korrigierte Version gibt.
-        run: pip-audit --skip-editable --ignore-vuln CVE-2026-137940
+        # GHSA-g75f-g53v-794x (bleach, linkify mit parse_email): noch keine korrigierte Version. python-fints nutzt nur
+        # bleach.clean, die Anwendung bleach gar nicht (tests/unit/test_dependencies.py).
+        # Ausnahmen entfernen, sobald es eine korrigierte Version gibt.
+        run: pip-audit --skip-editable --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-g75f-g53v-794x
       - name: Lizenzen der Abhängigkeiten (TA-G11)
         run: python scripts/licenses.py python
 

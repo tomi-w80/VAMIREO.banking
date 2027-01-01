@@ -3,6 +3,8 @@
 import base64
 import binascii
 import hashlib
+import uuid
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
@@ -25,12 +27,16 @@ from app.schemas.auth import (
     MeUser,
     MfaCode,
     MfaSetupOut,
+    PasskeyCreate,
+    PasskeyLogin,
+    PasskeyOut,
+    PasskeysOut,
     PasswordChange,
     RecoveryCodesOut,
     WorkspaceOut,
 )
 from app.schemas.common import Message
-from app.services import audit, organization, users
+from app.services import audit, organization, passkeys, users
 from app.services import auth as auth_service
 from app.services import kerberos as kerberos_service
 from app.services.settings import get_system_settings
@@ -93,6 +99,20 @@ def login(body: LoginRequest, request: Request, response: Response, db: Session 
     result = auth_service.login(
         db, body.account_type, body.username, body.password, client_ip(request), request.headers.get("user-agent")
     )
+    _set_cookie(response, result.token)
+    return _me(load_principal(db, result.user, result.session, client_ip(request)), result.token, db)
+
+
+@router.post("/passkey/options", dependencies=[Depends(public_endpoint())])
+def passkey_login_options(db: Session = Depends(get_db)) -> dict[str, Any]:
+    return passkeys.login_options(db)
+
+
+@router.post("/passkey/login", response_model=MeOut, dependencies=[Depends(public_endpoint())])
+def passkey_login(body: PasskeyLogin, request: Request, response: Response, db: Session = Depends(get_db)) -> MeOut:
+    """Anmeldung mit Fingerabdruck, Gesicht oder Gerätesperre (B-X-08). Der JSON-Körper verhindert, dass ein
+    fremdes Formular eine Anmeldung auslöst."""
+    result = passkeys.login(db, body.credential, client_ip(request), request.headers.get("user-agent"))
     _set_cookie(response, result.token)
     return _me(load_principal(db, result.user, result.session, client_ip(request)), result.token, db)
 
@@ -208,6 +228,48 @@ def mfa_recovery_codes(
     audit.record(db, "user.mfa_recovery_renewed", principal.actor, object_type="user", object_id=user.id)
     db.commit()
     return RecoveryCodesOut(recovery_codes=codes)
+
+
+# --------------------------------------------------------------------------- Eigene Geräte für den Fingerabdruck
+
+
+@router.get("/passkeys", response_model=PasskeysOut)
+def list_passkeys(principal: Principal = Depends(authenticated()), db: Session = Depends(get_db)) -> PasskeysOut:
+    current = passkeys.site(db)
+    return PasskeysOut(
+        host=current.host if current else None,
+        allowed=not passkeys.is_admin(db, principal.user),
+        items=[PasskeyOut.model_validate(p) for p in passkeys.list_own(db, principal.user.id)],
+    )
+
+
+@router.post("/passkeys/options")
+def passkey_options(
+    body: MfaCode, principal: Principal = Depends(authenticated()), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """Einrichtung beginnen. Der Code aus der App verhindert, dass an einem offen stehenden Gerät jemand anderes den
+    eigenen Fingerabdruck hinterlegt."""
+    user = principal.user = db.merge(principal.user)
+    sess = db.merge(principal.active_session)
+    options = passkeys.registration_options(db, principal)
+    auth_service.check_code(db, user, sess, body.code, principal.ip, recovery=False, status=400)
+    db.commit()
+    return options
+
+
+@router.post("/passkeys", response_model=PasskeyOut, status_code=201)
+def add_passkey(
+    body: PasskeyCreate, principal: Principal = Depends(authenticated()), db: Session = Depends(get_db)
+) -> PasskeyOut:
+    return PasskeyOut.model_validate(passkeys.register(db, principal, body.name, body.credential))
+
+
+@router.delete("/passkeys/{passkey_id}", response_model=Message)
+def remove_passkey(
+    passkey_id: uuid.UUID, principal: Principal = Depends(authenticated()), db: Session = Depends(get_db)
+) -> Message:
+    passkeys.remove(db, principal, passkey_id)
+    return Message(message="Das Gerät wurde entfernt.")
 
 
 @router.post("/password", response_model=Message)

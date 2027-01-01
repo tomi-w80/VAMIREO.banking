@@ -2,7 +2,7 @@
 
 | Merkmal | Wert |
 |---|---|
-| Stand | 27.12.2026, Version 0.9.0 |
+| Stand | 30.12.2026, Version 0.10.0 |
 | Quelle der Wahrheit | `backend/app/authz/permissions.py`, `backend/app/authz/accounts.py` |
 | Anforderungen | B-R-01 bis B-R-08, TA-A03, TA-A04, TA-P01, TA-R03, TA-S02 |
 
@@ -94,6 +94,7 @@ Ohne `accounts.write` wirkt jede Freigabe höchstens als „Sehen“, auch eine 
 | Stufen und Deckelung | `test_levels_build_on_each_other`, `test_read_only_role_caps_the_level` |
 | Entzug wirkt sofort, Protokoll ohne Inhalte | `test_revoking_access_works_immediately_and_is_audited` |
 | Letzte Person mit „Alle Konten“ | `test_last_person_with_all_accounts_is_protected` |
+| Keine Verwaltungsrechte über den Fingerabdruck (B-X-08) | `test_administration_always_needs_password_and_code`, `test_later_admin_role_gives_nothing_to_a_passkey_session` |
 | Zwei-Faktor für alle (AT-17) | `test_second_factor_is_mandatory_for_everyone`, AD und Windows in `tests/ldap` (Simulation) |
 | Bankzugänge nur für die eigene Person, Kind sieht nur das Konto | `test_connection_belongs_to_its_owner`, `test_child_sees_only_the_account`; E2E |
 | Jeder Endpunkt mit Rechteprüfung, wirklich aufgerufen mit falschen Rechten | `tests/api/test_policy_coverage.py`, `test_every_endpoint_rejects_the_wrong_people` |
